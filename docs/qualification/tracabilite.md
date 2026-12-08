@@ -1,0 +1,21 @@
+# Traçabilité expérimentale (ARCH-08/09)
+
+## Contenu archivé par campagne
+
+Archiver localement, pour chaque campagne :
+
+- identifiant, hypothèse, protocole et seuils préenregistrés ;
+- révision firmware et dépendances ;
+- configuration matérielle et calibration, VM/CC, paramètres PWM/ADC ;
+- état mécanique et thermique initial ;
+- graines aléatoires ;
+- version et empreinte des poids initiaux/finaux ;
+- chronologie des actions/récompenses ;
+- événements de sécurité et résultats bruts.
+
+## Règles
+
+- Horodatage monotone et corrélation parent/enfant avec incertitude de synchronisation ; séparer les canaux privés des messages publics.
+- Définir un format de journal versionné, avec unités et validités.
+- Les données de qualification et d'entraînement sont séparées ; conserver aussi les échecs et les arrêts.
+- Comparer plusieurs initialisations lorsque possible et publier dispersion et incertitudes, pas seulement le meilleur essai.

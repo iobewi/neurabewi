@@ -1,0 +1,19 @@
+[book]
+title = "NeuraBeWI"
+description = "Actionneur sensorimoteur autonome : réseau neuronal entier embarqué sur ESP32-P4, apprentissage développemental supervisé."
+authors = ["Lionel Orcil"]
+language = "fr"
+src = "docs"
+
+[build]
+build-dir = "target/book"
+create-missing = false
+
+[preprocessor.mermaid]
+command = "mdbook-mermaid"
+
+[output.html]
+default-theme = "light"
+preferred-dark-theme = "navy"
+smart-punctuation = true
+additional-js = ["book-assets/mermaid/mermaid.min.js", "book-assets/mermaid/mermaid-init.js"]

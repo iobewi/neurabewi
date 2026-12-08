@@ -1,0 +1,69 @@
+# Maturation et récompenses
+
+## Principe de récompense
+
+La récompense parentale est présente dans toutes les [strates](strates.md), y compris S1. Elle oriente l'enfant vers l'autonomie plutôt que vers la répétition indéfinie de compétences déjà acquises.
+
+**À partir de S2 : 80 % de la récompense est réservée au respect de la consigne individuelle ; 20 % reste disponible pour la qualité de réalisation et la contribution globale.** En S1, sans consigne explicite, la composante principale évalue l'objectif développemental de découverte utile. Cette transposition du ratio à S1 est une proposition à confirmer.
+
+```text
+R = 0,8 × R_local + 0,2 × R_global
+```
+
+Les composantes sont normalisables en entier. Exemple candidat : chacune dans [0, 10000], puis `R = (80 * R_local + 20 * R_global) / 100`, avec intermédiaire suffisamment large et règle d'arrondi définie. Les bornes, la cadence et l'association temporelle à une expérience restent à fixer.
+
+| Strate | Composante principale | Composante complémentaire |
+|---|---|---|
+| S1 | Découverte sensorimotrice pertinente | Reproductibilité, autonomie, coût si observable |
+| S2 | Respect de la consigne | Qualité de trajectoire et perception rapportée |
+| S3 | Respect de la consigne | Stabilité, rapidité, sobriété, robustesse |
+| S4 | Respect de la consigne individuelle | Contribution au résultat collectif |
+
+La justesse des perceptions rapportées doit être évaluée. La répartition détaillée des 20 % n'est pas arrêtée. Un bonus qualitatif peut être conditionné à un résultat minimal pour éviter qu'un agent immobile soit récompensé pour sa seule sobriété.
+
+**Cloisonnement :** le parent ne voit pas le courant, la tension ni la consommation interne. Il ne peut donc pas récompenser directement une énergie mesurée sans disposer d'une mesure externe indépendante explicitement autorisée. Le rapport d'effort de l'enfant ne constitue pas à lui seul une vérité terrain. Le couple parental ou une instrumentation mécanique externe peuvent contribuer à la qualification. Les critères non observables restent à définir plutôt qu'à supposer disponibles.
+
+Les protections absolues ne font pas partie d'un compromis de récompense : aucun gain ne doit autoriser une violation de sécurité.
+
+## Niveaux candidats
+
+| Niveau | Strate | Géométrie accessible | Courant accessible |
+|---:|---|---:|---:|
+| 0 | S1 | 1 % | 10 % |
+| 1 | S1 | 2 % | 10 % |
+| 2 | S1 | 5 % | 10 % |
+| 3 | S2 | 10 % | 10 % |
+| 4 | S2 | 25 % | 10 % |
+| 5 | S2 | 50 % | 10 % |
+| 6 | S2 | 100 % | 10 % |
+| 7 | S3 | 100 % | 25 % |
+| 8 | S3 | 100 % | 50 % |
+| 9 | S3 | 100 % | 75 % |
+| 10 | S3 | 100 % | 100 % |
+| 11+ | S4 | Selon assemblage | Selon assemblage |
+
+Ces chiffres sont uniquement illustratifs. 100 % désigne l'enveloppe qualifiée du système, pas les limites destructives du composant. Le courant minimal doit permettre un mouvement observable et vaincre les frottements. Les limites géométriques doivent être définies en termes d'amplitude réelle sur le banc, notamment si l'axe peut tourner librement.
+
+## Promotion et validation
+
+Un niveau est acquis par démonstration de compétences, non par durée ou récompense cumulée. Le parent calcule une moyenne normalisée sur un ensemble d'expériences diversifiées et vérifie les critères de passage. Un exemple discuté est 90 % sur 100 expériences ; ces deux valeurs ne sont pas des exigences validées.
+
+Conditions candidates : seuil global atteint, maîtrise minimale de la composante principale, couverture de scénarios variés et inédits, absence de violation critique, rétention des acquis, reproduction sans aide. La promotion doit être explicite ; en cas d'échec, rester au niveau courant. Une politique de retour à un niveau inférieur ou de requalification est à définir. Les récompenses d'entraînement et les résultats de qualification doivent rester distinguables pour éviter de confondre mémorisation et généralisation.
+
+```mermaid
+flowchart TD
+  A[Attribuer niveau] --> B[Expériences et récompenses]
+  B --> C[Évaluation indépendante]
+  C --> D{Compétences démontrées ?}
+  D -->|Non| B
+  D -->|Oui| E[Libérer niveau suivant]
+  E --> A
+```
+
+Le parent attribue le niveau ; la couche déterministe de maturation impose les limites. La contrainte angulaire réelle est appliquée par le banc parental instrumenté, sans fournir l'angle réel à l'enfant. Une limitation du courant doit être indépendante des sorties du réseau et qualifiée avant exploration.
+
+Pour chaque promotion, enregistrer une fiche préalable avec scénarios, taille d'échantillon, seuils et règles de décision : récompense moyenne et dispersion, réussite sur essais inédits, rétention des acquis, robustesse et respect des limites. Les seuils S2/S3 portent notamment sur erreur angulaire, réussite, temps, confiance et perturbations admissibles ; S4 reste différé. Évaluer hors entraînement, sans modification des poids. Un défaut critique interdit la promotion indépendamment du score.
+
+## Maturation sensorielle et motrice indépendante
+
+Les autorisations d'action (amplitude, durée, courant, modes de pont, géométrie) et les ressources d'observation (historique, cadence, résolution, mémoire) sont deux axes distincts. Une phase d'observation passive sous stimulation parentale, action enfant inhibée, est candidate. La sécurité observe toujours les mesures nécessaires, indépendamment des restrictions sensorielles de l'enfant. Une augmentation des ressources n'est pas supposée améliorer l'apprentissage : la comparer à ressources constantes.
