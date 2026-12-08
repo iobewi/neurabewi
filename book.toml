@@ -16,4 +16,5 @@ command = "mdbook-mermaid"
 default-theme = "light"
 preferred-dark-theme = "navy"
 smart-punctuation = true
+no-section-label = true
 additional-js = ["book-assets/mermaid/mermaid.min.js", "book-assets/mermaid/mermaid-init.js"]

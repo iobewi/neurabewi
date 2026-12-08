@@ -1,0 +1,30 @@
+# 5.3 Plan de réalisation Q0 à Q11
+
+Chaque étape a une sortie vérifiable. Les étapes matérielles et mathématiques peuvent avancer indépendamment. Aucun seuil de performance ci-dessous n'est réputé acquis.
+
+| Étape | Travail | Critère de sortie |
+|---|---|---|
+| Q0 | Exécuter l'inventaire et les contrôles matériels | Inventaire vérifié, limites électriques documentées |
+| Q1 | Qualifier le banc enfant selon [HW-01 à HW-13](02-plan-materiel.md) | Calibration, bruit, latence, synchronisation, protections et incertitudes mesurés |
+| Q2 | Qualifier moteur parental, couplage, limites et désaccouplement ([banc parental](../04-materiel/08-banc-parental.md)) | Stimulation répétable et sûre, contrôle indépendant de l'angle |
+| Q3 | Caractériser observabilité à l'arrêt, faible vitesse, mouvement imposé, mouvement propre et blocage | **Point d'arrêt** ([observabilité](01-observabilite.md)) : critères de séparabilité et incertitude mesurés ; décision documentée par compétence |
+| Q4 | Référence entière Rust scalaire ; tests hôte des primitives et de la plasticité élémentaire | [Contrat numérique](../03-calcul/01-arithmetique-entiere.md#contrat-numérique), tests d'extrêmes en debug/release, absence de débordements non maîtrisés, résultats déterministes et tâches élémentaires reproductibles |
+| Q4a | Après Q4 : optimisation XespV sur ESP32-P4 et benchmarks comparatifs | Équivalence bit à bit au contrat scalaire, compilation et performances mesurées ; conserver la référence scalaire si optimisation indisponible |
+| Q5 | Moteur neuronal compact, états et boucle d'inférence | Exécution temps réel mesurée avec acquisitions et protections |
+| Q6 | Plasticité entière locale et interface parent-enfant | Corrections faibles conservées, apprentissage reproductible sur tâches simples, cloisonnement démontré |
+| Q7 | S1 : exploration et interaction précoce | Compétences sensorimotrices et reproduction autonome démontrées |
+| Q8 | S2 : consignes et géométrie progressive | Précision, généralisation, justesse des perceptions, rétention |
+| Q9 | S3 : puissance progressive | Robustesse, fatigue, douleur, intégrité et autonomie qualifiées |
+| Q10 | Exploitation autonome sans capteur parental | Poids figés, exécution et perceptions validées, comportements dégradés sûrs |
+| Q11 | S4 : actionneurs couplés | Stabilité collective, chaînage et contribution globale qualifiés |
+
+La [simulation moteur comparative facultative](../03-calcul/03-apprentissage.md#simulation) relève d'une campagne distincte, après qualification des primitives nécessaires ; elle ne conditionne ni Q4a ni le scénario physique natif.
+
+## Prochaine décision d'implémentation
+
+Commencer par deux fondations indépendantes :
+
+1. qualification de l'observabilité électromécanique et du banc parental ;
+2. qualification d'un moteur mathématique entier minimal, d'abord Rust scalaire sur hôte (Q4), puis optimisation RISC-V/XespV sur cible (Q4a).
+
+Construire ensuite une première boucle d'inférence et de plasticité locale, sans définir prématurément un grand réseau ou un framework universel.

@@ -2,50 +2,39 @@
 
 [Introduction](introduction.md)
 
-# Architecture
-
-- [Finalité et invariants](architecture/finalite.md)
-- [Cloisonnement parent / enfant](architecture/cloisonnement.md)
-- [Contrat éducatif](architecture/contrat-educatif.md)
-
-# Développement
-
-- [Strates S1 à S4](developpement/strates.md)
-- [Maturation et récompenses](developpement/maturation-recompenses.md)
-- [Perceptions et interface opérationnelle](developpement/perceptions.md)
-
-# Calcul neuronal
-
-- [Arithmétique entière](calcul/arithmetique-entiere.md)
-- [Moteur neuronal](calcul/moteur-neuronal.md)
-- [Apprentissage et plasticité](calcul/apprentissage.md)
-- [Ressources et temps réel](calcul/ressources-temps-reel.md)
-- [Découpage logiciel](calcul/decoupage-logiciel.md)
-
-# Matériel
-
-- [Vue d'ensemble du banc](materiel/vue-ensemble.md)
-- [Actionneur](materiel/actionneur.md)
-- [Étage de puissance HR8833](materiel/puissance-hr8833.md)
-- [Alimentations et masses](materiel/alimentations.md)
-- [Acquisition des courants](materiel/courants.md)
-- [Acquisition des tensions](materiel/tensions.md)
-- [Autres capteurs](materiel/capteurs.md)
-- [Banc parental](materiel/banc-parental.md)
-- [Sécurité](materiel/securite.md)
-- [Interfaces et budget](materiel/interfaces.md)
-
-# Qualification
-
-- [Observabilité (point d'arrêt Q3)](qualification/observabilite.md)
-- [Plan matériel HW-01 à HW-13](qualification/plan-materiel.md)
-- [Plan de réalisation Q0 à Q11](qualification/plan-realisation.md)
-- [Campagnes et indicateurs](qualification/campagnes.md)
-- [Traçabilité expérimentale](qualification/tracabilite.md)
-
-# Référence
-
-- [État des décisions](reference/decisions.md)
-- [Bibliographie](reference/bibliographie.md)
-- [Sources et historique](reference/historique.md)
-- [Construire cette documentation](contribuer-doc.md)
+- [1. Architecture](01-architecture/README.md)
+    - [1.1 Finalité et invariants](01-architecture/01-finalite.md)
+    - [1.2 Cloisonnement parent / enfant](01-architecture/02-cloisonnement.md)
+    - [1.3 Contrat éducatif](01-architecture/03-contrat-educatif.md)
+- [2. Éducation de l'actionneur](02-education/README.md)
+    - [2.1 Strates S1 à S4](02-education/01-strates.md)
+    - [2.2 Maturation et récompenses](02-education/02-maturation-recompenses.md)
+    - [2.3 Perceptions et interface opérationnelle](02-education/03-perceptions.md)
+- [3. Calcul neuronal](03-calcul/README.md)
+    - [3.1 Arithmétique entière](03-calcul/01-arithmetique-entiere.md)
+    - [3.2 Moteur neuronal](03-calcul/02-moteur-neuronal.md)
+    - [3.3 Apprentissage et plasticité locale](03-calcul/03-apprentissage.md)
+    - [3.4 Ressources et contraintes temps réel](03-calcul/04-ressources-temps-reel.md)
+    - [3.5 Découpage logiciel](03-calcul/05-decoupage-logiciel.md)
+- [4. Banc matériel](04-materiel/README.md)
+    - [4.1 Vue d'ensemble du banc](04-materiel/01-vue-ensemble.md)
+    - [4.2 Actionneur](04-materiel/02-actionneur.md)
+    - [4.3 Étage de puissance HR8833](04-materiel/03-puissance-hr8833.md)
+    - [4.4 Alimentations et masses](04-materiel/04-alimentations.md)
+    - [4.5 Acquisition des courants](04-materiel/05-courants.md)
+    - [4.6 Acquisition des tensions de phase](04-materiel/06-tensions.md)
+    - [4.7 Autres observations physiques](04-materiel/07-capteurs.md)
+    - [4.8 Banc parental et stimulation physique](04-materiel/08-banc-parental.md)
+    - [4.9 Sécurité et limites expérimentales](04-materiel/09-securite.md)
+    - [4.10 Interfaces et budget de ressources](04-materiel/10-interfaces.md)
+- [5. Qualification](05-qualification/README.md)
+    - [5.1 Observabilité électromécanique](05-qualification/01-observabilite.md)
+    - [5.2 Plan de qualification matérielle HW-01 à HW-13](05-qualification/02-plan-materiel.md)
+    - [5.3 Plan de réalisation Q0 à Q11](05-qualification/03-plan-realisation.md)
+    - [5.4 Campagnes et indicateurs](05-qualification/04-campagnes.md)
+    - [5.5 Traçabilité expérimentale](05-qualification/05-tracabilite.md)
+- [6. Référence](06-reference/README.md)
+    - [6.1 État des décisions](06-reference/01-decisions.md)
+    - [6.2 Inspirations scientifiques et techniques](06-reference/02-bibliographie.md)
+    - [6.3 Sources et historique](06-reference/03-historique.md)
+    - [6.4 Construire cette documentation](06-reference/04-construire-la-doc.md)

@@ -4,7 +4,7 @@ Actionneur sensorimoteur autonome : un moteur pas à pas piloté par un réseau 
 
 | Champ | Valeur |
 |---|---|
-| Référentiel | v0.5 — 8 décembre 2026 (voir [historique](reference/historique.md)) |
+| Référentiel | v0.6 — 8 décembre 2026 (voir [historique](06-reference/03-historique.md)) |
 | Statut | Document de cadrage préalable à l'implémentation, non qualifié expérimentalement |
 | Périmètre | Actionneur individuel, apprentissage développemental supervisé, puis intégration mécanique distribuée |
 | Diffusion | Développement intégralement local pendant la phase expérimentale ; publication des résultats après expérimentation |
@@ -14,19 +14,21 @@ Actionneur sensorimoteur autonome : un moteur pas à pas piloté par un réseau 
 - **Aucun essai électrique, benchmark ou entraînement n'a été réalisé** pour établir ce référentiel. Aucun résultat PASS n'est revendiqué.
 - Les valeurs chiffrées, formats, niveaux, cadences, critères, noms de modules et procédures présentés comme **candidats** ne sont pas des décisions irréversibles. Les calculs d'ingénierie sont des modèles idéaux ou typiques, non des mesures.
 - Les caractéristiques matérielles et les références scientifiques doivent être confirmées à leur étape de qualification.
-- L'état de chaque sujet (retenu, candidat, ouvert, différé) est centralisé dans l'[état des décisions](reference/decisions.md).
-- Les identifiants `ARCH-xx` et `HW-Rxx` renvoient aux corrections issues de la contre-lecture du 8 décembre 2026 ; `HW-01` à `HW-13` aux essais du [plan de qualification matérielle](qualification/plan-materiel.md) ; `Q0` à `Q11` aux étapes du [plan de réalisation](qualification/plan-realisation.md).
+- L'état de chaque sujet (retenu, candidat, ouvert, différé) est centralisé dans l'[état des décisions](06-reference/01-decisions.md).
+- `HW-01` à `HW-13` désignent les essais du [plan de qualification matérielle](05-qualification/02-plan-materiel.md) ; `Q0` à `Q11` les étapes du [plan de réalisation](05-qualification/03-plan-realisation.md).
 
 ## Organisation du référentiel
 
-| Partie | Contenu |
+Le référentiel est numéroté en parties (1, 2…) et chapitres (1.1, 1.2…). La même numérotation est utilisée dans le sommaire, les titres et les noms de fichiers.
+
+| Partie | Chapitres |
 |---|---|
-| **Architecture** | [Finalité et invariants](architecture/finalite.md), [cloisonnement parent/enfant](architecture/cloisonnement.md), [contrat éducatif](architecture/contrat-educatif.md) |
-| **Développement** | [Strates S1–S4](developpement/strates.md), [maturation et récompenses](developpement/maturation-recompenses.md), [perceptions et interface opérationnelle](developpement/perceptions.md) |
-| **Calcul neuronal** | [Arithmétique entière](calcul/arithmetique-entiere.md), [moteur neuronal](calcul/moteur-neuronal.md), [apprentissage](calcul/apprentissage.md), [ressources temps réel](calcul/ressources-temps-reel.md), [découpage logiciel](calcul/decoupage-logiciel.md) |
-| **Matériel** | [Vue d'ensemble](materiel/vue-ensemble.md), [actionneur](materiel/actionneur.md), [puissance](materiel/puissance-hr8833.md), [alimentations](materiel/alimentations.md), [courants](materiel/courants.md), [tensions](materiel/tensions.md), [autres capteurs](materiel/capteurs.md), [banc parental](materiel/banc-parental.md), [sécurité](materiel/securite.md), [interfaces](materiel/interfaces.md) |
-| **Qualification** | [Observabilité (point d'arrêt Q3)](qualification/observabilite.md), [plan matériel HW-01–HW-13](qualification/plan-materiel.md), [plan de réalisation Q0–Q11](qualification/plan-realisation.md), [campagnes et indicateurs](qualification/campagnes.md), [traçabilité](qualification/tracabilite.md) |
-| **Référence** | [État des décisions](reference/decisions.md), [bibliographie](reference/bibliographie.md), [sources et historique](reference/historique.md) |
+| [1. Architecture](01-architecture/) | 1.1 Finalité et invariants · 1.2 Cloisonnement parent / enfant · 1.3 Contrat éducatif |
+| [2. Éducation de l'actionneur](02-education/) | 2.1 Strates S1 à S4 · 2.2 Maturation et récompenses · 2.3 Perceptions et interface opérationnelle |
+| [3. Calcul neuronal](03-calcul/) | 3.1 Arithmétique entière · 3.2 Moteur neuronal · 3.3 Apprentissage · 3.4 Ressources et temps réel · 3.5 Découpage logiciel |
+| [4. Banc matériel](04-materiel/) | 4.1 Vue d'ensemble · 4.2 Actionneur · 4.3 Puissance · 4.4 Alimentations · 4.5 Courants · 4.6 Tensions · 4.7 Autres capteurs · 4.8 Banc parental · 4.9 Sécurité · 4.10 Interfaces |
+| [5. Qualification](05-qualification/) | 5.1 Observabilité · 5.2 Plan matériel · 5.3 Plan de réalisation · 5.4 Campagnes · 5.5 Traçabilité |
+| [6. Référence](06-reference/) | 6.1 État des décisions · 6.2 Bibliographie · 6.3 Sources et historique · 6.4 Construire la documentation |
 
 ## Licence
 
