@@ -6,11 +6,15 @@ Une expérience permet à l'enfant d'explorer ; la récompense lui donne une ind
 
 La récompense parentale est présente dans toutes les [strates](01-strates.md), y compris S1. Elle oriente l'enfant vers l'autonomie plutôt que vers la répétition indéfinie de compétences déjà acquises.
 
+### Respect de la consigne et qualité de réalisation
+
 **À partir de S2 : 80 % de la récompense est réservée au respect de la consigne individuelle ; 20 % reste disponible pour la qualité de réalisation et la contribution globale.** En S1, sans consigne explicite, la composante principale évalue l'objectif développemental de découverte utile. Cette transposition du ratio à S1 est une proposition à confirmer.
 
 ```text
 R = 0,8 × R_local + 0,2 × R_global
 ```
+
+### Représentation numérique
 
 Les composantes sont normalisables en entier. Exemple candidat : chacune dans [0, 10000], puis `R = (80 * R_local + 20 * R_global) / 100`, avec intermédiaire suffisamment large et règle d'arrondi définie. Les bornes, la cadence et l'association temporelle à une expérience restent à fixer.
 
@@ -23,7 +27,9 @@ Les composantes sont normalisables en entier. Exemple candidat : chacune dans [0
 
 La justesse des perceptions rapportées doit être évaluée. La répartition détaillée des 20 % n'est pas arrêtée. Un bonus qualitatif peut être conditionné à un résultat minimal pour éviter qu'un agent immobile soit récompensé pour sa seule sobriété.
 
-**Cloisonnement :** le parent ne voit pas le courant, la tension ni la consommation interne. Il ne peut donc pas récompenser directement une énergie mesurée sans disposer d'une mesure externe indépendante explicitement autorisée. Le rapport d'effort de l'enfant ne constitue pas à lui seul une vérité terrain. Le couple parental ou une instrumentation mécanique externe peuvent contribuer à la qualification. Les critères non observables restent à définir plutôt qu'à supposer disponibles.
+### Ce que le parent peut évaluer
+
+Le parent ne voit pas le courant, la tension ni la consommation interne. Il ne peut donc pas récompenser directement une énergie mesurée sans disposer d'une mesure externe indépendante explicitement autorisée. Le rapport d'effort de l'enfant ne constitue pas à lui seul une vérité terrain. Le couple parental ou une instrumentation mécanique externe peuvent contribuer à la qualification. Les critères non observables restent à définir plutôt qu'à supposer disponibles.
 
 Les protections absolues ne font pas partie d'un compromis de récompense : aucun gain ne doit autoriser une violation de sécurité.
 
@@ -46,6 +52,8 @@ La liberté de mouvement et la puissance disponible ne progressent pas nécessai
 | 10 | S3 | 100 % | 100 % |
 | 11+ | S4 | Selon assemblage | Selon assemblage |
 
+### Traduire un niveau en limites physiques
+
 Ces chiffres sont uniquement illustratifs. 100 % désigne l'enveloppe qualifiée du système, pas les limites destructives du composant. Le courant minimal doit permettre un mouvement observable et vaincre les frottements. Les limites géométriques doivent être définies en termes d'amplitude réelle sur le banc, notamment si l'axe peut tourner librement.
 
 ## Promotion et validation
@@ -53,6 +61,8 @@ Ces chiffres sont uniquement illustratifs. 100 % désigne l'enveloppe qualifiée
 La récompense accompagne chaque expérience ; la promotion reconnaît une compétence durable. Une réussite ponctuelle ne suffit donc pas à ouvrir un niveau supplémentaire.
 
 Un niveau est acquis par démonstration de compétences, non par durée ou récompense cumulée. Le parent calcule une moyenne normalisée sur un ensemble d'expériences diversifiées et vérifie les critères de passage. Un exemple discuté est 90 % sur 100 expériences ; ces deux valeurs ne sont pas des exigences validées.
+
+### Critères de promotion
 
 Conditions candidates : seuil global atteint, maîtrise minimale de la composante principale, couverture de scénarios variés et inédits, absence de violation critique, rétention des acquis, reproduction sans aide. La promotion doit être explicite ; en cas d'échec, rester au niveau courant. Une politique de retour à un niveau inférieur ou de requalification est à définir. Les récompenses d'entraînement et les résultats de qualification doivent rester distinguables pour éviter de confondre mémorisation et généralisation.
 

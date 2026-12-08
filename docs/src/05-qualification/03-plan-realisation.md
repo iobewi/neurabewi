@@ -4,6 +4,10 @@ Deux travaux peuvent commencer indépendamment : construire un banc dont les obs
 
 Chaque étape a une sortie vérifiable. Les étapes matérielles et mathématiques peuvent avancer indépendamment. Aucun seuil de performance ci-dessous n'est réputé acquis.
 
+## Les fondations physiques et numériques
+
+Les essais matériels déterminent les possibilités du banc. En parallèle, la référence entière établit un calcul neuronal dont le comportement peut être testé avant l'intégration.
+
 | Étape | Travail | Critère de sortie |
 |---|---|---|
 | Q0 | Exécuter l'inventaire et les contrôles matériels | Inventaire vérifié, limites électriques documentées |
@@ -12,11 +16,25 @@ Chaque étape a une sortie vérifiable. Les étapes matérielles et mathématiqu
 | Q3 | Caractériser observabilité à l'arrêt, faible vitesse, mouvement imposé, mouvement propre et blocage | **Point d'arrêt** ([observabilité](01-observabilite.md)) : critères de séparabilité et incertitude mesurés ; décision documentée par compétence |
 | Q4 | Référence entière Rust scalaire ; tests hôte des primitives et de la plasticité élémentaire | [Contrat numérique](../03-calcul/01-arithmetique-entiere.md#contrat-numérique), tests d'extrêmes en debug/release, absence de débordements non maîtrisés, résultats déterministes et tâches élémentaires reproductibles |
 | Q4a | Après Q4 : optimisation XespV sur ESP32-P4 et benchmarks comparatifs | Équivalence bit à bit au contrat scalaire, compilation et performances mesurées ; conserver la référence scalaire si optimisation indisponible |
+
+## De l'inférence à l'éducation
+
+Une fois les fondations nécessaires qualifiées, les opérations neuronales sont réunies dans une boucle embarquée. L'apprentissage peut alors être évalué en suivant les trois strates de développement.
+
+| Étape | Travail | Critère de sortie |
+|---|---|---|
 | Q5 | Moteur neuronal compact, états et boucle d'inférence | Exécution temps réel mesurée avec acquisitions et protections |
 | Q6 | Plasticité entière locale et interface parent-enfant | Corrections faibles conservées, apprentissage reproductible sur tâches simples, cloisonnement démontré |
 | Q7 | S1 : exploration et interaction précoce | Compétences sensorimotrices et reproduction autonome démontrées |
 | Q8 | S2 : consignes et géométrie progressive | Précision, généralisation, justesse des perceptions, rétention |
 | Q9 | S3 : puissance progressive | Robustesse, fatigue, douleur, intégrité et autonomie qualifiées |
+
+## Autonomie et intégration
+
+L'évaluation finale du POC vérifie l'autonomie de l'enfant avant d'aborder le couplage de plusieurs actionneurs.
+
+| Étape | Travail | Critère de sortie |
+|---|---|---|
 | Q10 | Exploitation autonome sans capteur parental | Poids figés, exécution et perceptions validées, comportements dégradés sûrs |
 | Q11 | S4 : actionneurs couplés | Stabilité collective, chaînage et contribution globale qualifiés |
 

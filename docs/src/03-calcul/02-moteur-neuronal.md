@@ -1,6 +1,6 @@
 # 3.2 Moteur neuronal
 
-Le moteur neuronal transforme les observations du corps en décisions locales. Il combine des signaux instantanés avec la mémoire des expériences récentes pour déterminer les excitations à appliquer et les perceptions à restituer.
+Le moteur neuronal transforme les observations du corps en décisions locales. Il peut combiner des signaux instantanés avec la mémoire des expériences récentes pour déterminer les excitations à appliquer et les perceptions à restituer.
 
 ## Le neurone et ses synapses
 
@@ -19,7 +19,7 @@ flowchart LR
   F --> Y[Sortie]
 ```
 
-Une sortie peut contribuer à une excitation motrice, à une perception ou à l'état interne du réseau. Les valeurs et connexions représentées ici sont illustratives, non une topologie retenue.
+Une sortie peut contribuer à une excitation motrice, à une perception ou à l'état interne du réseau. Les entrées et connexions représentées ici sont illustratives, non une topologie retenue.
 
 ## Modèle de calcul
 

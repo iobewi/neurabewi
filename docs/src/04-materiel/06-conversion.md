@@ -2,7 +2,7 @@
 
 Une observation ne se résume pas à un nombre : elle représente aussi un état physique à un moment donné. Le courant peut évoluer pendant un cycle PWM, alors que la température varie beaucoup plus lentement. La chaîne de conversion doit préserver cette différence de temporalité.
 
-La conversion transforme la tension issue du [conditionnement](05-conditionnement.md) en une valeur numérique datée. Ses contraintes ne portent pas sur la valeur lue mais sur le temps : cadence, synchronisation avec le PWM, simultanéité des voies, latence et âge des mesures.
+La conversion transforme la tension issue du [conditionnement](05-conditionnement.md) en une valeur numérique datée. Outre sa résolution, il faut maîtriser la cadence, la synchronisation avec le PWM, la simultanéité des voies, la latence et l'âge des mesures.
 
 | Convertisseur | Mesures | Contrainte dominante |
 |---|---|---|
@@ -11,11 +11,15 @@ La conversion transforme la tension issue du [conditionnement](05-conditionnemen
 
 ## Résolution effective
 
-Le pas théorique d'un convertisseur n'est pas la résolution effective. Mesurer bruit RMS et crête à crête, offset, dérive, gain, saturation, bande passante et répétabilité, moteur arrêté puis sous PWM (essais HW-05 et HW-06). Si nécessaire, comparer suréchantillonnage, changement de conditionnement et convertisseur externe, en vérifiant bande passante, plage et pertes. Mesurer avant de modifier le matériel.
+Le pas théorique indique le plus petit incrément numérique du convertisseur. Si le signal fluctue de plusieurs codes sans modification de la grandeur physique, cette finesse numérique ne correspond pas à une finesse de perception réelle.
+
+Mesurer bruit RMS et crête à crête, offset, dérive, gain, saturation, bande passante et répétabilité, moteur arrêté puis sous PWM (essais HW-05 et HW-06). Si nécessaire, comparer suréchantillonnage, changement de conditionnement et convertisseur externe, en vérifiant bande passante, plage et pertes. Mesurer avant de modifier le matériel.
 
 ## Synchronisation PWM
 
-Les courants ondulent à la fréquence PWM : un échantillon pris à un instant quelconque du cycle mélange signal et ondulation. Qualifier l'échantillonnage à phase PWM connue (déclenchement matériel si disponible, sinon solution temporelle mesurée), la latence et le jitter ; éviter les fronts et mesurer les deux courants avec leur décalage temporel. Comparer fréquences PWM et excitations exploratoires bornées.
+Les courants ondulent à la fréquence PWM. En répétant une acquisition à une phase connue de ce cycle, on évite de confondre une partie des variations liées à la commutation avec une évolution physique du moteur.
+
+Qualifier l'échantillonnage à phase PWM connue (déclenchement matériel si disponible, sinon solution temporelle mesurée), la latence et le jitter ; éviter les fronts et mesurer les deux courants avec leur décalage temporel. Comparer fréquences PWM et excitations exploratoires bornées.
 
 ## Horodatage et âge des mesures
 

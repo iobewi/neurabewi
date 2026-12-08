@@ -49,7 +49,7 @@ Deux produits maximaux `(-32768) * (-32768)` suffisent à dépasser `INT32_MAX` 
 
 ### Exemple de neurone en Rust
 
-La fonction suivante reçoit deux vecteurs de taille quelconque, additionne leurs produits pondérés et ramène le résultat dans la plage de sortie. Elle illustre la référence scalaire, non le noyau final :
+La fonction suivante reçoit deux vecteurs de même longueur, sans imposer de nombre fixe d'entrées, additionne leurs produits pondérés et ramène le résultat dans la plage de sortie. Elle illustre la référence scalaire, non le noyau final :
 
 ```rust
 // Q1.15 inputs and weights, Q30 bias. Truncation toward zero.

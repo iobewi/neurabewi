@@ -12,7 +12,7 @@ Une récompense reçue à la fin d'un mouvement renseigne sur son résultat glob
 
 Le choix de l'algorithme reste ouvert : apprentissage par renforcement, prédiction auto-supervisée auxiliaire, règles locales de plasticité, méthodes à traces d'éligibilité ou autres approches compatibles avec les contraintes embarquées. Il ne faut pas présumer qu'un simple signal de récompense suffit à entraîner un réseau récurrent quelconque. Attribution temporelle du crédit, exploration, stabilité, convergence, mémoire nécessaire et conservation des acquis constituent les principaux sujets de recherche.
 
-Un critic asymétrique disposant de l'angle réel a été évoqué auparavant comme inspiration ; sa version classique ne respecte pas nécessairement notre frontière actuelle si elle exige l'accès aux états/actions internes de l'enfant. Ne pas adopter cette architecture sans démontrer sa conformité au cloisonnement. Aucun critic parental ne doit calculer les gradients ou les nouveaux poids enfant.
+Les architectures à critique asymétrique constituent une piste de comparaison : un critique disposant de l'angle réel pourrait évaluer une action. Leur forme classique ne respecte cependant pas nécessairement le cloisonnement de NeuraBeWI si elle exige l'accès aux états ou aux actions internes de l'enfant. Ne pas adopter cette architecture sans démontrer sa conformité au cloisonnement. Aucun critic parental ne doit calculer les gradients ou les nouveaux poids enfant.
 
 ## Mode éducatif et persistance
 
