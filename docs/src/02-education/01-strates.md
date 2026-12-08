@@ -12,7 +12,7 @@ Le blanc, entendu comme une extinction durable de toute activité neuronale, ne 
 
 Lorsque le parent déplace légèrement l'axe, les observations électriques peuvent changer. L'enfant peut alors rencontrer une variation différente de son activité habituelle. En explorant ses propres excitations, il peut tenter de reproduire cette variation et découvrir qu'une partie de ses actions a une conséquence physique.
 
-La curiosité désigne ici cette capacité fonctionnelle à explorer et à reproduire une expérience. Elle suppose une mémoire des états et des conséquences ainsi qu'un mécanisme de comparaison et de plasticité ; le bruit seul ne garantit pas son émergence. La possibilité d'un apprentissage intrinsèque sans récompense parentale immédiate constitue une hypothèse à éprouver, en complément de la récompense du parent.
+La curiosité désigne ici cette capacité fonctionnelle à explorer et à reproduire une expérience. Elle suppose une mémoire des états et des conséquences ainsi qu'un mécanisme de comparaison et de plasticité ; le bruit seul ne garantit pas son émergence. La possibilité d'un apprentissage intrinsèque sans récompense parentale immédiate constitue une hypothèse à éprouver, à partir des conséquences physiques de ses interactions, sans signal numérique parental.
 
 ### Les conditions des premières expériences
 
@@ -31,6 +31,24 @@ Les premières expériences peuvent alterner :
 5. Accompagnement physique d'un mouvement initié par l'enfant.
 6. Retrait de l'assistance et reproduction autonome.
 
+### L'interaction comme récompense
+
+Lorsqu'un fœtus bouge, une caresse sur le ventre maternel peut lui apporter une nouvelle stimulation. Cette analogie inspire un dialogue physique : le parent répond à une initiative de l'embryon par un mouvement, un accompagnement ou un relâchement mécanique. La réponse peut à la fois encourager la découverte et proposer une expérience à reproduire.
+
+Pendant toute la phase embryonnaire, aucune consigne, récompense numérique, étiquette de succès ni perception synthétique n'est échangée entre les deux réseaux. Le parent observe le résultat mécanique ; l'embryon ne perçoit que ses propres observations électriques et thermiques. La protection indépendante reste active et ne constitue pas un canal éducatif.
+
+Le parent stimule, attend, observe et répond. Il cherche une interaction suffisamment riche pour susciter une initiative, sans monopoliser les mouvements. La fréquence et l'intensité des réponses s'adaptent aux manifestations observées ; aucune cadence minimale n'est imposée. L'embryon peut lui-même initier un échange. Le parent peut aussi introduire une variation d'une expérience déjà rencontrée.
+
+La réponse physique n'a pas de valence positive garantie. L'hypothèse à tester est que l'embryon peut valoriser intrinsèquement certaines interactions et chercher à les reproduire. Une action imposée et une action propre ne produisent pas nécessairement les mêmes signatures électriques : l'imitation porte sur des régularités accessibles, non sur une égalité brute des mesures. Le mécanisme neuronal qui permet cette valorisation reste à concevoir au chapitre 3.
+
+### Activité, repos et récupération
+
+L'absence de mouvement est compatible avec une activité interne persistante. L'embryon doit pouvoir se reposer sans être continuellement relancé. Une diminution des interactions peut signaler une récupération physique, une habituation, une saturation du réseau ou une dépendance aux stimulations ; elle ne permet pas à elle seule de trancher.
+
+Le parent peut réduire ou suspendre ses sollicitations, puis observer une éventuelle reprise spontanée. Il ne doit pas augmenter automatiquement la stimulation pour compenser une baisse de réponse. Les limites thermiques et électriques restent indépendantes du comportement appris.
+
+Le repos et la reprise constituent des observations de la première campagne. L'émergence de perceptions de fatigue et de récupération reste une hypothèse, non une exigence de réussite initiale.
+
 ### Reconnaître progressivement les acquis
 
 Pour un embryon qui n'a encore jamais produit de mouvement, réussir à déplacer son axe d'un seul pas constitue déjà une découverte majeure. Le parent doit pouvoir reconnaître et encourager cette première réussite, même si elle est fortuite, isolée et encore impossible à reproduire.
@@ -43,7 +61,7 @@ Le parent adapte donc ses attentes aux acquis déjà observés. Il ne demande pa
 
 Une progression possible serait :
 
-- Une première réaction à une stimulation physique, même si elle ne produit pas encore de déplacement.
+- Une première réaction mécanique observable à une stimulation, même sans déplacement net.
 - Un premier mouvement attribuable à l'enfant, même fortuit : un seul pas du moteur représente déjà une réussite importante.
 - Une nouvelle manifestation du mouvement, éventuellement après une stimulation ou avec une assistance décroissante.
 - La reproduction spontanée d'un mouvement précédemment découvert, puis sa répétition dans des conditions comparables.
@@ -51,7 +69,7 @@ Une progression possible serait :
 
 Ces manifestations ne constituent ni une séquence obligatoire ni des niveaux à franchir à cadence fixe. Elles illustrent comment la reconnaissance peut évoluer avec le développement réel de l'enfant. Le premier mouvement ne doit pas être ignoré sous prétexte qu'il ne satisfait pas encore les critères d'une compétence mature.
 
-Le parent observe le résultat mécanique et récompense le progrès accessible à l'enfant à cet instant, sans lui communiquer la direction réelle, l'amplitude mesurée ou la manière de commander ses phases. L'enfant demeure libre de découvrir ses propres relations entre action et perception.
+Le parent observe le résultat mécanique et répond physiquement au progrès accessible à l'enfant à cet instant, sans lui communiquer la direction réelle, l'amplitude mesurée ou la manière de commander ses phases. L'enfant demeure libre de découvrir ses propres relations entre action et perception.
 
 Le réseau peut exploiter des régularités prédictives entre actions et perceptions (voir [auto-supervision](../03-calcul/03-apprentissage.md#auto-supervision)). Une représentation interne cyclique ou continue reste une hypothèse à vérifier.
 
@@ -65,7 +83,7 @@ Pour les campagnes de qualification, fixer au préalable les seuils et le nombre
 
 #### Organisation d'une expérience
 
-Une expérience peut identifier l'état initial, la stimulation éventuelle, une fenêtre d'action enfant, une fenêtre d'observation et la récompense associée. Ces fenêtres servent à attribuer les conséquences observées ; elles n'imposent pas une cadence de reconnaissance. Le parent peut reconnaître une découverte imprévue au cours de l'exploration, sans attendre la fin d'une série d'essais ni transmettre de consigne angulaire.
+Une expérience peut identifier l'état initial, la stimulation éventuelle, une fenêtre d'action enfant, une fenêtre d'observation et la réponse physique associée. Ces fenêtres servent à attribuer les conséquences observées ; elles n'imposent pas une cadence de reconnaissance. Le parent peut reconnaître une découverte imprévue au cours de l'exploration, sans attendre la fin d'une série d'essais ni transmettre de consigne angulaire.
 
 La validation formelle reste indépendante de cette reconnaissance immédiate. Elle intervient lorsque les acquis observés justifient une campagne adaptée, notamment avant une ouverture significative des capacités physiques.
 
@@ -74,16 +92,16 @@ sequenceDiagram
   participant P as Parent
   participant B as Banc physique
   participant E as Enfant
-  P->>E: Début expérience, sans consigne
+  Note over P,E: Aucun canal éducatif numérique
   opt Stimulation autorisée
     P->>B: Sollicitation physique
     B->>E: Observations électriques
   end
   E->>B: Excitation exploratoire
   B->>P: Référence mécanique
-  E->>P: Résultat estimé
   opt Découverte ou progrès observé
-    P->>E: Récompense adaptée aux acquis
+    P->>B: Réponse physique adaptée
+    B->>E: Conséquences sensorielles
   end
   Note over P,E: Qualification distincte lorsque la compétence émerge
 ```
@@ -92,7 +110,7 @@ sequenceDiagram
 
 Chez l'enfant, l'exploration et la répétition des gestes permettent d'enrichir les compétences motrices. Dans NeuraBeWI, la curiosité déjà expérimentée pendant la phase embryonnaire se poursuit tandis que l'espace accessible s'élargit.
 
-Le parent introduit une intention explicite, tout en conservant une faible puissance. Il augmente progressivement l'amplitude accessible. Le réseau apprend à associer la consigne à ses propres actions et à évaluer le résultat perçu.
+La naissance ouvre le canal éducatif numérique : consignes et récompenses explicites deviennent accessibles, sans transmettre l'angle réel. Le parent introduit une intention explicite, tout en conservant une faible puissance. Il augmente progressivement l'amplitude accessible. Le réseau apprend à associer la consigne à ses propres actions et à évaluer le résultat perçu.
 
 ### Progression candidate
 
