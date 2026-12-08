@@ -14,9 +14,30 @@ Lorsque le parent déplace légèrement l'axe, les observations électriques peu
 
 La curiosité désigne ici cette capacité fonctionnelle à explorer et à reproduire une expérience. Elle suppose une mémoire des états et des conséquences ainsi qu'un mécanisme de comparaison et de plasticité ; le bruit seul ne garantit pas son émergence. La possibilité d'un apprentissage intrinsèque sans récompense parentale immédiate constitue une hypothèse à éprouver, à partir des conséquences physiques de ses interactions, sans signal numérique parental.
 
+### Apprendre les premiers réflexes
+
+Avant de chercher à produire un déplacement volontaire, l'embryon apprend à maîtriser les conséquences physiques de son activité spontanée. Le calme n'est pas nécessairement l'absence de courant : un bobinage peut maintenir un effort avec un courant stable. Le premier objectif candidat est de suivre une référence intrinsèque de courant, puis de réduire les oscillations, les pics et les sollicitations inutiles, sans éteindre durablement le réseau.
+
+Cette référence et la valorisation homéostatique sont internes à l'enfant, distinctes de toute consigne parentale. Leur génération est une fonction innée candidate ; aucune loi de commande du moteur ni séquence de commutation n'est enseignée. Les premiers réflexes acquis doivent rester disponibles lorsque l'enfant apprend à effectuer une tâche.
+
+Un bras solidaire de l'axe, portant une petite masse, introduit une contrainte gravitaire. Augmenter puis diminuer progressivement la masse permet d'étudier l'adaptation et la récupération. Le couple dépend de l'angle : pour une masse ponctuelle, il vaut m g l sin(theta), avec theta mesuré depuis la verticale basse. Le bras lui-même contribue au couple. Le montage doit comporter des retenues mécaniques et des limites qualifiées, indépendantes du réseau.
+
+La gravité ne garantit ni une consommation supplémentaire ni un réflexe de maintien : laisser descendre le bras peut minimiser l'énergie, et une charge statique n'est pas nécessairement observable électriquement. Vérifier les signatures de déplacement sous charge et distinguer maintien actif, équilibre passif et simple régulation du courant. L'angle reste réservé à l'observateur indépendant et au parent.
+
+Les acquisitions envisagées sont le calme électrique, le tonus, la réaction aux perturbations, l'adaptation à la charge, puis l'initiative et la reproduction. Elles ne constituent pas une machine à états imposée. L'interaction parentale complète ces premiers apprentissages.
+
+```mermaid
+flowchart LR
+  A[Activité spontanée] --> B[Calme électrique]
+  B --> C[Tonus sous charge]
+  C --> D[Réactions et adaptation]
+  D --> E[Initiatives et interactions]
+  E -. Réutilisation des acquis .-> B
+```
+
 ### Les conditions des premières expériences
 
-Le banc constitue un environnement analogue, par sa fonction protectrice, au milieu intra-utérin. La liberté géométrique est initialement restreinte et la puissance limitée à une enveloppe qualifiée. Une contrainte mécanique compliante est une piste expérimentale, sans présumer du dispositif définitif.
+Le banc constitue un environnement analogue, par sa fonction protectrice, au milieu intra-utérin. La liberté géométrique est initialement restreinte et la puissance limitée à une enveloppe qualifiée. Un bras chargé par gravité est le premier montage candidat ; une contrainte compliante peut compléter les expériences.
 
 Avant toute excitation, les protections indépendantes du réseau doivent être qualifiées. Le courant minimal doit permettre une expérience observable sans dépasser les limites sûres. Les ressources sensorielles et motrices peuvent être ouvertes séparément. Le parent conserve la référence mécanique ; l'enfant ne reçoit ni l'angle réel AS5600 ni une description imposée du mouvement. Le parent ne reçoit pas les grandeurs électriques privées de l'enfant.
 
@@ -24,7 +45,7 @@ Avant toute excitation, les protections indépendantes du réseau doivent être 
 
 Les premières expériences peuvent alterner :
 
-1. Observation de l'activité interne et exploration spontanée à faible énergie.
+1. Observation de l'activité interne, stabilisation du courant et exploration spontanée à faible énergie, puis essais sous charge gravitaire bornée.
 2. Déplacements externes dans les deux sens, à différentes vitesses.
 3. Alternance stimulation, attente, réaction spontanée et récompense.
 4. Sollicitation pendant excitation, résistance et relâchement contrôlés.
@@ -47,7 +68,7 @@ L'absence de mouvement est compatible avec une activité interne persistante. L'
 
 Le parent peut réduire ou suspendre ses sollicitations, puis observer une éventuelle reprise spontanée. Il ne doit pas augmenter automatiquement la stimulation pour compenser une baisse de réponse. Les limites thermiques et électriques restent indépendantes du comportement appris.
 
-Le repos et la reprise constituent des observations de la première campagne. L'émergence de perceptions de fatigue et de récupération reste une hypothèse, non une exigence de réussite initiale.
+Le repos et la reprise constituent des observations de la première campagne. Les réflexes électriques sont évalués avant les interactions volontaires ; l'émergence de perceptions de fatigue et de récupération reste une hypothèse.
 
 ### Reconnaître progressivement les acquis
 
