@@ -4,11 +4,11 @@ Une expérience permet à l'enfant d'explorer ; la récompense lui donne une ind
 
 ## Principe de récompense
 
-La récompense parentale est présente dans toutes les [phases d'apprentissage](01-strates.md), y compris la phase embryonnaire. Elle oriente l'enfant vers l'autonomie plutôt que vers la répétition indéfinie de compétences déjà acquises.
+Pendant la [phase embryonnaire](01-strates.md#embryon), la reconnaissance parentale passe exclusivement par une interaction physique. Sa valorisation par le réseau est une hypothèse à vérifier. La récompense numérique et la consigne apparaissent à partir de l'enfance.
 
 ### Respect de la consigne et qualité de réalisation
 
-**À partir de l'enfance : 80 % de la récompense est réservée au respect de la consigne individuelle ; 20 % reste disponible pour la qualité de réalisation et la contribution globale.** Pendant la phase embryonnaire, sans consigne explicite, la composante principale évalue l'objectif développemental de découverte utile. Cette transposition du ratio à la phase embryonnaire est une proposition à confirmer.
+**À partir de l'enfance : 80 % de la récompense est réservée au respect de la consigne individuelle ; 20 % reste disponible pour la qualité de réalisation et la contribution globale.** Ce ratio ne s'applique pas à l'embryon.
 
 ```text
 R = 0,8 × R_local + 0,2 × R_global
@@ -20,7 +20,6 @@ Les composantes sont normalisables en entier. Exemple candidat : chacune dans [0
 
 | Phase | Composante principale | Composante complémentaire |
 |---|---|---|
-| Embryon | Découverte sensorimotrice pertinente | Reproductibilité, autonomie, coût si observable |
 | Enfance | Respect de la consigne | Qualité de trajectoire et perception rapportée |
 | Adolescence | Respect de la consigne | Stabilité, rapidité, sobriété, robustesse |
 | Adulte (intégration) | Respect de la consigne individuelle | Contribution au résultat collectif |
@@ -58,9 +57,9 @@ Ces chiffres sont uniquement illustratifs. 100 % désigne l'enveloppe qualifiée
 
 ## Promotion et validation
 
-La récompense accompagne chaque expérience ; la promotion reconnaît une compétence durable. Une réussite ponctuelle ne suffit donc pas à ouvrir un niveau supplémentaire.
+La reconnaissance accompagne les découvertes sans cadence imposée ; la promotion reconnaît une compétence durable. Une réussite ponctuelle ne suffit donc pas à ouvrir un niveau supplémentaire.
 
-Un niveau est acquis par démonstration de compétences, non par durée ou récompense cumulée. Le parent calcule une moyenne normalisée sur un ensemble d'expériences diversifiées et vérifie les critères de passage. Un exemple discuté est 90 % sur 100 expériences ; ces deux valeurs ne sont pas des exigences validées.
+Un niveau est acquis par démonstration de compétences, non par durée ou récompense cumulée. À partir de l'enfance, le parent peut calculer une moyenne normalisée sur un ensemble d'expériences diversifiées et vérifie les critères de passage. Un exemple discuté est 90 % sur 100 expériences ; ces deux valeurs ne sont pas des exigences validées.
 
 ### Critères de promotion
 
@@ -78,9 +77,11 @@ flowchart TD
 
 Le parent attribue le niveau ; la couche déterministe de maturation impose les limites. La contrainte angulaire réelle est appliquée par le banc parental instrumenté, sans fournir l'angle réel à l'enfant. Une limitation du courant doit être indépendante des sorties du réseau et qualifiée avant exploration.
 
-Pour chaque promotion, enregistrer une fiche préalable avec scénarios, taille d'échantillon, seuils et règles de décision : récompense moyenne et dispersion, réussite sur essais inédits, rétention des acquis, robustesse et respect des limites. Les seuils d'enfance et d'adolescence portent notamment sur erreur angulaire, réussite, temps, confiance et perturbations admissibles ; l'intégration adulte reste différée. Évaluer hors entraînement, sans modification des poids. Un défaut critique interdit la promotion indépendamment du score.
+Pour chaque promotion, enregistrer une fiche préalable avec scénarios, taille d'échantillon, seuils et règles de décision : récompense moyenne et dispersion lorsqu'elle existe, réussite sur essais inédits, rétention des acquis, robustesse et respect des limites. Les seuils d'enfance et d'adolescence portent notamment sur erreur angulaire, réussite, temps, confiance et perturbations admissibles ; l'intégration adulte reste différée. Évaluer hors entraînement, sans modification des poids. Un défaut critique interdit la promotion indépendamment du score.
 
-## Maturation sensorielle et motrice indépendante
+## Maturation sensorielle, motrice et communication
+
+Le canal éducatif numérique reste fermé durant la phase embryonnaire et s'ouvre à l'enfance. Les changements d'enveloppe sont appliqués par le banc et la protection, sans transmettre de niveau éducatif au réseau embryonnaire.
 
 Les autorisations d'action (amplitude, durée, courant, modes de pont, géométrie) et les ressources d'observation (historique, cadence, résolution, mémoire) sont deux axes distincts. Une phase d'observation passive sous stimulation parentale, action enfant inhibée, est candidate. La sécurité observe toujours les mesures nécessaires, indépendamment des restrictions sensorielles de l'enfant. Une augmentation des ressources n'est pas supposée améliorer l'apprentissage : la comparer à ressources constantes.
 
