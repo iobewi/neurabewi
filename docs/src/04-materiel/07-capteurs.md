@@ -1,5 +1,7 @@
 # 4.7 Autres observations physiques
 
+Le courant et la tension des phases ne décrivent pas à eux seuls toutes les conditions de fonctionnement. La tension d'alimentation et la température complètent les perceptions de l'enfant ; la position réelle reste une référence réservée au parent.
+
 ## Tension du bus VM
 
 Mesure indépendante prévue pour informer l'enfant des variations de l'alimentation, notamment en mode CC. L'ADS1115 étant entièrement réservé aux deux phases, utiliser une autre entrée analogique ou une interface dédiée. Diviseur, protections, cadence et broche à déterminer.

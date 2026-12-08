@@ -1,5 +1,9 @@
 # 4.2 Actionneur
 
+Le moteur pas à pas bipolaire possède deux bobinages. En agissant sur leurs excitations, il est possible de produire un déplacement ou de maintenir le rotor. Le moteur retenu constitue le premier support physique des expériences.
+
+## Caractéristiques du moteur
+
 Caractéristiques annoncées dans l'image de l'offre sélectionnée (non encore confirmées par mesure) :
 
 | Paramètre | Valeur |

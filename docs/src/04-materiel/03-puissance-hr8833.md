@@ -1,5 +1,9 @@
 # 4.3 Étage de puissance HR8833
 
+L'étage de puissance relie les décisions du réseau aux bobinages. Il permet d'appliquer une excitation dans les deux sens, de laisser décroître le courant ou de freiner électriquement. Deux modules sont utilisés pour commander indépendamment les deux phases.
+
+## Caractéristiques électriques
+
 Source : fiche constructeur Heroic, HR8833-S402-V1.2, mars 2020, pages 4–6 et 8–11.
 
 - VM recommandé : 2,7 à 12 V (application pas à pas) ; maximum absolu 12,8 V.

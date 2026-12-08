@@ -1,5 +1,7 @@
 # 4.8 Banc parental et stimulation physique
 
+Le parent peut déplacer physiquement le rotor de l'enfant pour lui faire découvrir les effets électriques du mouvement. Le banc doit ensuite permettre de retirer cette assistance pour vérifier que l'enfant sait reproduire seul une expérience.
+
 ## Actionneur parental et accouplement
 
 Le second actionneur parental, sa commande conventionnelle (TMC2209 candidat), son accouplement désaccouplable et la maîtrise des contraintes mécaniques restent des éléments à concevoir et qualifier séparément (étape Q2).

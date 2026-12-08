@@ -1,5 +1,9 @@
 # 4.6 Acquisition des tensions de phase
 
+Observer la tension aux bornes des bobinages complète l'observation du courant. Ces mesures peuvent notamment apporter des informations sur les conséquences d'un mouvement imposé au rotor. Le circuit retenu privilégie l'observation des variations lentes plutôt que celle des fronts de commutation.
+
+## Circuit de conditionnement
+
 Un ADS1115 dédié, alimenté en 3,3 V, interface I²C. Quatre réseaux identiques, un par borne de phase :
 
 ```text

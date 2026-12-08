@@ -1,5 +1,9 @@
 # 4.5 Acquisition des courants
 
+Le courant qui circule dans un bobinage renseigne l'enfant sur son état électrique. Une petite résistance de mesure et un amplificateur permettent d'observer ce courant dans les deux sens, y compris pendant sa décroissance.
+
+## Chaîne de mesure INA240
+
 Un shunt de 25 mΩ en série dans chaque bobinage (et non dans le seul retour d'alimentation) permet de mesurer le courant bidirectionnel, y compris pendant la recirculation. Chaque shunt est constitué de deux résistances 50 mΩ en parallèle. Connexions Kelvin recommandées ; vérifier les tolérances, la puissance et le partage thermique de l'empilement.
 
 INA240A1 : alimentation 3,3 V, gain 20 V/V, référence médiane 1,65 V proposée. La référence doit être stable et validée selon le câblage du module.

@@ -1,5 +1,9 @@
 # 4.10 Interfaces et budget de ressources
 
+Les capteurs et les étages de puissance doivent pouvoir fonctionner ensemble sur le microcontrôleur. Il faut donc vérifier les broches disponibles, les périphériques et leurs contraintes temporelles avant de finaliser le câblage.
+
+## Interfaces nécessaires
+
 | Interface | Besoin minimal | Affectation |
 |---|---|---|
 | Commandes moteur | 4 signaux PWM/GPIO | GPIO à déterminer |

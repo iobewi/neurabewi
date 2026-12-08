@@ -1,5 +1,7 @@
 # 4.9 Sécurité et limites expérimentales
 
+L'enfant apprend en expérimentant, mais il ne décide jamais des limites physiques qu'il peut franchir. Les protections doivent préserver le matériel et les personnes, indépendamment de ce que le réseau a appris ou de son état de fonctionnement.
+
 ## Principes
 
 - La sécurité est indépendante de la politique neuronale, de la récompense et de la communication.

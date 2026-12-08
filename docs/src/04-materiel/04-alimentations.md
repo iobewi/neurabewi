@@ -1,5 +1,9 @@
 # 4.4 Alimentations et masses
 
+Le moteur et les circuits de mesure ont des besoins électriques différents. Deux domaines d'alimentation permettent de couper la puissance tout en conservant le calcul et l'observation. Leur raccordement doit aussi maîtriser les retours de courant et l'énergie restituée par le moteur.
+
+## Séparation des domaines
+
 **Décision : deux domaines d'alimentation distincts.** Le rail positif moteur n'est pas relié au rail logique. La carte est alimentée par son entrée autorisée (USB 5 V ou autre entrée validée) et les capteurs par le rail logique 3,3 V. Ne pas injecter directement du 3,3 V dans un rail de la carte sans validation de son schéma.
 
 ## Bus moteur VM
