@@ -1,20 +1,26 @@
 # NeuraBeWI
 
-Un moteur sait-il apprendre à se déplacer ? NeuraBeWI explore cette question en construisant un actionneur capable de découvrir ses propres possibilités de mouvement, de les maîtriser et de rendre compte de ce qu'il perçoit.
+*Et si un moteur apprenait lui-même à se déplacer ?*
 
-Au lieu de lui imposer une loi de commande, le projet place un réseau neuronal au cœur de l'actionneur. Ce réseau observe les courants, les tensions et la température du moteur, agit sur ses bobinages et apprend des conséquences de ses actions.
+Un actionneur conventionnel reçoit des instructions qui déterminent comment alimenter ses bobinages. NeuraBeWI explore une autre approche : lui permettre de découvrir lui-même comment son corps réagit et comment produire le mouvement attendu.
 
-## Un apprentissage par interaction
+![Le parent observe le mouvement, l'enfant perçoit son corps et le robot fixe les objectifs.](illustrations/architecture.svg)
 
-L'actionneur — l'**enfant** — est accompagné par un **parent** éducatif qui peut le stimuler physiquement, observer ses mouvements et lui attribuer une récompense. Le parent connaît l'angle réel ; l'enfant ne le reçoit jamais. Une protection déterministe indépendante limite les expériences, même lorsque le réseau ne maîtrise pas encore ses actions.
+## Apprendre avant de maîtriser
 
-L'éducation commence par la découverte sensorimotrice, se poursuit par l'exécution de consignes puis par la maîtrise progressive de la puissance. À terme, plusieurs actionneurs pourront être assemblés dans un système robotique.
+L'enfant neuronal observe les courants, les tensions et la température de son moteur. Il explore ses possibilités d'action, tandis qu'un parent éducatif peut le stimuler physiquement et le récompenser. Le parent connaît l'angle réel ; l'enfant ne reçoit jamais cette mesure. Une protection déterministe indépendante limite les expériences.
 
-## Du concept au banc expérimental
+![Les quatre étapes du développement de l'actionneur.](illustrations/education.svg)
 
-Le premier POC cherche à démontrer qu'un moteur pas à pas peut acquérir une maîtrise sensorimotrice exploitable sans référence mécanique externe, avec un apprentissage local guidé par des récompenses et une commande sans PID. Le calcul neuronal repose sur l'arithmétique entière, en Rust `no_std` sur ESP32-P4 (RISC-V), avec un NEMA17 bipolaire.
+Les premières expériences visent la découverte sensorimotrice. Viennent ensuite les consignes de déplacement, la maîtrise de la puissance et, à terme, l'intégration de plusieurs actionneurs dans un robot.
 
-Il s'agit d'une hypothèse expérimentale : la capacité réelle de perception et d'apprentissage reste à démontrer.
+## Une intelligence embarquée
+
+Le premier prototype repose sur un moteur pas à pas NEMA17, un ESP32-P4 et un réseau neuronal en arithmétique entière développé en Rust `no_std`. L'objectif est de démontrer qu'un actionneur peut acquérir localement ses compétences, sans PID ni référence mécanique externe en exploitation.
+
+Cette capacité reste une hypothèse à vérifier expérimentalement.
+
+[Découvrir l'architecture de NeuraBeWI →](01-architecture/README.md)
 
 | Champ | Valeur |
 |---|---|
