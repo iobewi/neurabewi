@@ -31,6 +31,10 @@ flowchart TD
 
 L'observateur exporte les états, poids, traces, courants et angle sans injecter de connaissance privilégiée dans le réseau. Le même cœur sera utilisé sur le P4. Le laboratoire doit permettre le rejeu déterministe, les comparaisons de graines et les essais avec plasticité désactivée.
 
+![Cœur Rust entier relié au corps simulé, observateur indépendant.](laboratoire-neuronal.svg)
+
+*Le cœur neuronal est partagé entre la simulation et la cible. L'observateur ne transmet aucune mesure privilégiée au réseau.*
+
 ## Optimisation et dépendances externes
 
 ESP-NN sert de référence technique et comparative pour les kernels existants. Le cœur de production reste Rust ; une optimisation en assembleur encapsulée dans Rust peut être étudiée après validation du support XespV par la chaîne de compilation. Aucun noyau C lié n'est retenu sans révision explicite de cette décision.
