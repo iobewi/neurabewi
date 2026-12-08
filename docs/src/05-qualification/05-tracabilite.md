@@ -1,5 +1,7 @@
 # 5.5 Traçabilité expérimentale
 
+Une expérience doit pouvoir être comprise et reproduite après son exécution. Conserver les conditions initiales, les configurations et les observations permet de comparer les résultats, y compris les échecs.
+
 ## Contenu archivé par campagne
 
 Archiver localement, pour chaque campagne :

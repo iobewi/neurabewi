@@ -1,5 +1,9 @@
 # 5.3 Plan de réalisation Q0 à Q11
 
+Deux travaux peuvent commencer indépendamment : construire et caractériser le banc, et développer les primitives neuronales. Ils se rejoignent lorsque les observations physiques et le moteur de calcul sont suffisamment maîtrisés pour entreprendre l'éducation de l'actionneur.
+
+## Étapes et critères de sortie
+
 Chaque étape a une sortie vérifiable. Les étapes matérielles et mathématiques peuvent avancer indépendamment. Aucun seuil de performance ci-dessous n'est réputé acquis.
 
 | Étape | Travail | Critère de sortie |

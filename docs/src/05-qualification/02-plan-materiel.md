@@ -1,5 +1,9 @@
 # 5.2 Plan de qualification matérielle HW-01 à HW-13
 
+Le banc est qualifié progressivement, depuis l'identification des composants jusqu'à leur fonctionnement conjoint. Chaque essai vérifie une propriété physique ou une protection avant d'ouvrir les expériences suivantes.
+
+## Essais et critères de clôture
+
 Tous les essais ci-dessous sont à réaliser ; aucun résultat PASS n'est revendiqué. Les seuils quantitatifs finaux seront définis lors de la qualification, sans inventer de résultats.
 
 | ID | Essai | Critère de clôture | Détails |

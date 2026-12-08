@@ -1,5 +1,9 @@
 # 6.4 Construire cette documentation
 
+Le site est construit à partir des sources Markdown du dépôt. Les contributeurs peuvent le consulter localement, modifier ses chapitres et vérifier le rendu avant publication.
+
+## Environnement documentaire
+
 La documentation est un livre [mdBook](https://rust-lang.github.io/mdBook/). Tout le livre vit dans `docs/` : configuration `docs/book.toml`, contenu Markdown dans `docs/src/`, ressources (script Mermaid) dans `docs/assets/`. Les commandes ci-dessous se lancent depuis la racine du dépôt.
 
 ## Outils
@@ -34,3 +38,9 @@ Numérotation : chaque partie est un dossier `NN-nom/` avec une page d'index `RE
 Le workflow `.github/workflows/docs.yml` construit le livre à chaque push/PR touchant `docs/` (vérification) et **publie automatiquement sur GitHub Pages à chaque push sur `main`**. Une republication manuelle reste possible (*Actions → Documentation → Run workflow* sur `main`). Les branches et PR ne publient jamais.
 
 Prérequis côté dépôt GitHub : *Settings → Pages → Source : GitHub Actions*.
+
+## Structure éditoriale des chapitres
+
+<!-- Maintenance : le niveau de lecture suit la hiérarchie des titres. Les ouvertures de partie et de chapitre présentent le sujet et sa finalité dans une prose accessible. Les sections et sous-sections développent les mécanismes, puis les spécifications, calculs, contrats, exemples de code et critères de qualification sans simplification du fond. Les informations de maintenance et de revue restent dans les références ou commentaires Markdown ; les avertissements de sécurité et le statut des hypothèses restent visibles là où ils sont nécessaires. Préserver les ancres existantes. -->
+
+Les introductions présentent le rôle du sujet avant d'en détailler les mécanismes dans les sections suivantes. Les calculs, contrats et critères techniques restent accessibles dans les sous-sections appropriées.

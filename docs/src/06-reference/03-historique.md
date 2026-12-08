@@ -1,5 +1,7 @@
 # 6.3 Sources et historique
 
+Les choix de NeuraBeWI ont évolué au fil des discussions et des revues techniques. Cet historique conserve leur provenance et permet de retrouver les raisons des modifications successives.
+
 ## Sources internes
 
 Ce référentiel consolide les discussions sur le contrôle neuronal sans PID, le développement embryonnaire, l'interaction parentale, le chaînage, la douleur/fatigue, les ressources ESP32 et le cloisonnement parent-enfant, ainsi que le bilan parallèle fourni le 6 décembre 2026 (`Texte collé(20261206-151121).txt`, « Bilan technique — Architecture neuronale embarquée pour actionneur autonome »).

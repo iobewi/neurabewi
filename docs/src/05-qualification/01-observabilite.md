@@ -1,5 +1,7 @@
 # 5.1 Observabilité électromécanique
 
+L'enfant peut-il déduire un mouvement à partir de ses seules mesures électriques ? La réponse dépend de l'information réellement présente dans ces signaux. Les expériences d'observabilité cherchent à établir quelles compétences sont accessibles avant de demander au réseau de les apprendre.
+
 ## Limite fondamentale
 
 Un réseau neuronal ne peut pas reconstruire une information absente des signaux disponibles. À vitesse nulle, la force électromotrice de mouvement disparaît. Il faudra étudier les informations inductives et les réponses aux excitations compatibles avec les limites imposées. Pour un moteur hybride typique de 200 pas/tour, les signatures électriques peuvent se répéter tous les 7,2° mécaniques (50 périodes par tour), voire présenter des ambiguïtés supplémentaires. Ce chiffre est à vérifier pour le moteur réel.

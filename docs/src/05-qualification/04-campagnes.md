@@ -1,5 +1,7 @@
 # 5.4 Campagnes et indicateurs
 
+Pour comprendre ce qui contribue réellement à l'apprentissage, il faut comparer des expériences qui diffèrent par un facteur identifiable. Les campagnes évaluent notamment l'effet de la stimulation parentale, de la maturation et des observations accessibles à l'enfant.
+
 ## Campagnes discriminantes
 
 - Comparer S1 sans stimulation parentale, S1 avec récompense, S1 avec récompense et stimulation mécanique ; isoler les facteurs autant que possible.

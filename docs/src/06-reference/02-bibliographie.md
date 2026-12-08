@@ -1,5 +1,9 @@
 # 6.2 Inspirations scientifiques et techniques
 
+NeuraBeWI s'inscrit au croisement de la robotique développementale, de la commande moteur et de l'apprentissage embarqué. Les travaux suivants offrent des pistes pour approfondir ces domaines et comparer les hypothèses du projet.
+
+## Travaux et références techniques
+
 Les échanges ont identifié les pistes suivantes. Il s'agit d'une bibliographie de travail issue des discussions, non d'une revue systématique ou d'une vérification bibliographique nouvelle. Aucune publication citée ne suffit à démontrer la faisabilité ni la nouveauté de l'architecture complète.
 
 - Robotique développementale et maturation artificielle : équipe Flowers de l'INRIA, Pierre-Yves Oudeyer, Adrien Baranes ; motivation intrinsèque, progression des compétences, SAGG-RIAC et SGIM-ACTS. <https://flowers.inria.fr/active-learning/index.html> ; <https://arxiv.org/abs/1804.06819>

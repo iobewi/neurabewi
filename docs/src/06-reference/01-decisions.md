@@ -1,5 +1,7 @@
 # 6.1 État des décisions
 
+Les choix architecturaux et matériels ne possèdent pas tous le même degré de maturité. Ce registre permet de retrouver les décisions retenues, les options à étudier et les sujets encore ouverts, avec un renvoi vers leur justification.
+
 Registre unique de l'état des sujets. Le détail et la justification sont dans le chapitre lié.
 
 ## Système et éducation
