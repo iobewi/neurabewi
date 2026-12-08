@@ -17,6 +17,10 @@ flowchart LR
   V -. Cycle suivant .-> V
 ```
 
+![Entrées pondérées, potentiel avec fuite, adaptation et sortie graduée.](neurone-dynamique.svg)
+
+*Le neurone générique intègre les contributions synaptiques et son état précédent. L'adaptation signée ne représente pas directement la température.*
+
 ### Dynamique élémentaire
 
 Pour un cycle t, le modèle candidat est :
@@ -60,6 +64,10 @@ flowchart TD
   M --> B[Corps physique]
   B --> P
 ```
+
+![Trois populations récurrentes, 8 neurones vitaux, 16 réflexes, 8 d'exécution.](strates-neuronales.svg)
+
+*Configuration comparative de 32 neurones. Les connexions illustrées ne définissent pas la topologie réelle.*
 
 ### Taille et exécution
 
