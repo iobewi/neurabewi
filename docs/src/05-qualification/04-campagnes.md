@@ -17,3 +17,18 @@ Pour comprendre pourquoi l'enfant progresse, il faut comparer des expériences q
 Erreur de déplacement réelle et estimée, répétabilité, réussite de consigne, temps d'exécution, dépassement, qualité de trajectoire, énergie et température si mesurées par instrumentation autorisée, détection de contraintes (faux positifs/faux négatifs, délai), calibration de la confiance, taux de protection, progression des récompenses, nombre d'expériences nécessaires, rétention des acquis, mémoire, latence maximale et consommation CPU.
 
 Les seuils d'acceptation restent à fixer après caractérisation. Ne pas revendiquer une précision inférieure à l'incertitude de la référence AS5600 sans instrumentation ou calibration adéquate.
+
+## Comparaison factorielle S1
+
+| Groupe | Récompense | Stimulation physique |
+|---|---|---|
+| A | Non | Non |
+| B | Oui | Non |
+| C | Non | Oui |
+| D | Oui | Oui |
+
+A et C sont des témoins, pas des variantes du protocole nominal S1. Conserver la même politique d'exploration initiale, les mêmes protections, un budget d'expériences comparable et des distributions de poids initiaux comparables ; contrôler l'auto-supervision séparément. Évaluer sans stimulation et avec poids figés, sur scénarios inédits. Comparer les effets de chaque facteur et leur interaction avec dispersion entre initialisations. Ajouter si possible une référence conventionnelle sur le même étage HR8833 afin d'isoler l'effet du driver.
+
+## Critères d'invalidation
+
+Préenregistrer seuils et budgets : une séparabilité insuffisante invalide la compétence visée dans les conditions testées ; un bénéfice non reproductible de la stimulation ou de la maturation ne confirme pas leur utilité ; des corrections inefficaces ne valident pas la plasticité choisie ; une perception non corrélée reste non identifiée ; une dépendance persistante au parent ne valide pas l'autonomie. Distinguer échec, résultat inconclusif et réussite. Ne pas généraliser au-delà des configurations testées.

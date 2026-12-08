@@ -23,3 +23,29 @@ Les essais [HW-05, HW-06 et HW-12](02-plan-materiel.md) fournissent les données
 Si l'information nécessaire à une compétence est insuffisante, ajuster l'instrumentation ou réduire explicitement la compétence visée et requalifier. Ne pas ouvrir l'apprentissage moteur de cette compétence sur la seule promesse d'un réseau plus complexe. Les primitives neuronales peuvent être développées en parallèle. Les résultats restent à produire.
 
 Les essais énergétiques de Q3 restent soumis aux [conditions bloquantes de sécurité](../04-materiel/10-securite.md#conditions-bloquantes).
+
+## Matrice de décision par compétence
+
+| Compétence | Essai discriminant | Critère à préenregistrer |
+|---|---|---|
+| Mouvement / arrêt | Stimulation et immobilité, ponts dans plusieurs modes | Sensibilité, spécificité, délai |
+| Sens et vitesse | Trajectoires opposées, vitesses inédites | Erreur de signe et de vitesse |
+| Déplacement relatif | Séquences traversant plusieurs périodes électriques | Erreur cumulée, dérive, pertes de suivi |
+| Position électrique à l'arrêt | Excitations bornées à différents angles | Séparabilité des signatures |
+| Blocage / perte de pas | Même commande avec et sans perturbation | Faux positifs, faux négatifs, délai |
+| Reprise après interruption | Mouvement non observé puis reprise | Détection de perte de confiance, récupération si possible |
+
+La position absolue mécanique et le couple absolu ne sont pas des compétences présumées observables. Le décodeur hors ligne doit utiliser uniquement les observations autorisées à l'enfant, avec séparation par trajectoire et campagne (pas de découpage aléatoire de fenêtres chevauchantes).
+
+```mermaid
+flowchart LR
+  A["Signaux électriques et actions"] --> B["Historique autorisé"]
+  B --> C["Décodeur de qualification hors ligne"]
+  D["AS5600 indépendant"] --> E["Comparaison sur essais inédits"]
+  C --> E
+  E --> F{"Compétence observable ?"}
+  F -->|Oui| G["Autoriser étude d'apprentissage"]
+  F -->|Non| H["Réviser instrumentation ou objectif"]
+```
+
+*Figure — protocole de qualification, pas résultat de mesure.*

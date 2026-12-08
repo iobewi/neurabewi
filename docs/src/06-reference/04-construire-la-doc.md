@@ -40,3 +40,5 @@ Pour ajouter ou remplacer une puce : créer `04-materiel/NN-fonction/MM-composan
 Le workflow `.github/workflows/docs.yml` construit le livre à chaque push/PR touchant `docs/` (vérification) et **publie automatiquement sur GitHub Pages à chaque push sur `main`**. Une republication manuelle reste possible (*Actions → Documentation → Run workflow* sur `main`). Les branches et PR ne publient jamais.
 
 Prérequis côté dépôt GitHub : *Settings → Pages → Source : GitHub Actions*.
+
+<!-- Maintenance : le niveau de lecture suit la hiérarchie des titres. Les ouvertures de partie et de chapitre présentent le sujet et sa finalité dans une prose accessible. Les sections et sous-sections développent les mécanismes, puis les spécifications, calculs, contrats, exemples de code et critères de qualification sans simplification du fond. Les informations de maintenance et de revue restent dans les références ou commentaires Markdown ; les avertissements de sécurité et le statut des hypothèses restent visibles là où ils sont nécessaires. Préserver les ancres existantes. -->

@@ -38,6 +38,27 @@ Critères de sortie proposés : réponses reproductibles à une stimulation, mou
 
 Avant chaque campagne, fixer le nombre d'essais et les seuils à partir de Q3 : amplitude minimale détectable au-dessus de l'incertitude angulaire, proportion de mouvements autonomes, taux de distinction des directions opposées, erreur de répétition et taux de réussite sans assistance. Comparer à une politique aléatoire sous la même enveloppe et à un essai sans action enfant. Évaluer sur des stimuli non utilisés pendant l'entraînement, avec poids figés. Une découverte n'est retenue que si son effet est reproductible et attribuable à l'enfant. Aucune valeur de seuil n'est validée à ce stade.
 
+### Unité expérimentale S1
+
+Une expérience identifie l'état initial, la stimulation éventuelle, une fenêtre d'action enfant, une fenêtre d'observation et la récompense associée. Le parent définit à l'avance le critère de découverte utile (par exemple mouvement autonome détectable après retrait de l'assistance), sans transmettre de consigne angulaire. Le résultat doit dépasser le témoin sans action et être reproductible sur des essais distincts. La récompense instantanée ne constitue pas à elle seule une validation de compétence.
+
+```mermaid
+sequenceDiagram
+  participant P as Parent
+  participant B as Banc physique
+  participant E as Enfant
+  P->>E: Début expérience, sans consigne
+  opt Stimulation autorisée
+    P->>B: Sollicitation physique
+    B->>E: Observations électriques
+  end
+  E->>B: Excitation exploratoire
+  B->>P: Référence mécanique
+  E->>P: Résultat estimé
+  P->>E: Récompense corrélée
+  Note over P,E: Validation séparée sur essais inédits
+```
+
 ## S2 — Enfance : introduction de la consigne
 
 Le parent introduit une intention explicite, tout en conservant une faible puissance. Il augmente progressivement l'amplitude accessible. Le réseau apprend à associer la consigne à ses propres actions et à évaluer le résultat perçu.

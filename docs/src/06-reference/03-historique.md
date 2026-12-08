@@ -60,3 +60,21 @@ Corrections issues de la contre-lecture du 8 décembre 2026 (architecture géné
 | HW-R08 | Montage de l'encodeur | [4.7 Capteurs intégrés](../04-materiel/07-capteurs-integres.md#montage-sur-le-rotor-enfant) |
 | HW-R09 | Utilité et temporalité des tensions | [4.5 Conditionnement](../04-materiel/05-conditionnement.md#utilité-et-temporalité) |
 | HW-R10 | Séparation des contrôleurs | [1.2 Cloisonnement](../01-architecture/02-cloisonnement.md#séparation-des-contrôleurs) |
+
+## Correspondance de la revue v0.6
+
+| Observation | Chapitre de traitement |
+|---|---|
+| R1 | [5.1 Observabilité](../05-qualification/01-observabilite.md) |
+| R2 | [2.2 Maturation](../02-education/02-maturation-recompenses.md) |
+| R3 | [2.1 Strates](../02-education/01-strates.md) |
+| R4 | [2.3 Perceptions](../02-education/03-perceptions.md) |
+| R5 | [3.1 Arithmétique](../03-calcul/01-arithmetique-entiere.md) |
+| R6 | [3.3 Apprentissage](../03-calcul/03-apprentissage.md) |
+| R7/R9 | [3.2 Moteur neuronal](../03-calcul/02-moteur-neuronal.md), [4.6.2 ADS1115](../04-materiel/06-conversion/02-ads1115.md) |
+| R8 | [4.5.1 INA240A1](../04-materiel/05-conditionnement/01-ina240a1.md) |
+| R10/R11 | [4.10 Sécurité](../04-materiel/10-securite.md) |
+| R12 | [3.4 Temps réel](../03-calcul/04-ressources-temps-reel.md) |
+| R13–R15 | [5.4 Campagnes](../05-qualification/04-campagnes.md) |
+
+Traitement documentaire uniquement ; la qualification physique, logicielle et scientifique reste à réaliser.

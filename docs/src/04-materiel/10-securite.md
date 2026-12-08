@@ -16,7 +16,7 @@ Exiger un arrêt physique accessible à l'opérateur, indépendant du MCU, coupa
 
 ## Surintensité, thermique et perte du MCU
 
-Une protection individuelle de surintensité, avec temps de réaction et seuil qualifiés, est nécessaire avant une exploration autonome hors enveloppe statique sûre. Une solution analogique à partir de la mesure de courant et de comparateurs à fenêtre est une option, non un choix figé. Une surveillance logicielle et une limitation PWM sont utiles mais ne constituent pas une protection matérielle indépendante. Ne pas compter sur l'OCP ou l'arrêt thermique interne de l'étage de puissance pour protéger le moteur. Prévoir également la limitation thermique, la protection de surtension VM et la mise en sécurité en cas de perte du MCU.
+Une protection individuelle de surintensité, avec temps de réaction et seuil qualifiés, est obligatoire avant toute exploration autonome ou stimulation mécanique parentale, conformément à HW-10. Les seuls essais de mise en service manuels à énergie bornée nécessaires à cette qualification suivent un protocole distinct, avec protections adaptées et arrêt physique déjà disponibles. Une solution analogique via INA240 et comparateurs à fenêtre est une option, non un choix figé. Une surveillance logicielle et une limitation PWM sont utiles mais ne constituent pas une protection matérielle indépendante. Ne pas compter sur l'OCP ou l'arrêt thermique interne du HR8833 pour protéger le moteur. Prévoir également la limitation thermique, la protection de surtension VM et la mise en sécurité en cas de perte du MCU.
 
 ## Conditions bloquantes
 
@@ -25,3 +25,7 @@ Avant stimulation parentale ou exploration autonome, qualifier un dispositif de 
 L'arrêt physique doit rester fonctionnel en cas de perte du MCU et ne pas créer de surtension dangereuse ; qualification à énergie limitée d'abord.
 
 **HW-10 est bloquant** avant stimulation mécanique parentale ou exploration autonome. Les essais initiaux bornés nécessaires à la qualification sont distincts de l'exploration autonome ; protections adaptées et arrêt physique doivent être disponibles avant les essais énergétiques concernés.
+
+## Limites géométriques et défauts
+
+Distinguer la limite éducative attribuée par le parent de la limite mécanique absolue. La première est appliquée par le banc sans transmettre l'angle réel à l'enfant. La seconde doit rester garantie en cas de perte du parent, du capteur ou de communication : définir une inhibition indépendante, des marges de freinage et, si nécessaire, des butées mécaniques adaptées. Qualifier dépassement, perte de référence, délai de réaction et état sûr. Ne pas compter sur la seule consigne logicielle ou sur une coupure instantanée du mouvement.

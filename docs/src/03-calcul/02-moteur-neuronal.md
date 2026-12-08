@@ -57,3 +57,9 @@ La couche d'exécution traduit les actions en commandes électriques synchronis�
 ## Temporalités
 
 Distinguer commutation, réponse électrique, mouvement, récompense et thermique. Les observations portent un horodatage et une validité ; ne pas assimiler une valeur répétée à une nouvelle acquisition. Comparer mémoire rapide/lente, constantes de temps distinctes et plasticité à cadence séparée, sans figer la structure. Mesurer coût et conservation d'information à chaque échelle. Les cadences candidates sont dans [ressources temps réel](04-ressources-temps-reel.md#cadences-candidates).
+
+## Contrat d'exécution et fraîcheur des observations
+
+Spécifier pour chaque action le mode actif, le mode de recirculation pendant le PWM, le rapport cyclique, la durée, la granularité, les transitions autorisées et le comportement en cas de saturation ou d'inhibition. Journaliser l'action effectivement appliquée pour l'enfant (et non seulement sa demande), sans transmettre les mesures électriques au parent. Aucun séquenceur de pas n'est ajouté.
+
+Pour chaque observation, fournir valeur, validité, âge et indicateur de renouvellement ou séquence. La représentation entière de ces métadonnées et le traitement des données périmées doivent être testés ; une mesure réutilisée ne constitue pas une nouvelle acquisition.
