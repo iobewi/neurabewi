@@ -8,8 +8,8 @@ Pendant l'éducation, deux systèmes coopèrent sans partager leur connaissance 
 flowchart TD
   P[Parent éducatif] -->|Stimulation physique| B[Corps électromécanique enfant]
   B -->|Angle réel AS5600| P
-  P -->|Consigne si applicable / récompense / niveau| E[Enfant : réseau et apprentissage local]
-  E -->|Résultat estimé et perceptions| P
+  P -->|Dès enfance : consigne / récompense / niveau| E[Enfant : réseau et apprentissage local]
+  E -->|Dès enfance : résultat estimé et perceptions| P
   B -->|Courants et tensions| E
   E -->|Excitations électriques| B
   M[Enveloppe de maturation déterministe] --> B
@@ -31,12 +31,14 @@ Le parent est un environnement éducatif qui observe des résultats, stimule phy
 | États récurrents, poids, gradients | Oui | Non | — |
 | Angle réel AS5600 et dérivées de référence | Non | Oui | Non prévu |
 | Erreur angulaire réelle | Non | Oui | — |
-| Consigne | Reçoit | Produit dès S2 | — |
+| Consigne | Reçoit | Produit dès enfance | — |
 | Déplacement estimé et confiance | Produit | Reçoit | — |
 | Effort, douleur, fatigue, capacité | Produit | Reçoit | — |
-| Récompense | Reçoit | Calcule | — |
-| Niveau de maturation | Reçoit | Attribue | — |
+| Récompense numérique | Reçoit dès enfance | Calcule dès enfance | — |
+| Niveau de maturation | Reçoit dès enfance | Attribue | — |
 | Autorisation de puissance | Ne peut pas la contourner | Ne peut pas la contourner | Contrôle |
+
+Pendant la phase embryonnaire, les deux directions du canal éducatif numérique restent fermées, y compris les résultats estimés et perceptions. Le parent observe exclusivement le résultat physique ; les autorisations sont appliquées par le banc indépendant, sans message éducatif à l'embryon.
 
 Le parent ne fournit pas de correction angulaire réelle ni d'étiquette mécanique brute à l'enfant dans le protocole nominal. Des traces électriques peuvent être collectées dans un canal d'instrumentation de qualification distinct, sans être accessibles à l'algorithme parental. Cela préserve le cloisonnement sans interdire le diagnostic technique.
 
