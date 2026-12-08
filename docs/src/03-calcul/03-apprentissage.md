@@ -1,10 +1,16 @@
 # 3.3 Apprentissage et plasticité locale
 
-Au départ, l'enfant ne possède pas de connaissance du moteur. Il doit modifier progressivement ses synapses à partir de ses observations et des conséquences de ses actions. La difficulté consiste à attribuer une récompense à des actions parfois anciennes, sans que le parent indique quels poids modifier.
+Au départ, l'enfant ne possède pas de connaissance du moteur. Il doit modifier progressivement ses synapses à partir de ses observations et des conséquences de ses actions. Le premier défi est de construire un apprentissage intrinsèque à partir des observations et des conséquences physiques, sans récompense numérique parentale. L'attribution d'une récompense explicite devient un problème supplémentaire à partir de l'enfance.
 
 ## Principe
 
-L'enfant effectue localement les mises à jour de ses synapses à partir de ses propres observations, de ses actions et des récompenses reçues. Le parent ignore les paramètres, gradients et historique des excitations. La récompense doit être associée à une expérience identifiable, notamment lorsque sa réception est différée (voir [contrat éducatif](../01-architecture/03-contrat-educatif.md)).
+L'enfant effectue localement les mises à jour de ses synapses à partir de ses propres observations, de ses actions et, à partir de l'enfance, des récompenses reçues. Le parent ignore les paramètres, gradients et historique des excitations. À partir de l'enfance, la récompense numérique doit être associée à une expérience identifiable, notamment lorsque sa réception est différée (voir [contrat éducatif](../01-architecture/03-contrat-educatif.md)).
+
+### Le premier modèle neuronal à concevoir
+
+La phase embryonnaire impose une activité interne spontanée non absorbante, des actions exploratoires bornées, une mémoire sensorimotrice, une plasticité locale et une capacité candidate à valoriser les interactions physiques. Elle doit autoriser le repos moteur et la reprise spontanée. Aucun score calculé par le parent, angle réel ou étiquette de succès n'est accessible. Un signal modulateur, s'il est retenu, doit être produit localement à partir des observations et états de l'enfant.
+
+Le choix du modèle de neurone, de l'état temporel, du mécanisme de curiosité, de la règle de plasticité et de la prévention de la saturation est la prochaine étape de conception. Aucune règle d'apprentissage n'est encore validée. Les premières tâches sur hôte devront permettre d'éprouver ces fonctions avant l'intégration physique.
 
 ### Comment attribuer le résultat à une action ?
 
@@ -22,11 +28,11 @@ L'apprentissage doit être activable uniquement en mode éducatif. Prévoir sauv
 
 L'enfant peut également apprendre de ses propres observations, entre deux récompenses. Une prédiction du signal suivant, confrontée à la mesure effectivement reçue, constitue un retour local qui ne révèle aucune information parentale.
 
-Comparer récompense seule et récompense avec objectif prédictif local : prédire une observation future (p. ex. courant) depuis observations, état et action, puis utiliser l'erreur lorsque la mesure réelle devient disponible. Cette erreur ne nécessite ni angle réel ni intervention du parent. Ne pas imposer une loi de plasticité ou la prédiction comme objectif principal ; mesurer son apport et vérifier qu'une bonne prédiction électrique implique ou non une compétence mécanique.
+Pour l'enfance, comparer récompense seule et récompense avec objectif prédictif local : prédire une observation future (p. ex. courant) depuis observations, état et action, puis utiliser l'erreur lorsque la mesure réelle devient disponible. Cette erreur ne nécessite ni angle réel ni intervention du parent. Ne pas imposer une loi de plasticité ou la prédiction comme objectif principal ; mesurer son apport et vérifier qu'une bonne prédiction électrique implique ou non une compétence mécanique.
 
 ## Première expérience de plasticité
 
-Avant de généraliser le moteur, sélectionner une tâche élémentaire sur hôte, avec observations locales, actions discrètes bornées et récompense différée identifiable. Comparer à une politique sans adaptation, sur plusieurs initialisations. Mesurer réussite, corrections sous le LSB, saturation, stabilité et coût mémoire. Une règle à trois facteurs (variation du poids proportionnelle au taux d'apprentissage, au signal modulateur et à une trace d'éligibilité locale) est un candidat, non une décision. Définir signe, échelles, décroissance, exploration et association temporelle avant implémentation.
+Avant de généraliser le moteur, sélectionner une tâche élémentaire sur hôte, avec observations locales, actions discrètes bornées et conséquences observables, sans récompense parentale numérique. Un signal intrinsèque candidat peut être évalué ; la récompense différée explicite relève d'une tâche ultérieure. Comparer à une politique sans adaptation, sur plusieurs initialisations. Mesurer réussite, corrections sous le LSB, saturation, stabilité et coût mémoire. Une règle à trois facteurs (variation du poids proportionnelle au taux d'apprentissage, au signal modulateur et à une trace d'éligibilité locale) est un candidat, non une décision. Définir signe, échelles, décroissance, exploration et association temporelle avant implémentation.
 
 ```mermaid
 flowchart LR
@@ -34,7 +40,7 @@ flowchart LR
   N --> A["Action"]
   A --> F["Observation future"]
   N --> T["Trace d'éligibilité candidate"]
-  R["Récompense corrélée"] --> U["Plasticité locale"]
+  R["Modulation intrinsèque candidate / récompense dès enfance"] --> U["Plasticité locale"]
   T --> U
   U --> N
   O --> P["Prédiction auxiliaire facultative"]
