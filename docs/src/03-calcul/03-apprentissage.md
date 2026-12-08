@@ -37,6 +37,10 @@ La synapse conserve un poids durable, un état de transmission facultatif et une
 
 Une corrélation hebbienne signée est un premier H à comparer, pas une preuve d'attribution causale. Préserver les corrections sous le LSB par un résidu entier ou un poids maître de précision supérieure ; borner les traces et les poids et tester les biais de saturation. La récompense différée doit être associée à la bonne fenêtre temporelle. La transmission, l'observation et la modification des poids peuvent avoir des cadences différentes.
 
+![Une activation précède une récompense alors que la trace synaptique persiste.](trace-eligibilite.svg)
+
+*La trace d'éligibilité rend possible une modification différée du poids. Elle ne démontre pas à elle seule une attribution causale correcte.*
+
 ## Mode éducatif et persistance
 
 L'apprentissage doit être activable uniquement en mode éducatif. Prévoir sauvegarde versionnée des poids et de l'état d'apprentissage, reprise contrôlée, intégrité, compatibilité de format et possibilité de restaurer un état qualifié. Les règles de sauvegarde et de retour arrière sont à définir, sans écriture flash à chaque cycle.
