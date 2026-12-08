@@ -21,7 +21,7 @@ Jusqu'à v0.4 / v0.3, le référentiel était constitué de deux documents versi
 
 ### Référentiel
 
-- **v0.7** (8 décembre 2026) : consolidation après revue indépendante R1–R15, précision des contrats expérimentaux et de sécurité, diagrammes Mermaid supplémentaires. Aucun résultat expérimental ni algorithme définitif ajouté.
+- **v0.7** (8 décembre 2026) : consolidation après revue indépendante R1–R15, précision des contrats expérimentaux et de sécurité, diagrammes Mermaid supplémentaires et introduction éditoriale orientée découverte du projet. Aucun résultat expérimental ni algorithme définitif ajouté.
 
 - **v0.6** (8 décembre 2026) : numérotation parties/chapitres (1 à 6, 1.1…) dans le sommaire, les titres et les noms de fichiers ; partie « Développement » renommée « Éducation de l'actionneur » ; identifiants de revue ARCH/HW-R retirés des titres et regroupés dans la table de correspondance ci-dessous. Aucun changement de fond.
 - **v0.5** (8 décembre 2026) : fusion des documents général v0.4 et matériel v0.3 en un référentiel unique découpé en chapitres ; suppression des répétitions (tableau de cloisonnement, séparation des contrôleurs, observabilité Q3, sécurité, registre des décisions, sources, statuts) ; renvois par liens. Aucun changement de fond, de périmètre ni résultat expérimental.

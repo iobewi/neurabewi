@@ -1,35 +1,34 @@
 # NeuraBeWI
 
-Actionneur sensorimoteur autonome : un moteur pas à pas piloté par un réseau neuronal embarqué en **arithmétique entière**, qui apprend localement à exécuter une consigne de déplacement et à rapporter ce qu'il perçoit de son exécution.
+Et si un moteur apprenait lui-même à se déplacer, plutôt que d'exécuter une séquence de commandes programmée à l'avance ?
 
-| Champ | Valeur |
-|---|---|
-| Référentiel | v0.7 — 8 décembre 2026 (voir [historique](06-reference/03-historique.md)) |
-| Statut | Document de cadrage préalable à l'implémentation, non qualifié expérimentalement |
-| Périmètre | Actionneur individuel, apprentissage développemental supervisé, puis intégration mécanique distribuée |
-| Diffusion | Développement intégralement local pendant la phase expérimentale ; publication des résultats après expérimentation |
+**NeuraBeWI explore une autre manière de concevoir les actionneurs robotiques : leur apprendre à maîtriser leur propre corps électromécanique.** Un réseau neuronal embarqué découvre progressivement les relations entre ses excitations électriques, ses perceptions et les mouvements qu'il produit.
 
-## Conventions de lecture
+## Apprendre à bouger
 
-- **Aucun essai électrique, benchmark ou entraînement n'a été réalisé** pour établir ce référentiel. Aucun résultat PASS n'est revendiqué.
-- Les valeurs chiffrées, formats, niveaux, cadences, critères, noms de modules et procédures présentés comme **candidats** ne sont pas des décisions irréversibles. Les calculs d'ingénierie sont des modèles idéaux ou typiques, non des mesures.
-- Les caractéristiques matérielles et les références scientifiques doivent être confirmées à leur étape de qualification.
-- L'état de chaque sujet (retenu, candidat, ouvert, différé) est centralisé dans l'[état des décisions](06-reference/01-decisions.md).
-- `HW-01` à `HW-13` désignent les essais du [plan de qualification matérielle](05-qualification/02-plan-materiel.md) ; `Q0` à `Q11` les étapes du [plan de réalisation](05-qualification/03-plan-realisation.md).
+Inspiré du développement sensorimoteur biologique, le projet distingue deux acteurs : l'enfant, qui apprend à commander son moteur, et le parent, qui accompagne ses premières expériences, observe leurs résultats et les récompense.
 
-## Organisation du référentiel
+L'enfant dispose de ses propres perceptions électriques et thermiques. Le parent connaît le déplacement réel, mais ne lui transmet pas directement cette information. Au fil des expériences, l'enfant tente de construire sa propre représentation du mouvement.
 
-Le référentiel est numéroté en parties (1, 2…) et chapitres (1.1, 1.2…). La même numérotation est utilisée dans le sommaire, les titres et les noms de fichiers.
+```mermaid
+flowchart LR
+  P["Parent éducatif"] -->|Stimulation physique| B["Moteur"]
+  B -->|Perceptions électriques| E["Enfant neuronal"]
+  E -->|Excitations| B
+  B -->|Mouvement réel| P
+  P -->|Récompense| E
+```
 
-| Partie | Chapitres |
-|---|---|
-| [1. Architecture](01-architecture/) | 1.1 Finalité et invariants · 1.2 Cloisonnement parent / enfant · 1.3 Contrat éducatif |
-| [2. Éducation de l'actionneur](02-education/) | 2.1 Strates S1 à S4 · 2.2 Maturation et récompenses · 2.3 Perceptions et interface opérationnelle |
-| [3. Calcul neuronal](03-calcul/) | 3.1 Arithmétique entière · 3.2 Moteur neuronal · 3.3 Apprentissage · 3.4 Ressources et temps réel · 3.5 Découpage logiciel |
-| [4. Banc matériel](04-materiel/) | 4.1 Vue d'ensemble · 4.2 Actionneur · 4.3 Puissance · 4.4 Alimentations · 4.5 Courants · 4.6 Tensions · 4.7 Autres capteurs · 4.8 Banc parental · 4.9 Sécurité · 4.10 Interfaces |
-| [5. Qualification](05-qualification/) | 5.1 Observabilité · 5.2 Plan matériel · 5.3 Plan de réalisation · 5.4 Campagnes · 5.5 Traçabilité |
-| [6. Référence](06-reference/) | 6.1 État des décisions · 6.2 Bibliographie · 6.3 Sources et historique · 6.4 Construire la documentation |
+La liberté de mouvement et la puissance accessible augmentent progressivement, à mesure que l'enfant démontre de nouvelles compétences. Des protections indépendantes encadrent ses expériences.
 
-## Licence
+## De l'actionneur au robot
 
-MIT — © 2026 IOBEWI
+À terme, l'actionneur doit pouvoir exécuter une consigne, estimer son déplacement et signaler les contraintes qu'il rencontre. Le système supérieur décide de ce que le robot doit accomplir ; l'actionneur apprend comment réaliser sa part du mouvement.
+
+Le premier banc expérimental associe un moteur pas à pas à un ESP32-P4. Le réseau neuronal est développé en Rust, en arithmétique entière, avec un apprentissage réalisé localement sur le microcontrôleur.
+
+NeuraBeWI est encore au début de cette exploration. Les résultats seront publiés à l'issue des expérimentations.
+
+[Découvrir l'architecture de NeuraBeWI](01-architecture/01-finalite.md)
+
+<!-- Métadonnées de maintenance : référentiel v0.7, 2026-12-08. Statut : cadrage préalable à l'implémentation, aucun essai électrique, benchmark ou entraînement qualifié. Les valeurs candidates et modèles théoriques ne sont pas des résultats expérimentaux. Registre : 06-reference/01-decisions.md ; historique : 06-reference/03-historique.md ; HW-01 à HW-13 : 05-qualification/02-plan-materiel.md ; Q0 à Q11 : 05-qualification/03-plan-realisation.md. Navigation : SUMMARY.md. Licence MIT, IOBEWI 2026. -->
