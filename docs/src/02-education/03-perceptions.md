@@ -34,7 +34,7 @@ Le parent ne possède aucun signal direct pour superviser douleur, effort ou fat
 | Alerte | Continuer dans l'enveloppe autorisée, sans redéfinir la tâche | Alerte et état estimé |
 | Critique | Déclencher une limitation ou une mise en état sûr déterministe | Événement critique prioritaire |
 
-La définition de l'état sûr et la primauté de la protection indépendante sur tout comportement appris relèvent de la [sécurité](../04-materiel/09-securite.md). Prévoir également le traitement de la perte de communication, de la consigne périmée et du défaut matériel.
+La définition de l'état sûr et la primauté de la protection indépendante sur tout comportement appris relèvent de la [sécurité](../04-materiel/10-securite.md). Prévoir également le traitement de la perte de communication, de la consigne périmée et du défaut matériel.
 
 ## Interface opérationnelle candidate
 

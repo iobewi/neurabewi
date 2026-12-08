@@ -14,7 +14,7 @@ La réussite du premier POC ne sera pas un nombre de neurones, mais la démonstr
 - Il détermine localement les excitations électriques nécessaires, sans PID ni séquence conventionnelle de commutation comme mécanisme principal de commande de l'enfant.
 - Il ne redéfinit pas la consigne et ne déduit pas la nature ou la signification globale d'un obstacle.
 - Il peut ajuster sa commande pour respecter la consigne dans son enveloppe autorisée. Une intervention protectrice locale est admise en situation critique.
-- Les protections absolues sont indépendantes du réseau, de la récompense et de la communication (voir [sécurité](../04-materiel/09-securite.md)).
+- Les protections absolues sont indépendantes du réseau, de la récompense et de la communication (voir [sécurité](../04-materiel/10-securite.md)).
 - La plasticité synaptique est locale pendant l'apprentissage ; le parent ne calcule ni ne transmet les poids de l'enfant.
 - L'apprentissage est temporairement supervisé ; en exploitation initiale, les poids sont figés, sauf décision ultérieure explicitement qualifiée.
 - L'AS5600 est une référence parentale temporaire, jamais une entrée sensorielle du réseau enfant.

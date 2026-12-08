@@ -12,10 +12,10 @@ Les essais [HW-05, HW-06 et HW-12](02-plan-materiel.md) fournissent les données
 
 - Mesurer et cartographier les distributions de signatures électriques selon position, direction, vitesse, charge, fréquence et mode de pont, à l'arrêt et en mouvement, avec répétitions et référence AS5600 indépendante. Conserver les traces horodatées et les conditions.
 - Tester courant seul, tension seule et combinaison, avec historique disponible à l'enfant.
-- Quantifier bruit, résolution effective, séparabilité sur données inédites et ambiguïtés. La signature de position ne se déduit pas de la résolution nominale ADC ([ordre de grandeur de l'ondulation](../04-materiel/05-courants.md#synchronisation-pwm)).
+- Quantifier bruit, résolution effective, séparabilité sur données inédites et ambiguïtés. La signature de position ne se déduit pas de la résolution nominale ADC ([ordre de grandeur de l'ondulation](../04-materiel/05-conditionnement/01-ina240a1.md#mise-en-œuvre)).
 - Un décodeur de référence hors ligne peut tester l'information disponible sans être intégré à l'enfant.
 - Définir les seuils d'acceptation avant les essais et décider **par compétence** si l'instrumentation suffit.
 
 Si l'information nécessaire à une compétence est insuffisante, ajuster l'instrumentation ou réduire explicitement la compétence visée et requalifier. Ne pas ouvrir l'apprentissage moteur de cette compétence sur la seule promesse d'un réseau plus complexe. Les primitives neuronales peuvent être développées en parallèle. Les résultats restent à produire.
 
-Les essais énergétiques de Q3 restent soumis aux [conditions bloquantes de sécurité](../04-materiel/09-securite.md#conditions-bloquantes).
+Les essais énergétiques de Q3 restent soumis aux [conditions bloquantes de sécurité](../04-materiel/10-securite.md#conditions-bloquantes).

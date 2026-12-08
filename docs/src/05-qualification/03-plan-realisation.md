@@ -6,7 +6,7 @@ Chaque étape a une sortie vérifiable. Les étapes matérielles et mathématiqu
 |---|---|---|
 | Q0 | Exécuter l'inventaire et les contrôles matériels | Inventaire vérifié, limites électriques documentées |
 | Q1 | Qualifier le banc enfant selon [HW-01 à HW-13](02-plan-materiel.md) | Calibration, bruit, latence, synchronisation, protections et incertitudes mesurés |
-| Q2 | Qualifier moteur parental, couplage, limites et désaccouplement ([banc parental](../04-materiel/08-banc-parental.md)) | Stimulation répétable et sûre, contrôle indépendant de l'angle |
+| Q2 | Qualifier moteur parental, couplage, limites et désaccouplement ([banc parental](../04-materiel/09-banc-parental.md)) | Stimulation répétable et sûre, contrôle indépendant de l'angle |
 | Q3 | Caractériser observabilité à l'arrêt, faible vitesse, mouvement imposé, mouvement propre et blocage | **Point d'arrêt** ([observabilité](01-observabilite.md)) : critères de séparabilité et incertitude mesurés ; décision documentée par compétence |
 | Q4 | Référence entière Rust scalaire ; tests hôte des primitives et de la plasticité élémentaire | [Contrat numérique](../03-calcul/01-arithmetique-entiere.md#contrat-numérique), tests d'extrêmes en debug/release, absence de débordements non maîtrisés, résultats déterministes et tâches élémentaires reproductibles |
 | Q4a | Après Q4 : optimisation XespV sur ESP32-P4 et benchmarks comparatifs | Équivalence bit à bit au contrat scalaire, compilation et performances mesurées ; conserver la référence scalaire si optimisation indisponible |

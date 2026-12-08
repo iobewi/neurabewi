@@ -4,9 +4,9 @@
 
 Construire un environnement électromécanique instrumenté permettant à un réseau neuronal embarqué (l'enfant) d'apprendre à commander un moteur, sans PID ni modèle de commande moteur imposé comme stratégie nominale. Un parent indépendant évalue les résultats à partir d'une référence angulaire réelle. La protection du matériel ne relève pas de l'apprentissage.
 
-Cette partie fixe les briques physiques et leurs interfaces. Elle ne fixe ni la topologie neuronale, ni les règles de plasticité, ni les fréquences définitives de commande et d'acquisition. Elle couvre essentiellement le banc enfant et ses capteurs ; la mécanique parentale est traitée à part dans [banc parental](08-banc-parental.md).
+Cette partie fixe les briques physiques et leurs interfaces. Elle ne fixe ni la topologie neuronale, ni les règles de plasticité, ni les fréquences définitives de commande et d'acquisition. Les chapitres actionneur, étage de puissance, conditionnement, conversion et capteurs intégrés décrivent d'abord la fonction et ses exigences, puis chaque composant retenu ou envisagé en sous-chapitre.
 
-## Nomenclature de référence
+## Nomenclature de la configuration POC
 
 | ID | Composant | Qté | Configuration / état |
 |---|---|---:|---|
@@ -50,4 +50,4 @@ flowchart TD
   NTC[NTC : température] --> MCU
 ```
 
-Les deux domaines partagent une référence de masse locale maîtrisée. Le diagramme est fonctionnel et ne constitue pas un schéma électrique de fabrication. La répartition des informations entre enfant, parent et protection est définie dans [cloisonnement](../01-architecture/02-cloisonnement.md#accès-aux-informations).
+Les deux domaines d'alimentation partagent une référence de masse locale maîtrisée. Le diagramme est fonctionnel et ne constitue pas un schéma électrique de fabrication. La répartition des informations entre enfant, parent et protection est définie dans [cloisonnement](../01-architecture/02-cloisonnement.md#accès-aux-informations).

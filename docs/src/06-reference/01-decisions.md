@@ -17,7 +17,7 @@ Registre unique de l'état des sujets. Le détail et la justification sont dans 
 | Récompense 80 % consigne / 20 % réalisation globale | Retenu à partir de S2 ; adaptation S1 à préciser | [Maturation](../02-education/02-maturation-recompenses.md) |
 | Promotion selon compétences et pourcentage de récompense | Retenu comme principe ; seuils non arrêtés | [Maturation](../02-education/02-maturation-recompenses.md) |
 | Échelles de consigne, récompense et perceptions | À définir | [Perceptions](../02-education/03-perceptions.md) |
-| Protection indépendante | Retenu | [Sécurité](../04-materiel/09-securite.md) |
+| Protection indépendante | Retenu | [4.10 Sécurité](../04-materiel/10-securite.md) |
 | Développement local puis publication des résultats | Retenu | [Introduction](../introduction.md) |
 | Apprentissage continu en exploitation | Non retenu pour POC initial | [Apprentissage](../03-calcul/03-apprentissage.md) |
 

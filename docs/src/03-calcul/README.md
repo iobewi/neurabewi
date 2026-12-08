@@ -1,7 +1,3 @@
 # 3. Calcul neuronal
 
-- [3.1 Arithmétique entière](01-arithmetique-entiere.md)
-- [3.2 Moteur neuronal](02-moteur-neuronal.md)
-- [3.3 Apprentissage et plasticité locale](03-apprentissage.md)
-- [3.4 Ressources et contraintes temps réel](04-ressources-temps-reel.md)
-- [3.5 Découpage logiciel](05-decoupage-logiciel.md)
+Cette partie spécifie le moteur de calcul embarqué. Toute la chaîne est en arithmétique entière, avec un contrat numérique explicite (échelles, arrondis, saturations) que les kernels optimisés devront reproduire bit à bit. Elle décrit le modèle de réseau, l'espace d'action sur les ponts, les pistes d'apprentissage local (renforcement, auto-supervision, simulation facultative), le budget de calcul et les cadences sur ESP32-P4, et enfin le découpage du logiciel Rust `no_std`.

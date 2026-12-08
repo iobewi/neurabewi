@@ -10,7 +10,7 @@ Des groupes fonctionnels à temporalités distinctes pourraient limiter le coût
 
 ## Espace d'action
 
-Pour chaque phase, l'interface physique offre excitation positive, négative, roue libre et freinage/recirculation lente (voir [table des modes HR8833](../04-materiel/03-puissance-hr8833.md#montage-parallèle-par-module)). Le réseau peut à terme exploiter ces quatre états, avec amplitude/durée autorisées ; la représentation des sorties (état discret et rapport cyclique, ou autre encodage) reste à comparer.
+Pour chaque phase, l'interface physique offre excitation positive, négative, roue libre et freinage/recirculation lente (voir [modes par phase](../04-materiel/04-puissance.md#modes-par-phase)). Le réseau peut à terme exploiter ces quatre états, avec amplitude/durée autorisées ; la représentation des sorties (état discret et rapport cyclique, ou autre encodage) reste à comparer.
 
 La couche d'exécution traduit les actions en commandes électriques synchronisées, sans séquence de commutation conventionnelle cachée. Elle impose les bornes, transitions sûres et arrêt indépendant. Tester d'abord les actions manuellement, puis les ouvrir progressivement. L'enfant ne peut ni modifier directement les registres de puissance hors interface ni contourner les protections.
 

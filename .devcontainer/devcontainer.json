@@ -21,11 +21,18 @@
             }
         }
     },
+    "forwardPorts": [3000],
+    "portsAttributes": {
+        "3000": {
+            "label": "Docs NeuraBeWI (mdbook serve)",
+            "onAutoForward": "notify"
+        }
+    },
     "remoteUser": "root",
     "image": "ghcr.io/iobewi/rust-dev:latest",
     "postCreateCommand": [
         "bash",
         "-lc",
-        "if ! rustup run stable rustc --version >/dev/null 2>&1; then rustup toolchain install stable --profile minimal; fi && rustup component add --toolchain stable rust-src rustfmt clippy && rustup target add --toolchain stable riscv32imafc-unknown-none-elf && python3 -m pip install --no-cache-dir esptool==5.5.0"
+        "if ! rustup run stable rustc --version >/dev/null 2>&1; then rustup toolchain install stable --profile minimal; fi && rustup component add --toolchain stable rust-src rustfmt clippy && rustup target add --toolchain stable riscv32imafc-unknown-none-elf && python3 -m pip install --no-cache-dir esptool==5.5.0 && (mdbook --version 2>/dev/null | grep -q 'v0.5.4' || cargo install --locked mdbook --version 0.5.4) && (mdbook-mermaid --version 2>/dev/null | grep -q '0.17.1' || cargo install --locked mdbook-mermaid --version 0.17.1)"
     ]
 }

@@ -18,3 +18,7 @@ preferred-dark-theme = "navy"
 smart-punctuation = true
 no-section-label = true
 additional-js = ["assets/mermaid/mermaid.min.js", "assets/mermaid/mermaid-init.js"]
+
+[output.html.fold]
+enable = true
+level = 0

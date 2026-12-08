@@ -1,7 +1,3 @@
 # 5. Qualification
 
-- [5.1 Observabilité électromécanique](01-observabilite.md)
-- [5.2 Plan de qualification matérielle HW-01 à HW-13](02-plan-materiel.md)
-- [5.3 Plan de réalisation Q0 à Q11](03-plan-realisation.md)
-- [5.4 Campagnes et indicateurs](04-campagnes.md)
-- [5.5 Traçabilité expérimentale](05-tracabilite.md)
+Cette partie définit comment chaque brique sera vérifiée avant de passer à la suivante. Le point d'arrêt central est l'observabilité : démontrer que les signaux électriques contiennent l'information nécessaire avant d'ouvrir l'apprentissage. Suivent le plan d'essais matériels HW-01 à HW-13, le plan de réalisation Q0 à Q11, les campagnes comparatives et les indicateurs, et les règles de traçabilité des expériences.

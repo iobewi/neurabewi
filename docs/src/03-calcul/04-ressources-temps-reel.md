@@ -24,13 +24,13 @@ Un réseau GRU dense de 16 entrées, 64 états et 10 sorties nécessite approxim
 |---|---|
 | PWM | Fréquence ouverte ; 20–40 kHz ancienne hypothèse, comparer aussi des fréquences inférieures dans une enveloppe sûre |
 | Acquisition rapide des courants | Cadence à qualifier ; ancien objectif agrégé de 80–160 kéch./s non validé |
-| Tensions de phase | ADS1115 : au plus 430 conversions/s par phase en alternance idéale (voir [tensions](../04-materiel/06-tensions.md)) |
+| Tensions de phase | ADS1115 : au plus 430 conversions/s par phase en alternance idéale (voir [tensions](../04-materiel/05-conditionnement.md#tensions-de-phase)) |
 | Inférence sensorimotrice | 1–5 kHz |
 | Perception rapide / douleur | 1–5 kHz ou selon observabilité |
 | Fatigue / capacité lente | 10–100 Hz |
 | Communication | Événementielle et/ou périodique lente |
 | Protection critique | Indépendante et adaptée au délai physique maximal admissible |
 
-Ces chiffres, initialement discutés sur S3, restent des hypothèses pour le P4. Les tensions filtrées et multiplexées sont acquises plus lentement que les courants et ne sont pas synchrones avec eux ; une boucle neuronale rapide ne dispose donc pas nécessairement d'une nouvelle mesure de tension à chaque cycle. Les horodatages et l'âge des observations doivent être pris en compte ; pour les tensions, voir l'[horodatage ALERT/RDY](../04-materiel/06-tensions.md#horodatage-de-fin-de-conversion-par-alertrdy).
+Ces chiffres, initialement discutés sur S3, restent des hypothèses pour le P4. Les tensions filtrées et multiplexées sont acquises plus lentement que les courants et ne sont pas synchrones avec eux ; une boucle neuronale rapide ne dispose donc pas nécessairement d'une nouvelle mesure de tension à chaque cycle. Les horodatages et l'âge des observations doivent être pris en compte ; pour les tensions, voir l'[horodatage et âge des mesures](../04-materiel/06-conversion.md#horodatage-et-âge-des-mesures).
 
 Un premier benchmark à 1 kHz est envisageable. Mesurer latences maximale et moyenne, jitter, mémoire, charge d'acquisition, synchronisation ADC/PWM, coût de plasticité, publication des poids et coexistence avec la communication. L'ordonnancement multicœur et les priorités doivent être définis après ces mesures ; l'apprentissage ne doit pas bloquer la boucle de commande.

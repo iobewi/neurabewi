@@ -1,6 +1,3 @@
 # 6. Référence
 
-- [6.1 État des décisions](01-decisions.md)
-- [6.2 Inspirations scientifiques et techniques](02-bibliographie.md)
-- [6.3 Sources et historique](03-historique.md)
-- [6.4 Construire cette documentation](04-construire-la-doc.md)
+Cette partie rassemble les éléments transverses : le registre de l'état de chaque décision (retenu, candidat, ouvert, différé), la bibliographie de travail, les sources et l'historique des révisions avec la correspondance des corrections de revue, et le guide pour construire et faire évoluer cette documentation.

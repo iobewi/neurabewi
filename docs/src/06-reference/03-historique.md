@@ -21,6 +21,7 @@ Jusqu'à v0.4 / v0.3, le référentiel était constitué de deux documents versi
 
 ### Référentiel
 
+- **v0.7** (8 décembre 2026) : partie 4 resserrée ; actionneur, étage de puissance et chaîne d'acquisition décrivent la fonction puis chaque composant en sous-chapitre ; acquisition découpée en conditionnement, conversion et capteurs intégrés ; pages composants structurées en présentation puis mise en œuvre justifiée ; introduction et pages de partie résumées. Aucun changement de fond.
 - **v0.6** (8 décembre 2026) : numérotation parties/chapitres (1 à 6, 1.1…) dans le sommaire, les titres et les noms de fichiers ; partie « Développement » renommée « Éducation de l'actionneur » ; identifiants de revue ARCH/HW-R retirés des titres et regroupés dans la table de correspondance ci-dessous. Aucun changement de fond.
 - **v0.5** (8 décembre 2026) : fusion des documents général v0.4 et matériel v0.3 en un référentiel unique découpé en chapitres ; suppression des répétitions (tableau de cloisonnement, séparation des contrôleurs, observabilité Q3, sécurité, registre des décisions, sources, statuts) ; renvois par liens. Aucun changement de fond, de périmètre ni résultat expérimental.
 
@@ -52,10 +53,10 @@ Corrections issues de la contre-lecture du 8 décembre 2026 (architecture géné
 | ARCH-10 | Simulation facultative | [3.3 Apprentissage](../03-calcul/03-apprentissage.md#simulation) |
 | ARCH-11 | Espace d'action | [3.2 Moteur neuronal](../03-calcul/02-moteur-neuronal.md#espace-daction) |
 | ARCH-12 | Point d'arrêt d'observabilité Q3 | [5.1 Observabilité](../05-qualification/01-observabilite.md#point-darrêt-q3) |
-| HW-R01/02 | Résolution effective, référence INA240 | [4.5 Courants](../04-materiel/05-courants.md#résolution-et-référence) |
-| HW-R03 | Synchronisation PWM | [4.5 Courants](../04-materiel/05-courants.md#synchronisation-pwm) |
-| HW-R04/05 | Brochage, support `esp-hal` | [4.10 Interfaces](../04-materiel/10-interfaces.md#qualification-de-la-cible) |
-| HW-R06/07 | Arrêt physique, énergie régénérée | [4.9 Sécurité](../04-materiel/09-securite.md#conditions-bloquantes) |
-| HW-R08 | Montage de l'encodeur | [4.8 Banc parental](../04-materiel/08-banc-parental.md#montage-de-lencodeur) |
-| HW-R09 | Utilité et temporalité des tensions | [4.6 Tensions](../04-materiel/06-tensions.md#utilité-et-temporalité) |
+| HW-R01/02 | Résolution effective, référence INA240 | [4.6 Conversion](../04-materiel/06-conversion.md#résolution-effective) |
+| HW-R03 | Synchronisation PWM | [4.6 Conversion](../04-materiel/06-conversion.md#synchronisation-pwm) |
+| HW-R04/05 | Brochage, support `esp-hal` | [4.2 Calculateur](../04-materiel/02-calculateur.md#qualification-de-la-carte) |
+| HW-R06/07 | Arrêt physique, énergie régénérée | [4.10 Sécurité](../04-materiel/10-securite.md#conditions-bloquantes) |
+| HW-R08 | Montage de l'encodeur | [4.7 Capteurs intégrés](../04-materiel/07-capteurs-integres.md#montage-sur-le-rotor-enfant) |
+| HW-R09 | Utilité et temporalité des tensions | [4.5 Conditionnement](../04-materiel/05-conditionnement.md#utilité-et-temporalité) |
 | HW-R10 | Séparation des contrôleurs | [1.2 Cloisonnement](../01-architecture/02-cloisonnement.md#séparation-des-contrôleurs) |

@@ -1,0 +1,22 @@
+# 4.6 Conversion
+
+La conversion transforme la tension issue du [conditionnement](05-conditionnement.md) en une valeur numérique datée. Ses contraintes ne portent pas sur la valeur lue mais sur le temps : cadence, synchronisation avec le PWM, simultanéité des voies, latence et âge des mesures.
+
+| Convertisseur | Mesures | Contrainte dominante |
+|---|---|---|
+| [4.6.1 ADC interne ESP32-P4](06-conversion/01-adc-esp32-p4.md) | Courants de phase, bus VM, température | Cadence élevée et synchronisation PWM des courants |
+| [4.6.2 ADS1115](06-conversion/02-ads1115.md) | Tensions de phase | Cadence limitée, voies non simultanées, horodatage de fin de conversion |
+
+## Résolution effective
+
+Le pas théorique d'un convertisseur n'est pas la résolution effective. Mesurer bruit RMS et crête à crête, offset, dérive, gain, saturation, bande passante et répétabilité, moteur arrêté puis sous PWM (essais HW-05 et HW-06). Si nécessaire, comparer suréchantillonnage, changement de conditionnement et convertisseur externe, en vérifiant bande passante, plage et pertes. Mesurer avant de modifier le matériel.
+
+## Synchronisation PWM
+
+Les courants ondulent à la fréquence PWM : un échantillon pris à un instant quelconque du cycle mélange signal et ondulation. Qualifier l'échantillonnage à phase PWM connue (déclenchement matériel si disponible, sinon solution temporelle mesurée), la latence et le jitter ; éviter les fronts et mesurer les deux courants avec leur décalage temporel. Comparer fréquences PWM et excitations exploratoires bornées.
+
+## Horodatage et âge des mesures
+
+Chaque mesure est publiée au minimum sous la forme `{phase, sequence, value, t_ready, t_available, valid}`, où `t_ready` est la fin de conversion relevée sur une horloge monotone et `t_available` la mise à disposition. L'âge à l'utilisation est `t_now - t_ready` ; la latence de publication est `t_available - t_ready`. L'horodatage ne représente pas un instant physique ponctuel de mesure (retards de filtrage et de conversion) : qualifier ces retards séparément, vérifier l'alternance et la cadence effective, et mesurer le jitter au moyen d'un instrument externe (essai HW-12).
+
+Les mesures lentes et multiplexées ne sont pas synchrones avec les courants rapides : une boucle neuronale rapide ne dispose pas nécessairement d'une nouvelle valeur de chaque voie à chaque cycle (voir [ressources et temps réel](../03-calcul/04-ressources-temps-reel.md#cadences-candidates)).

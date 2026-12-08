@@ -1,4 +1,4 @@
-# 4.9 Sécurité et limites expérimentales
+# 4.10 Sécurité et limites expérimentales
 
 ## Principes
 
@@ -14,11 +14,11 @@ Exiger un arrêt physique accessible à l'opérateur, indépendant du MCU, coupa
 
 ## Surintensité, thermique et perte du MCU
 
-Une protection individuelle de surintensité, avec temps de réaction et seuil qualifiés, est nécessaire avant une exploration autonome hors enveloppe statique sûre. Une solution analogique via INA240 et comparateurs à fenêtre est une option, non un choix figé. Une surveillance logicielle et une limitation PWM sont utiles mais ne constituent pas une protection matérielle indépendante. Ne pas compter sur l'OCP ou l'arrêt thermique interne du HR8833 pour protéger le moteur. Prévoir également la limitation thermique, la protection de surtension VM et la mise en sécurité en cas de perte du MCU.
+Une protection individuelle de surintensité, avec temps de réaction et seuil qualifiés, est nécessaire avant une exploration autonome hors enveloppe statique sûre. Une solution analogique à partir de la mesure de courant et de comparateurs à fenêtre est une option, non un choix figé. Une surveillance logicielle et une limitation PWM sont utiles mais ne constituent pas une protection matérielle indépendante. Ne pas compter sur l'OCP ou l'arrêt thermique interne de l'étage de puissance pour protéger le moteur. Prévoir également la limitation thermique, la protection de surtension VM et la mise en sécurité en cas de perte du MCU.
 
 ## Conditions bloquantes
 
-Avant stimulation parentale ou exploration autonome, qualifier un dispositif de maîtrise de l'énergie régénérée (réservoir et dispositif d'absorption/écrêtage dimensionné : TVS si appropriée, ou autre solution). Une TVS seule n'est pas une garantie ; vérifier seuil réel de clamp, courant, énergie, répétition, tolérances, tension admissible HR8833 et autres composants. Mesurer VM lors des freinages, coupures, entraînement externe et défauts, y compris alimentation non réversible.
+Avant stimulation parentale ou exploration autonome, qualifier un dispositif de maîtrise de l'énergie régénérée (réservoir et dispositif d'absorption/écrêtage dimensionné : TVS si appropriée, ou autre solution). Une TVS seule n'est pas une garantie ; vérifier seuil réel de clamp, courant, énergie, répétition, tolérances, tension admissible de l'étage de puissance et des autres composants. Mesurer VM lors des freinages, coupures, entraînement externe et défauts, y compris alimentation non réversible.
 
 L'arrêt physique doit rester fonctionnel en cas de perte du MCU et ne pas créer de surtension dangereuse ; qualification à énergie limitée d'abord.
 

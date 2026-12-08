@@ -1,5 +1,3 @@
 # 2. Éducation de l'actionneur
 
-- [2.1 Strates S1 à S4](01-strates.md)
-- [2.2 Maturation et récompenses](02-maturation-recompenses.md)
-- [2.3 Perceptions et interface opérationnelle](03-perceptions.md)
+Cette partie décrit comment l'enfant acquiert ses compétences. Quatre strates successives libèrent progressivement la géométrie puis l'énergie : découverte sensorimotrice accompagnée (S1), consignes de déplacement (S2), maîtrise dynamique et énergétique (S3), intégration dans un assemblage (S4). Le parent récompense, attribue des niveaux et ne promeut l'enfant que sur démonstration de compétences. La partie précise enfin les perceptions que l'enfant restitue, leur statut scientifique et l'interface d'exploitation.
