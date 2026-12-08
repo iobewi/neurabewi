@@ -54,7 +54,7 @@ La liberté de mouvement et la puissance disponible ne progressent pas nécessai
 
 ### Traduire un niveau en limites physiques
 
-Ces chiffres sont uniquement illustratifs. 100 % désigne l'enveloppe qualifiée du système, pas les limites destructives du composant. Le courant minimal doit permettre un mouvement observable et vaincre les frottements. Les limites géométriques doivent être définies en termes d'amplitude réelle sur le banc, notamment si l'axe peut tourner librement.
+Ces chiffres sont uniquement illustratifs. 100 % désigne l'enveloppe qualifiée du système, pas les limites destructives du composant. Le courant minimal doit permettre un mouvement observable et vaincre les frottements. Les 10 % (150 mA si la référence qualifiée vaut 1,5 A) ne sont pas un préalable imposé. Déterminer le minimum viable sous charge et après désaccouplement ; si nécessaire augmenter le courant dans l'enveloppe protégée sans promouvoir la géométrie. Les deux autorisations sont indépendantes ; conserver S1–S3 comme objectifs éducatifs. Les limites géométriques doivent être définies en termes d'amplitude réelle sur le banc, notamment si l'axe peut tourner librement.
 
 ## Promotion et validation
 
@@ -83,3 +83,18 @@ Pour chaque promotion, enregistrer une fiche préalable avec scénarios, taille 
 ## Maturation sensorielle et motrice indépendante
 
 Les autorisations d'action (amplitude, durée, courant, modes de pont, géométrie) et les ressources d'observation (historique, cadence, résolution, mémoire) sont deux axes distincts. Une phase d'observation passive sous stimulation parentale, action enfant inhibée, est candidate. La sécurité observe toujours les mesures nécessaires, indépendamment des restrictions sensorielles de l'enfant. Une augmentation des ressources n'est pas supposée améliorer l'apprentissage : la comparer à ressources constantes.
+
+```mermaid
+flowchart TD
+  N["Niveau éducatif"] --> G["Enveloppe géométrique"]
+  N --> I["Enveloppe de courant et durée"]
+  N --> O["Ressources sensorielles"]
+  G --> E["Expérience autorisée"]
+  I --> E
+  O --> E
+  E --> V["Validation hors entraînement"]
+  V --> N
+  S["Limites physiques absolues"] --> E
+```
+
+*Figure — axes de maturation indépendants, sous protection permanente.*

@@ -34,6 +34,10 @@ Les pertes Joule des deux phases peuvent servir de grandeur auxiliaire : `P_J = 
 
 Le parent ne possède aucun signal direct pour superviser douleur, effort ou fatigue. Une récompense mécanique peut indirectement favoriser des représentations liées aux contraintes si celles-ci influencent la performance ; elle ne garantit ni leur émergence, ni leur identification sémantique. Une perception annoncée doit être testée sur des perturbations et états thermiques contrôlés, par instrumentation de qualification distincte. I²t, NTC et références de charge peuvent servir de comparateurs, pas d'étiquettes parentales cachées ni de substituts imposés aux perceptions apprises. Autoriser un état « non identifié ».
 
+### Qualification de la signification des perceptions
+
+Une sortie non impliquée dans un objectif d'apprentissage peut rester arbitraire même si la commande réussit. Tester chaque perception séparément sur poids figés : déplacement contre AS5600, effort contre charge instrumentée, douleur contre perturbations contrôlées, fatigue contre historique thermique et énergétique, confiance contre erreurs observées, capacité contre réussites sous conditions variées. Ces comparateurs sont des références expérimentales, pas des étiquettes transmises à l'enfant. Définir les métriques et les seuils avant l'essai ; rapporter « non identifié » si la signification n'est pas établie.
+
 ## Réaction locale et interprétation supérieure
 
 | Situation | Action locale | Remontée |
