@@ -25,7 +25,7 @@ Une fois les fondations nécessaires qualifiées, les opérations neuronales son
 |---|---|---|
 | Q5 | Moteur neuronal compact, états et boucle d'inférence | Exécution temps réel mesurée avec acquisitions et protections |
 | Q6 | Plasticité entière locale et apprentissage intrinsèque | Corrections faibles conservées, apprentissage reproductible sur tâches simples sans récompense parentale numérique, cloisonnement démontré |
-| Q7 | Embryon : exploration et dialogue physique | Premières initiatives observées, effet de l’interaction et reproduction autonome évalués |
+| Q7 | Embryon : réflexes électriques, tonus sous charge, puis exploration et dialogue physique | Stabilité du courant, adaptation aux perturbations, premières initiatives et reproduction évaluées séparément |
 | Q8 | Enfance : consignes et géométrie progressive | Précision, généralisation, justesse des perceptions, rétention |
 | Q9 | Adolescence : puissance progressive | Robustesse, fatigue, douleur, intégrité et autonomie qualifiées |
 
@@ -40,7 +40,7 @@ L'évaluation finale du POC vérifie l'autonomie de l'enfant avant d'aborder le 
 | Q10 | Exploitation autonome sans capteur parental | Poids figés, exécution et perceptions validées, comportements dégradés sûrs |
 | Q11 | Adulte : actionneurs couplés | Stabilité collective, chaînage et contribution globale qualifiés |
 
-La [simulation moteur comparative facultative](../03-calcul/03-apprentissage.md#simulation) relève d'une campagne distincte, après qualification des primitives nécessaires ; elle ne conditionne ni Q4a ni le scénario physique natif.
+Le [laboratoire de simulation sur hôte](../03-calcul/03-apprentissage.md#simulation) accompagne Q4 à Q6 : valider une phase électrique, puis les interactions mécaniques et thermiques. Un préentraînement transféré au moteur reste une campagne comparative distincte ; le scénario physique natif conserve une initialisation sans connaissance moteur.
 
 ## Prochaine décision d'implémentation
 
@@ -49,7 +49,7 @@ Commencer par deux fondations indépendantes :
 1. qualification de l'observabilité électromécanique et du banc parental ;
 2. qualification d'un moteur mathématique entier minimal, d'abord Rust scalaire sur hôte (Q4), puis optimisation RISC-V/XespV sur cible (Q4a).
 
-Construire ensuite une première boucle d'inférence et de plasticité locale, sans définir prématurément un grand réseau ou un framework universel.
+Construire ensuite une première boucle d'inférence et de plasticité locale dans le laboratoire hôte : neurone, synapse, réseau récurrent minimal, puis six neurones sur une phase. La population de 32 neurones est une configuration comparative, non une exigence de qualification.
 
 ## Dépendances du POC individuel
 
