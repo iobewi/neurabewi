@@ -1,3 +1,15 @@
 # 4. Banc matériel
 
-Pour apprendre, l'enfant a besoin d'un corps capable d'agir et de percevoir. Le banc associe un moteur, un étage de puissance, des chaînes de mesure et un calculateur. Un dispositif parental permet de provoquer et d'évaluer des mouvements, tandis que des protections indépendantes préservent le matériel.
+*Donner un corps à l'intelligence artificielle.*
+
+Pour apprendre à agir sur le monde physique, un réseau neuronal a besoin de moyens d'action et de perception. Dans NeuraBeWI, son corps est d'abord un moteur pas à pas, dont il peut exciter les bobinages et observer les réactions électriques.
+
+![Le calculateur, les ponts de puissance, le moteur et ses chaînes de mesure forment une boucle sensorimotrice.](../illustrations/materiel.svg)
+
+## Un corps que l'on peut explorer
+
+L'étage de puissance constitue le lien entre le calcul et le mouvement. Les chaînes de mesure permettent à l'enfant de percevoir les courants, les tensions et la température. Un second dispositif mécanique accompagne ses premières expériences et fournit au parent une référence indépendante.
+
+Ce banc ne cherche pas simplement à faire tourner un moteur : il doit rendre observables les conséquences des actions, tout en permettant une exploration protégée.
+
+[Découvrir l'organisation physique du banc →](01-vue-ensemble.md)
