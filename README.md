@@ -27,7 +27,7 @@ L'actionneur (« l'enfant ») reçoit une consigne, détermine lui-même les exc
 | Cible Rust | `riscv32imafc-unknown-none-elf` |
 | Xtensa | Hors périmètre initial |
 
-Découpage logique proposé (responsabilités, pas nécessairement des crates) : `neural-math`, `neural-core`, `neural-learning`, `actuator-core`, `actuator-safety`, `development-supervisor`, `actuator-network`. Voir [découpage logiciel](docs/03-calcul/05-decoupage-logiciel.md).
+Découpage logique proposé (responsabilités, pas nécessairement des crates) : `neural-math`, `neural-core`, `neural-learning`, `actuator-core`, `actuator-safety`, `development-supervisor`, `actuator-network`. Voir [découpage logiciel](docs/src/03-calcul/05-decoupage-logiciel.md).
 
 ## Banc expérimental
 
@@ -35,23 +35,23 @@ NEMA17 bipolaire (4,1 V / 1,5 A par phase), deux HR8833 à ponts parallèles, sh
 
 ## Documentation
 
-Le référentiel d'architecture (v0.6) est un livre [mdBook](https://rust-lang.github.io/mdBook/) découpé en chapitres dans `docs/` : `mdbook serve --open` pour le consulter localement (diagrammes Mermaid rendus, recherche).
+Le référentiel d'architecture (v0.6) est un livre [mdBook](https://rust-lang.github.io/mdBook/) découpé en chapitres dans `docs/src/` : `mdbook serve docs --open` pour le consulter localement (diagrammes Mermaid rendus, recherche).
 
 | Partie | Contenu |
 |---|---|
-| [Introduction](docs/introduction.md) | Statut, conventions de lecture, organisation |
+| [Introduction](docs/src/introduction.md) | Statut, conventions de lecture, organisation |
 | Architecture | Finalité et invariants, cloisonnement parent/enfant, contrat éducatif |
 | Éducation de l'actionneur | Strates S1–S4, maturation et récompenses, perceptions |
 | Calcul neuronal | Arithmétique entière, moteur neuronal, apprentissage, temps réel, découpage logiciel |
 | Banc matériel | Banc, actionneur, puissance, alimentations, acquisitions, sécurité, interfaces |
 | Qualification | Observabilité Q3, plan HW-01–HW-13, plan Q0–Q11, campagnes, traçabilité |
-| Référence | [État des décisions](docs/06-reference/01-decisions.md), bibliographie, historique |
+| Référence | [État des décisions](docs/src/06-reference/01-decisions.md), bibliographie, historique |
 
-Sommaire complet : [docs/SUMMARY.md](docs/SUMMARY.md). Outils, ajout de pages et publication GitHub Pages (manuelle uniquement) : [docs/06-reference/04-construire-la-doc.md](docs/06-reference/04-construire-la-doc.md).
+Sommaire complet : [docs/src/SUMMARY.md](docs/src/SUMMARY.md). Outils, ajout de pages et publication GitHub Pages (manuelle uniquement) : [docs/src/06-reference/04-construire-la-doc.md](docs/src/06-reference/04-construire-la-doc.md).
 
 ## Plan de réalisation
 
-Deux fondations indépendantes pour commencer : (1) qualification de l’observabilité électromécanique et du banc parental, (2) moteur mathématique entier minimal, d’abord Rust scalaire sur hôte (Q4), puis optimisation XespV sur cible (Q4a). Puis première boucle d'inférence et de plasticité locale, sans définir prématurément un grand réseau ni un framework universel. Étapes Q0 à Q11 : [plan de réalisation](docs/05-qualification/03-plan-realisation.md).
+Deux fondations indépendantes pour commencer : (1) qualification de l’observabilité électromécanique et du banc parental, (2) moteur mathématique entier minimal, d’abord Rust scalaire sur hôte (Q4), puis optimisation XespV sur cible (Q4a). Puis première boucle d'inférence et de plasticité locale, sans définir prématurément un grand réseau ni un framework universel. Étapes Q0 à Q11 : [plan de réalisation](docs/src/05-qualification/03-plan-realisation.md).
 
 ## Environnement de développement
 

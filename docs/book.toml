@@ -3,10 +3,10 @@ title = "NeuraBeWI"
 description = "Actionneur sensorimoteur autonome : réseau neuronal entier embarqué sur ESP32-P4, apprentissage développemental supervisé."
 authors = ["IOBEWI"]
 language = "fr"
-src = "docs"
+src = "src"
 
 [build]
-build-dir = "target/book"
+build-dir = "../target/book"
 create-missing = false
 
 [preprocessor.mermaid]
@@ -17,4 +17,4 @@ default-theme = "light"
 preferred-dark-theme = "navy"
 smart-punctuation = true
 no-section-label = true
-additional-js = ["book-assets/mermaid/mermaid.min.js", "book-assets/mermaid/mermaid-init.js"]
+additional-js = ["assets/mermaid/mermaid.min.js", "assets/mermaid/mermaid-init.js"]

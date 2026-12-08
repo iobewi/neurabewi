@@ -6,9 +6,9 @@ name: Documentation
 
 on:
   push:
-    paths: ["docs/**", "book.toml", "book-assets/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", ".github/workflows/docs.yml"]
   pull_request:
-    paths: ["docs/**", "book.toml", "book-assets/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", ".github/workflows/docs.yml"]
   workflow_dispatch:
 
 permissions:
@@ -44,7 +44,7 @@ jobs:
           cargo install mdbook-mermaid --version "$MDBOOK_MERMAID_VERSION" --locked
 
       - name: Build book
-        run: mdbook build
+        run: mdbook build docs
 
       - name: Upload Pages artifact
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
