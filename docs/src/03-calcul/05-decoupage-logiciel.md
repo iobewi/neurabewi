@@ -18,6 +18,19 @@ Les noms ci-dessous désignent des responsabilités logiques, pas nécessairemen
 
 Une séparation de la protection en brique dédiée est proposée pour rendre son indépendance vérifiable. Le graphe de dépendances est aussi l'outil du [cloisonnement sur MCU partagé](../01-architecture/02-cloisonnement.md#séparation-des-contrôleurs).
 
+## Premier laboratoire sur hôte
+
+Quatre composants logiques permettent de commencer sans dépendre du matériel : `neuron` (dynamique), `synapse` (transmission et traces), `network` (routage et cycle synchrone), `simulation` (corps physique et observateur). Ils ne sont pas nécessairement quatre crates. Les trois premiers restent en Rust entier no_std ; la simulation hôte peut utiliser des calculs flottants pour le corps physique uniquement.
+
+```mermaid
+flowchart TD
+  N[Cœur neuronal entier] <--> B[Corps physique simulé]
+  N --> O[Observateur indépendant]
+  B --> O
+```
+
+L'observateur exporte les états, poids, traces, courants et angle sans injecter de connaissance privilégiée dans le réseau. Le même cœur sera utilisé sur le P4. Le laboratoire doit permettre le rejeu déterministe, les comparaisons de graines et les essais avec plasticité désactivée.
+
 ## Optimisation et dépendances externes
 
 ESP-NN sert de référence technique et comparative pour les kernels existants. Le cœur de production reste Rust ; une optimisation en assembleur encapsulée dans Rust peut être étudiée après validation du support XespV par la chaîne de compilation. Aucun noyau C lié n'est retenu sans révision explicite de cette décision.
