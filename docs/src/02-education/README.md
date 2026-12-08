@@ -1,17 +1,11 @@
-# 2. Éducation de l'actionneur
+# 2. Apprentissage de l'actionneur
 
 *Avant de savoir bouger, découvrir ce que signifie un mouvement.*
 
-Que peut apprendre un moteur qui n'a encore jamais exécuté de consigne ? Ses premières expériences ne consistent pas à atteindre un angle précis. Il reçoit des sollicitations physiques, perçoit leurs effets et explore les conséquences de ses propres excitations.
+Dans le vivant, la maîtrise du mouvement se construit progressivement. L'activité spontanée, les stimulations et les interactions avec le corps précèdent la réalisation d'une intention. NeuraBeWI s'inspire de cette progression : l'actionneur découvre ses possibilités avant d'apprendre à les mobiliser pour une tâche.
 
-![Quatre étapes de développement, de la découverte à l'intégration collective.](../illustrations/education.svg)
+Le développement commence par l'embryon, dans un environnement protégé. L'enfance élargit l'exploration et introduit les premières intentions. L'adolescence confronte les compétences acquises à une puissance et à des contraintes croissantes. À l'âge adulte, l'actionneur exploite ses capacités avec autonomie et peut rejoindre un ensemble robotique.
 
-## Grandir par l'expérience
+Ces phases d'apprentissage ne sont pas des âges fixés à l'avance. Elles se distinguent par les capacités acquises, qui continuent à se développer au fil des expériences. L'éducation parentale accompagne cette maturation sans se substituer à l'exploration de l'enfant.
 
-À mesure que l'enfant démontre de nouvelles compétences, son espace d'exploration s'élargit. Il apprend à reproduire un mouvement, à respecter une intention, puis à exploiter une puissance croissante.
-
-La récompense accompagne ses expériences ; la maturation lui ouvre de nouvelles possibilités. Cette progression doit permettre de construire des compétences durables plutôt que de rechercher une réussite ponctuelle.
-
-L'ambition est ensuite de réunir plusieurs actionneurs ainsi éduqués dans un même corps robotique.
-
-[Découvrir les quatre strates de développement →](01-strates.md)
+[Découvrir les phases d'apprentissage →](01-strates.md)
