@@ -20,9 +20,17 @@ Les seuils d'acceptation restent à fixer après caractérisation. Ne pas revend
 
 ## Première campagne : la phase embryonnaire
 
-Le premier test physique cherche à observer une initiative motrice attribuable au réseau, même un seul pas, puis à déterminer si des interactions physiques favorisent sa reproduction et sa diversification. Il ne demande ni suivi de consigne, ni estimation angulaire explicite, ni maîtrise de la puissance nominale.
+La première campagne physique commence par les réflexes électriques et l'adaptation aux contraintes, puis cherche à observer une initiative motrice attribuable au réseau, même un seul pas, et à déterminer si des interactions physiques favorisent sa reproduction et sa diversification. Il ne demande ni suivi de consigne, ni estimation angulaire explicite, ni maîtrise de la puissance nominale.
 
 Le banc est préalablement qualifié (Q0 à Q3 et HW-10), avec contraintes géométriques et énergétiques sûres, protections indépendantes, référence angulaire parentale et bruit interne borné. Aucun échange éducatif numérique ne doit être accessible au réseau. L'instrumentation externe journalise les événements sans alimenter l'apprentissage.
+
+### Réflexes et gravité
+
+Commencer sur une phase, avec des références intrinsèques de courant bornées, nulles et non nulles ; étendre ensuite aux deux phases. Comparer apprentissage actif, poids figés et exploration aléatoire sous la même enveloppe. Mesurer erreur moyenne, ondulation, dépassement, délai de stabilisation, énergie, température et activité neuronale résiduelle. Les références et perturbations de qualification sont prédéfinies ; elles ne constituent pas une consigne numérique parentale.
+
+Introduire un bras à masse faible puis croissante, avec butées et retenue qualifiées. Comparer charge nulle, charge ajoutée, perturbation transitoire et retrait de charge. L'observateur externe mesure l'angle, distingue équilibre passif et maintien actif, et vérifie que le réseau ne reçoit pas cette information. La charge ne doit pas être assimilée à une hausse automatique du courant. Aucun maintien mécanique n'est déclaré acquis sans mesure indépendante.
+
+Évaluer les réflexes sur poids figés, références et perturbations inédites, avec plusieurs initialisations. Vérifier la réactivation après repos et la conservation des réflexes lors des tâches ultérieures. Définir les seuils après métrologie et avant les essais.
 
 ### Comparer les interactions
 
