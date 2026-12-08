@@ -37,8 +37,8 @@ NEMA17 bipolaire (4,1 V / 1,5 A par phase), deux HR8833 à ponts parallèles, sh
 
 | Document | Contenu |
 |---|---|
-| [Architecture générale v0.2](docs/NeuraBeWI-architecture-generale-v0.2.md) | Finalité, cloisonnement parent/enfant, strates, récompenses, perceptions, arithmétique entière, plasticité, plan Q0–Q11 |
-| [Architecture matérielle v0.1](docs/hardware/NeuraBeWI-architecture-materielle-v0.1.md) | Nomenclature, alimentation, acquisition, protections, qualification HW-01 à HW-13 |
+| [Architecture générale v0.2](docs/architecture.md) | Finalité, cloisonnement parent/enfant, strates, récompenses, perceptions, arithmétique entière, plasticité, plan Q0–Q11 |
+| [Architecture matérielle v0.1](docs/hardware/architecture.md) | Nomenclature, alimentation, acquisition, protections, qualification HW-01 à HW-13 |
 
 ## Plan de réalisation
 
