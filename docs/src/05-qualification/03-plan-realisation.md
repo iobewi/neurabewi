@@ -19,15 +19,17 @@ Les essais matériels déterminent les possibilités du banc. En parallèle, la 
 
 ## De l'inférence à l'éducation
 
-Une fois les fondations nécessaires qualifiées, les opérations neuronales sont réunies dans une boucle embarquée. L'apprentissage peut alors être évalué en suivant les trois strates de développement.
+Une fois les fondations nécessaires qualifiées, les opérations neuronales sont réunies dans une boucle embarquée. L'apprentissage peut alors être évalué en suivant les phases de développement, avec priorité à la phase embryonnaire.
 
 | Étape | Travail | Critère de sortie |
 |---|---|---|
 | Q5 | Moteur neuronal compact, états et boucle d'inférence | Exécution temps réel mesurée avec acquisitions et protections |
-| Q6 | Plasticité entière locale et interface parent-enfant | Corrections faibles conservées, apprentissage reproductible sur tâches simples, cloisonnement démontré |
-| Q7 | S1 : exploration et interaction précoce | Compétences sensorimotrices et reproduction autonome démontrées |
-| Q8 | S2 : consignes et géométrie progressive | Précision, généralisation, justesse des perceptions, rétention |
-| Q9 | S3 : puissance progressive | Robustesse, fatigue, douleur, intégrité et autonomie qualifiées |
+| Q6 | Plasticité entière locale et apprentissage intrinsèque | Corrections faibles conservées, apprentissage reproductible sur tâches simples sans récompense parentale numérique, cloisonnement démontré |
+| Q7 | Embryon : exploration et dialogue physique | Premières initiatives observées, effet de l’interaction et reproduction autonome évalués |
+| Q8 | Enfance : consignes et géométrie progressive | Précision, généralisation, justesse des perceptions, rétention |
+| Q9 | Adolescence : puissance progressive | Robustesse, fatigue, douleur, intégrité et autonomie qualifiées |
+
+Q7 constitue la cible de la première campagne physique neuronale. Q8 à Q11 restent des perspectives et ne conditionnent pas la réalisation de ce premier test.
 
 ## Autonomie et intégration
 
@@ -36,7 +38,7 @@ L'évaluation finale du POC vérifie l'autonomie de l'enfant avant d'aborder le 
 | Étape | Travail | Critère de sortie |
 |---|---|---|
 | Q10 | Exploitation autonome sans capteur parental | Poids figés, exécution et perceptions validées, comportements dégradés sûrs |
-| Q11 | S4 : actionneurs couplés | Stabilité collective, chaînage et contribution globale qualifiés |
+| Q11 | Adulte : actionneurs couplés | Stabilité collective, chaînage et contribution globale qualifiés |
 
 La [simulation moteur comparative facultative](../03-calcul/03-apprentissage.md#simulation) relève d'une campagne distincte, après qualification des primitives nécessaires ; elle ne conditionne ni Q4a ni le scénario physique natif.
 
@@ -61,12 +63,12 @@ flowchart TD
   Q4a -.-> Q5
   Q1 --> Q5
   Q5 --> Q6["Q6 Plasticité et contrat"]
-  Q3 --> Q7["Q7 S1"]
+  Q3 --> Q7["Q7 Embryon"]
   Q6 --> Q7
-  Q7 --> Q8["Q8 S2"]
-  Q8 --> Q9["Q9 S3"]
+  Q7 --> Q8["Q8 Enfance"]
+  Q8 --> Q9["Q9 Adolescence"]
   Q9 --> Q10["Q10 Autonomie"]
-  Q10 --> Q11["Q11 S4"]
+  Q10 --> Q11["Q11 Adulte"]
 ```
 
 *Figure — dépendances fonctionnelles ; Q6 peut être qualifié sur tâches élémentaires sans attendre Q3. Les essais physiques restent soumis à HW-10.*
