@@ -1,5 +1,7 @@
 # 4. Banc matériel
 
+Le moteur constitue le corps de l'enfant neuronal. L'étage de puissance lui permet d'agir et les capteurs lui permettent d'observer les conséquences électriques et thermiques de ses actions. Le banc parental complète cet ensemble par une référence mécanique et une stimulation physique.
+
 - [4.1 Vue d'ensemble du banc](01-vue-ensemble.md)
 - [4.2 Actionneur](02-actionneur.md)
 - [4.3 Étage de puissance HR8833](03-puissance-hr8833.md)

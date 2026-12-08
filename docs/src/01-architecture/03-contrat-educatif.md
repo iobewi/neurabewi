@@ -1,5 +1,9 @@
 # 1.3 Contrat éducatif
 
+Pour accompagner l'enfant sans commander le moteur à sa place, le parent ouvre une expérience, propose éventuellement une consigne, puis évalue le résultat. Cette interface matérialise la séparation entre les deux acteurs.
+
+## Messages et responsabilités
+
 Le contrat éducatif est la seule interface entre parent et enfant. Il reste à spécifier ; ce chapitre en fixe les exigences minimales.
 
 | Sens | Messages minimaux | Contraintes |

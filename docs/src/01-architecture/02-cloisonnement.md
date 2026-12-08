@@ -1,5 +1,7 @@
 # 1.2 Cloisonnement parent / enfant
 
+Le parent et l'enfant ne disposent pas des mêmes informations. Le parent observe le mouvement réel ; l'enfant observe les effets électriques de ses actions. Leur dialogue permet d'évaluer les progrès sans donner directement à l'enfant la solution mécanique.
+
 ## Rôles et frontières de confiance
 
 ```mermaid

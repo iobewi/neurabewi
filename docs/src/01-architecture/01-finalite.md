@@ -1,5 +1,7 @@
 # 1.1 Finalité et invariants
 
+NeuraBeWI explore une organisation dans laquelle le robot choisit le mouvement à accomplir, tandis que l'actionneur apprend à le réaliser. Cette séparation doit permettre à chaque actionneur de maîtriser ses propres contraintes physiques et d'informer le système supérieur de son exécution.
+
 ## Finalité
 
 Développer un actionneur capable d'exécuter de manière autonome une consigne physique, de construire une perception de sa propre exécution et de restituer cette perception à un système supérieur. La commande motrice et les perceptions sont acquises par apprentissage neuronal local, dans un environnement éducatif supervisé.
