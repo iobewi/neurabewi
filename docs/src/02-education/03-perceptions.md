@@ -1,5 +1,9 @@
 # 2.3 Perceptions et interface opérationnelle
 
+Un actionneur autonome ne se contente pas de bouger : il doit pouvoir informer le robot de ce qu'il estime avoir réalisé et des contraintes rencontrées. Ces perceptions sont des informations fonctionnelles, dont la signification doit être établie par l'expérience.
+
+## Nature des perceptions
+
 Les perceptions sont des estimations fonctionnelles, non des sentiments ou des décisions. Elles doivent être qualifiées par rapport à des observations indépendantes. Une valeur inconnue ou peu fiable doit pouvoir être signalée comme telle.
 
 | Perception | Signification | Temporalité indicative |

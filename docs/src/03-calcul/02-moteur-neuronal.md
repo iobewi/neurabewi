@@ -1,5 +1,7 @@
 # 3.2 Moteur neuronal
 
+Le moteur neuronal transforme les observations de l'enfant en actions électriques et en perceptions estimées. Il peut aussi conserver une mémoire des événements précédents, indispensable lorsque la signification d'une mesure dépend de son histoire.
+
 ## Modèle de calcul
 
 Le moteur doit pouvoir expérimenter des réseaux compacts, récurrents, clairsemés ou modulaires, sans devenir un framework universel. Le neurone élémentaire réalise `y = f(b + Σ x_i w_i)`. Une récurrence candidate est `h_t = f(W_x x_t + W_h h_(t-1) + b)`. Une GRU est une option comparative, non une exigence.

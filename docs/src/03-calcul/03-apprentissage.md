@@ -1,5 +1,7 @@
 # 3.3 Apprentissage et plasticité locale
 
+L'apprentissage modifie les connexions entre neurones à partir des expériences vécues. Dans NeuraBeWI, ces modifications sont calculées par l'enfant lui-même : le parent évalue les résultats sans accéder aux paramètres internes du réseau.
+
 ## Principe
 
 L'enfant effectue localement les mises à jour de ses synapses à partir de ses propres observations, de ses actions et des récompenses reçues. Le parent ignore les paramètres, gradients et historique des excitations. La récompense doit être associée à une expérience identifiable, notamment lorsque sa réception est différée (voir [contrat éducatif](../01-architecture/03-contrat-educatif.md)).

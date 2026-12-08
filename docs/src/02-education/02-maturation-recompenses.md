@@ -1,5 +1,7 @@
 # 2.2 Maturation et récompenses
 
+La récompense renseigne l'enfant sur la pertinence de ses actions. La maturation lui ouvre progressivement de nouvelles possibilités. Réussir une expérience contribue à l'apprentissage, mais accéder à une capacité supplémentaire exige une compétence démontrée.
+
 ## Principe de récompense
 
 La récompense parentale est présente dans toutes les [strates](01-strates.md), y compris S1. Elle oriente l'enfant vers l'autonomie plutôt que vers la répétition indéfinie de compétences déjà acquises.

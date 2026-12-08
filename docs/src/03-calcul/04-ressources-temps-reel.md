@@ -1,5 +1,7 @@
 # 3.4 Ressources et contraintes temps réel
 
+La commande d'un moteur impose de traiter les observations et de produire les excitations dans des délais compatibles avec la physique. La puissance de calcul disponible, la mémoire et l'organisation des tâches déterminent les réseaux que le microcontrôleur pourra réellement exécuter.
+
 ## Cible ESP32-P4
 
 Le P4 offre deux cœurs principaux RISC-V et des extensions vectorielles entières de type XespV. Le bilan parallèle mentionne 768 Kio de SRAM et des fréquences pouvant aller jusqu'à 400 MHz selon révision ; les caractéristiques exactes de la carte et les ressources effectivement disponibles devront être vérifiées sur documentation et matériel. Le P4 ne dispose pas de Wi-Fi intégré ; la carte Waveshare utilise une solution compagnon, dont la communication n'est pas nécessaire à la première boucle motrice.

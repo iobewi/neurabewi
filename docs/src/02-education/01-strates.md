@@ -1,5 +1,9 @@
 # 2.1 Strates S1 à S4
 
+Découvrir les effets de ses actions, apprendre à réaliser une consigne, puis maîtriser la dynamique : les strates décrivent ces étapes de développement. Chacune apporte de nouvelles possibilités tout en conservant les compétences précédemment acquises.
+
+## Progression développementale
+
 Les trois premières strates forment le développement individuel. S4 est une phase d'intégration ultérieure. Les strates définissent les objectifs éducatifs ; les [niveaux](02-maturation-recompenses.md#niveaux-candidats) définissent les capacités temporairement accessibles. Les poids et compétences acquises sont conservés entre les strates. Il faut vérifier leur rétention et limiter l'oubli catastrophique.
 
 | Strate | Liberté géométrique | Courant | Rôle parental | Finalité |

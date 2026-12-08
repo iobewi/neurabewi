@@ -1,5 +1,7 @@
 # 3.1 Arithmétique entière
 
+Un neurone combine plusieurs entrées pondérées pour produire une sortie. NeuraBeWI cherche à réaliser ces calculs, ainsi que l'apprentissage, avec des nombres entiers. Le choix de leur échelle et de leur précision permet de représenter des grandeurs fractionnaires sans recourir systématiquement aux flottants.
+
 ## Décision
 
 Les perceptions, activations, synapses, états, récompenses, commandes et mécanismes de plasticité sont conçus en arithmétique entière. Aucun flottant n'est imposé à la chaîne embarquée. L'apprentissage entier n'est pas en soi une garantie de convergence ; il faut spécifier les échelles et les mises à jour. Le flottant n'est pas intrinsèquement nécessaire et ne crée aucune information supplémentaire. Une référence numérique sur PC peut servir à la qualification, sans participer à l'éducation opérationnelle ni imposer du FP32 à l'enfant.
