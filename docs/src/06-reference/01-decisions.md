@@ -12,14 +12,17 @@ Registre unique de l'état des sujets. Le détail et la justification sont dans 
 | AS5600 réservé au parent | Retenu | [Cloisonnement](../01-architecture/02-cloisonnement.md) |
 | MCU parental distinct / UART | Option privilégiée à étudier, non figée | [Cloisonnement](../01-architecture/02-cloisonnement.md#séparation-des-contrôleurs) |
 | Contrat éducatif | À spécifier selon exigences minimales | [Contrat éducatif](../01-architecture/03-contrat-educatif.md) |
-| Stimulation physique parentale et récompense dès S1 | Retenu | [Strates](../02-education/01-strates.md) |
-| S1/S2/S3 puis intégration S4 | Retenu comme cadre développemental | [Strates](../02-education/01-strates.md) |
-| Récompense 80 % consigne / 20 % réalisation globale | Retenu à partir de S2 ; adaptation S1 à préciser | [Maturation](../02-education/02-maturation-recompenses.md) |
-| Promotion selon compétences et pourcentage de récompense | Retenu comme principe ; seuils non arrêtés | [Maturation](../02-education/02-maturation-recompenses.md) |
+| Dialogue physique exclusif pendant la phase embryonnaire ; récompense par interaction à éprouver | Retenu comme protocole ; effet à démontrer | [Phases](../02-education/01-strates.md) |
+| Embryon, enfance, adolescence, adulte | Retenu comme cadre développemental | [Phases](../02-education/01-strates.md) |
+| Récompense 80 % consigne / 20 % réalisation globale | Retenu à partir de l'enfance ; exclu pendant la phase embryonnaire | [Maturation](../02-education/02-maturation-recompenses.md) |
+| Promotion selon compétences et pourcentage de récompense | Retenu comme principe ; score numérique seulement dès l'enfance ; seuils non arrêtés | [Maturation](../02-education/02-maturation-recompenses.md) |
 | Échelles de consigne, récompense et perceptions | À définir | [Perceptions](../02-education/03-perceptions.md) |
 | Protection indépendante | Retenu | [4.10 Sécurité](../04-materiel/10-securite.md) |
 | Développement local puis publication des résultats | Retenu | [Introduction](../introduction.md) |
 | Apprentissage continu en exploitation | Non retenu pour POC initial | [Apprentissage](../03-calcul/03-apprentissage.md) |
+
+| Activité spontanée interne, repos moteur autorisé | Retenu comme exigence embryonnaire ; mécanisme à définir | [Phases](../02-education/01-strates.md#embryon) |
+| Première campagne physique centrée sur l'embryon | Retenu | [Campagnes](../05-qualification/04-campagnes.md) |
 
 ## Calcul et logiciel
 
