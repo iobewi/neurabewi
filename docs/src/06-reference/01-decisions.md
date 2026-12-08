@@ -33,7 +33,11 @@ Registre unique de l'état des sujets. Le détail et la justification sont dans 
 | Chaîne neuronale entière, apprentissage local | Retenu comme orientation ; faisabilité à démontrer | [Arithmétique](../03-calcul/01-arithmetique-entiere.md) |
 | INT16 actif, poids maîtres de précision supérieure | Candidats privilégiés | [Arithmétique](../03-calcul/01-arithmetique-entiere.md) |
 | Q1.15, Q1.31 et règles d'arrondi | À qualifier | [Arithmétique](../03-calcul/01-arithmetique-entiere.md) |
-| Topologie, nombre de neurones et algorithme de plasticité | Ouverts | [Moteur neuronal](../03-calcul/02-moteur-neuronal.md), [apprentissage](../03-calcul/03-apprentissage.md) |
+| Strates fonctionnelles vitale, réflexe, exécution | Orientation retenue ; frontières et connexions à expérimenter | [Moteur neuronal](../03-calcul/02-moteur-neuronal.md) |
+| Neurone dynamique gradué, synapse à trace d'éligibilité et transmission facultativement persistante | Premiers candidats non qualifiés | [Moteur neuronal](../03-calcul/02-moteur-neuronal.md), [apprentissage](../03-calcul/03-apprentissage.md) |
+| Réflexes de courant, motivation homéostatique et charge gravitaire progressive | Orientation expérimentale embryonnaire ; observabilité et récompense à qualifier | [Phases](../02-education/01-strates.md#embryon) |
+| Laboratoire Rust sur hôte, cœur entier commun au P4 | Retenu pour le développement ; simulation physique à construire | [Découpage](../03-calcul/05-decoupage-logiciel.md) |
+| Topologie, nombre de neurones et algorithme de plasticité | Ouverts ; 32 neurones et 256 synapses comme configuration comparative | [Moteur neuronal](../03-calcul/02-moteur-neuronal.md), [apprentissage](../03-calcul/03-apprentissage.md) |
 | Auto-supervision et temporalités multiples | Hypothèses comparatives | [Apprentissage](../03-calcul/03-apprentissage.md) |
 | Préentraînement moteur simulé | Facultatif, branche séparée | [Apprentissage](../03-calcul/03-apprentissage.md#simulation) |
 | Noyaux C liés | Non retenus sans révision explicite | [Découpage logiciel](../03-calcul/05-decoupage-logiciel.md) |
