@@ -25,3 +25,5 @@ La référence médiane issue du rail 3,3 V n'est pas nécessairement ratiométr
 Qualifier l'échantillonnage à phase PWM connue (déclenchement matériel si disponible, sinon solution temporelle mesurée), la latence et le jitter ; éviter les fronts et mesurer les deux courants avec leur décalage temporel. Comparer fréquences PWM et excitations exploratoires bornées.
 
 À titre d'ordre de grandeur, 3,8 V, L=4,7 mH et PWM 20 kHz à 50 % en recirculation lente idéale donnent environ 10 mA crête à crête ; la signature liée au rotor est inconnue et peut être bien plus faible. Mesurer avant de modifier le matériel. Si nécessaire, comparer suréchantillonnage, gain/shunt alternatif et ADC externe rapide, en vérifiant bande passante, plage et pertes. Aucune modification du shunt retenu n'est imposée.
+
+À 150 mA, la sortie idéale ne s'écarte de la référence que de 75 mV, soit environ 93 codes ADC idéaux sur 3,3 V/12 bits. Ce chiffre ne représente pas l'amplitude de la signature rotorique. HW-05 et Q3 doivent comparer bruit et signature mécanique discriminante à chaque enveloppe de maturation, avant tout changement du gain ou du shunt.

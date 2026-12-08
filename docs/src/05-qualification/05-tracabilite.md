@@ -9,7 +9,7 @@ Archiver localement, pour chaque campagne :
 - configuration matérielle et calibration, VM/CC, paramètres PWM/ADC ;
 - état mécanique et thermique initial ;
 - graines aléatoires ;
-- version et empreinte des poids initiaux/finaux ;
+- version et empreinte des poids initiaux/finaux, état récurrent initial et final, état de plasticité (traces, résidus et générateur aléatoire), politique de réinitialisation entre expériences ;
 - chronologie des actions/récompenses ;
 - événements de sécurité et résultats bruts.
 

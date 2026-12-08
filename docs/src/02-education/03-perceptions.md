@@ -57,3 +57,7 @@ Exemple illustratif (pas un schéma de protocole validé) :
 Les nombres illustrent un encodage entier ; ils ne constituent ni des mesures ni des échelles définitivement retenues. Une perception de confiance ne doit pas être interprétée comme une probabilité calibrée avant qualification.
 
 Le réseau de communication est événementiel pour les changements significatifs et alertes, complété si nécessaire par une télémétrie périodique lente. Les données électriques brutes restent privées. Le chaînage pourra être étudié avec TWAI/CAN classique ou une autre liaison appropriée ; le bus et sa topologie ne sont pas figés.
+
+## Qualification de la signification des perceptions
+
+Une sortie non impliquée dans un objectif d'apprentissage peut rester arbitraire même si la commande réussit. Tester chaque perception séparément sur poids figés : déplacement contre AS5600, effort contre charge instrumentée, douleur contre perturbations contrôlées, fatigue contre historique thermique et énergétique, confiance contre erreurs observées, capacité contre réussites sous conditions variées. Ces comparateurs sont des références expérimentales, pas des étiquettes transmises à l'enfant. Définir les métriques et les seuils avant l'essai ; rapporter « non identifié » si la signification n'est pas établie.

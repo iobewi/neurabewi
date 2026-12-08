@@ -61,3 +61,18 @@ La politique d'arrondi de référence n'est pas encore arrêtée. Un changement 
 ## Contrat numérique
 
 Toute primitive précise ses échelles, bornes, largeur des intermédiaires, arrondi, saturation et comportement sur erreur. La référence ci-dessus choisit la troncature vers zéro et rejette un débordement d'accumulation ; ce choix est celui de l'exemple, non un format global imposé. Interdire les conversions tronquantes non justifiées et les débordements dépendant du profil debug/release. Tester les deux profils, longueurs incohérentes, vecteurs vides, signes, extrêmes et accumulation des corrections sous le LSB. Les kernels optimisés doivent reproduire le contrat scalaire. Le code illustratif reste à intégrer et tester.
+
+## Publication cohérente des synapses
+
+Chaque cycle d'inférence doit consommer une version complète et immuable des paramètres actifs. La publication intervient à une frontière de cycle, sans attente non bornée ; en cas de retard de l'apprentissage, conserver la dernière version valide. Un double tampon est candidat, avec propriété explicite des buffers et acquittement de fin de lecture avant réutilisation ; une permutation atomique seule ne suffit pas. Tester concurrence, intégrité des versions et latence maximale.
+
+```mermaid
+flowchart LR
+  L["Plasticité locale"] --> M["Poids maîtres haute précision"]
+  M --> Q["Quantification et saturation"]
+  Q --> B["Version préparée"]
+  B --> P["Publication à frontière de cycle"]
+  P --> A["Version active immuable"]
+  A --> N["Inférence"]
+  N -->|Fin de lecture| P
+```

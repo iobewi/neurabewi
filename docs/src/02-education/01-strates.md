@@ -59,3 +59,24 @@ Plusieurs actionneurs déjà développés sont assemblés, par exemple dans un b
 Chaque actionneur conserve son périmètre : exécuter sa propre consigne et transmettre ses propres perceptions. Il peut relayer les informations synthétiques de ses enfants directs, sans interpréter leur signification globale ni choisir leurs objectifs. La topologie de communication peut suivre la chaîne mécanique, mais le routage des consignes et la coordination appartiennent au superviseur.
 
 Hypothèse : une compétence individuelle peut être réutilisée lors de l'intégration, avec adaptation complémentaire plutôt que réapprentissage complet. La stabilité collective, l'absence de compensations oscillantes et la généralisation à une nouvelle charge devront être qualifiées.
+
+## Unité expérimentale S1
+
+Une expérience identifie l'état initial, la stimulation éventuelle, une fenêtre d'action enfant, une fenêtre d'observation et la récompense associée. Le parent définit à l'avance le critère de découverte utile (par exemple mouvement autonome détectable après retrait de l'assistance), sans transmettre de consigne angulaire. Le résultat doit dépasser le témoin sans action et être reproductible sur des essais distincts. La récompense instantanée ne constitue pas à elle seule une validation de compétence.
+
+```mermaid
+sequenceDiagram
+  participant P as Parent
+  participant B as Banc physique
+  participant E as Enfant
+  P->>E: Début expérience, sans consigne
+  opt Stimulation autorisée
+    P->>B: Sollicitation physique
+    B->>E: Observations électriques
+  end
+  E->>B: Excitation exploratoire
+  B->>P: Référence mécanique
+  E->>P: Résultat estimé
+  P->>E: Récompense corrélée
+  Note over P,E: Validation séparée sur essais inédits
+```

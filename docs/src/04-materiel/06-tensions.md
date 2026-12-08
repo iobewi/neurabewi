@@ -39,3 +39,21 @@ En mode single-shot, sélectionner la phase et déclencher la conversion par I²
 Publier au minimum `{phase, sequence, value, t_ready, t_available, valid}`. L'âge à l'utilisation est `t_now - t_ready` ; la latence de publication est `t_available - t_ready`. Le timestamp GPIO reste affecté par la latence et le jitter de capture ; il ne représente pas un instant physique ponctuel de mesure (retard RC et intégration delta-sigma). Qualifier ces retards séparément, vérifier l'alternance et la cadence effective, et mesurer le jitter au moyen d'un instrument externe.
 
 Source : Texas Instruments, ADS111x, SBAS444E, §7.3.8, <https://www.ti.com/lit/ds/symlink/ads1115.pdf>.
+
+```mermaid
+sequenceDiagram
+  participant M as MCU
+  participant A as ADS1115
+  participant N as Inférence
+  M->>A: Sélection phase A, single-shot
+  A-->>M: ALERT/RDY, t_ready A
+  M->>A: Lecture résultat A
+  M->>N: Valeur A, séquence, âge et validité
+  M->>A: Sélection phase B, single-shot
+  A-->>M: ALERT/RDY, t_ready B
+  M->>A: Lecture résultat B
+  M->>N: Valeur B, séquence, âge et validité
+  Note over M,N: Courants rapides acquis indépendamment
+```
+
+*Figure — ordre logique des acquisitions, sans échelle temporelle ni cadence mesurée.*

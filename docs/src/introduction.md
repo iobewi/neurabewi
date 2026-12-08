@@ -4,7 +4,7 @@ Actionneur sensorimoteur autonome : un moteur pas à pas piloté par un réseau 
 
 | Champ | Valeur |
 |---|---|
-| Référentiel | v0.6 — 8 décembre 2026 (voir [historique](06-reference/03-historique.md)) |
+| Référentiel | v0.7 — 8 décembre 2026 (voir [historique](06-reference/03-historique.md)) |
 | Statut | Document de cadrage préalable à l'implémentation, non qualifié expérimentalement |
 | Périmètre | Actionneur individuel, apprentissage développemental supervisé, puis intégration mécanique distribuée |
 | Diffusion | Développement intégralement local pendant la phase expérimentale ; publication des résultats après expérimentation |

@@ -21,6 +21,8 @@ Jusqu'à v0.4 / v0.3, le référentiel était constitué de deux documents versi
 
 ### Référentiel
 
+- **v0.7** (8 décembre 2026) : consolidation après revue indépendante R1–R15, précision des contrats expérimentaux et de sécurité, diagrammes Mermaid supplémentaires. Aucun résultat expérimental ni algorithme définitif ajouté.
+
 - **v0.6** (8 décembre 2026) : numérotation parties/chapitres (1 à 6, 1.1…) dans le sommaire, les titres et les noms de fichiers ; partie « Développement » renommée « Éducation de l'actionneur » ; identifiants de revue ARCH/HW-R retirés des titres et regroupés dans la table de correspondance ci-dessous. Aucun changement de fond.
 - **v0.5** (8 décembre 2026) : fusion des documents général v0.4 et matériel v0.3 en un référentiel unique découpé en chapitres ; suppression des répétitions (tableau de cloisonnement, séparation des contrôleurs, observabilité Q3, sécurité, registre des décisions, sources, statuts) ; renvois par liens. Aucun changement de fond, de périmètre ni résultat expérimental.
 
@@ -59,3 +61,21 @@ Corrections issues de la contre-lecture du 8 décembre 2026 (architecture géné
 | HW-R08 | Montage de l'encodeur | [4.8 Banc parental](../04-materiel/08-banc-parental.md#montage-de-lencodeur) |
 | HW-R09 | Utilité et temporalité des tensions | [4.6 Tensions](../04-materiel/06-tensions.md#utilité-et-temporalité) |
 | HW-R10 | Séparation des contrôleurs | [1.2 Cloisonnement](../01-architecture/02-cloisonnement.md#séparation-des-contrôleurs) |
+
+## Correspondance de la revue v0.6
+
+| Observation | Chapitre de traitement |
+|---|---|
+| R1 | [5.1 Observabilité](../05-qualification/01-observabilite.md) |
+| R2 | [2.2 Maturation](../02-education/02-maturation-recompenses.md) |
+| R3 | [2.1 Strates](../02-education/01-strates.md) |
+| R4 | [2.3 Perceptions](../02-education/03-perceptions.md) |
+| R5 | [3.1 Arithmétique](../03-calcul/01-arithmetique-entiere.md) |
+| R6 | [3.3 Apprentissage](../03-calcul/03-apprentissage.md) |
+| R7/R9 | [3.2 Moteur neuronal](../03-calcul/02-moteur-neuronal.md), [4.6 Tensions](../04-materiel/06-tensions.md) |
+| R8 | [4.5 Courants](../04-materiel/05-courants.md) |
+| R10/R11 | [4.9 Sécurité](../04-materiel/09-securite.md) |
+| R12 | [3.4 Temps réel](../03-calcul/04-ressources-temps-reel.md) |
+| R13–R15 | [5.4 Campagnes](../05-qualification/04-campagnes.md) |
+
+Traitement documentaire uniquement ; la qualification physique, logicielle et scientifique reste à réaliser.

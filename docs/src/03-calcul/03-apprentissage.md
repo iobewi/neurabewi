@@ -19,3 +19,22 @@ Comparer récompense seule et récompense avec objectif prédictif local : préd
 ## Simulation
 
 La simulation sur hôte est autorisée pour tester les primitives, les interfaces et la plasticité sur tâches élémentaires. Le scénario de référence reste l'enfant initialisé sans connaissance moteur, apprenant sur le banc. Un préentraînement sur modèle moteur est une branche comparative facultative, clairement identifiée, avec poids et données de départ distincts ; il ne constitue pas un préalable au POC physique. Aucun transfert silencieux de poids simulés vers la campagne native.
+
+## Première expérience de plasticité
+
+Avant de généraliser le moteur, sélectionner une tâche élémentaire sur hôte, avec observations locales, actions discrètes bornées et récompense différée identifiable. Comparer à une politique sans adaptation, sur plusieurs initialisations. Mesurer réussite, corrections sous le LSB, saturation, stabilité et coût mémoire. Une règle à trois facteurs (variation du poids proportionnelle au taux d'apprentissage, au signal modulateur et à une trace d'éligibilité locale) est un candidat, non une décision. Définir signe, échelles, décroissance, exploration et association temporelle avant implémentation.
+
+```mermaid
+flowchart LR
+  O["Observation et état"] --> N["Inférence"]
+  N --> A["Action"]
+  A --> F["Observation future"]
+  N --> T["Trace d'éligibilité candidate"]
+  R["Récompense corrélée"] --> U["Plasticité locale"]
+  T --> U
+  U --> N
+  O --> P["Prédiction auxiliaire facultative"]
+  F --> C["Erreur prédictive locale"]
+  P --> C
+  C --> U
+```

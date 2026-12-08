@@ -28,3 +28,25 @@ Commencer par deux fondations indépendantes :
 2. qualification d'un moteur mathématique entier minimal, d'abord Rust scalaire sur hôte (Q4), puis optimisation RISC-V/XespV sur cible (Q4a).
 
 Construire ensuite une première boucle d'inférence et de plasticité locale, sans définir prématurément un grand réseau ou un framework universel.
+
+## Dépendances du POC individuel
+
+```mermaid
+flowchart TD
+  Q0["Q0 Inventaire"] --> Q1["Q1 Banc enfant"]
+  Q1 --> Q2["Q2 Banc parental"]
+  Q2 --> Q3["Q3 Observabilité par compétence"]
+  Q4["Q4 Rust scalaire"] --> Q4a["Q4a XespV facultatif"]
+  Q4 --> Q5["Q5 Inférence"]
+  Q4a -.-> Q5
+  Q1 --> Q5
+  Q5 --> Q6["Q6 Plasticité et contrat"]
+  Q3 --> Q7["Q7 S1"]
+  Q6 --> Q7
+  Q7 --> Q8["Q8 S2"]
+  Q8 --> Q9["Q9 S3"]
+  Q9 --> Q10["Q10 Autonomie"]
+  Q10 --> Q11["Q11 S4"]
+```
+
+*Figure — dépendances fonctionnelles ; Q6 peut être qualifié sur tâches élémentaires sans attendre Q3. Les essais physiques restent soumis à HW-10.*

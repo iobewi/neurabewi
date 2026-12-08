@@ -34,3 +34,7 @@ Un réseau GRU dense de 16 entrées, 64 états et 10 sorties nécessite approxim
 Ces chiffres, initialement discutés sur S3, restent des hypothèses pour le P4. Les tensions filtrées et multiplexées sont acquises plus lentement que les courants et ne sont pas synchrones avec eux ; une boucle neuronale rapide ne dispose donc pas nécessairement d'une nouvelle mesure de tension à chaque cycle. Les horodatages et l'âge des observations doivent être pris en compte ; pour les tensions, voir l'[horodatage ALERT/RDY](../04-materiel/06-tensions.md#horodatage-de-fin-de-conversion-par-alertrdy).
 
 Un premier benchmark à 1 kHz est envisageable. Mesurer latences maximale et moyenne, jitter, mémoire, charge d'acquisition, synchronisation ADC/PWM, coût de plasticité, publication des poids et coexistence avec la communication. L'ordonnancement multicœur et les priorités doivent être définis après ces mesures ; l'apprentissage ne doit pas bloquer la boucle de commande.
+
+## Budget de bout en bout
+
+Mesurer séparément acquisition, inférence, plasticité, publication, communication et boucle complète sous concurrence, y compris les échéances manquées, les maxima observés et la marge disponible. Distinguer ces maxima d'une borne temporelle démontrée. Quantifier les états récurrents, traces d'éligibilité et buffers en plus des poids. XespV demeure facultatif tant que la référence scalaire respecte le budget.

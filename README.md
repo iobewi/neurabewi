@@ -35,7 +35,7 @@ NEMA17 bipolaire (4,1 V / 1,5 A par phase), deux HR8833 à ponts parallèles, sh
 
 ## Documentation
 
-Le référentiel d'architecture (v0.6) est un livre [mdBook](https://rust-lang.github.io/mdBook/) découpé en chapitres dans `docs/src/` : `mdbook serve docs --open` pour le consulter localement (diagrammes Mermaid rendus, recherche).
+Le référentiel d'architecture (v0.7) est un livre [mdBook](https://rust-lang.github.io/mdBook/) découpé en chapitres dans `docs/src/` : `mdbook serve docs --open` pour le consulter localement (diagrammes Mermaid rendus, recherche).
 
 | Partie | Contenu |
 |---|---|
