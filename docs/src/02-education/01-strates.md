@@ -35,6 +35,14 @@ flowchart LR
   E -. Réutilisation des acquis .-> B
 ```
 
+![Activité spontanée persistante, diminution des excitations parasites et stabilisation du courant.](embryon-reflexes.svg)
+
+*Évolution recherchée du calme électrique : l'activité interne persiste, tandis que le courant rejoint une référence. Courbes conceptuelles, non mesurées.*
+
+![Bras chargé, angle depuis la verticale basse et force de gravité.](banc-gravitaire.svg)
+
+*Le couple gravitaire dépend de la position du bras. Les butées et la retenue sont indépendantes du réseau ; le montage reste à concevoir.*
+
 ### Les conditions des premières expériences
 
 Le banc constitue un environnement analogue, par sa fonction protectrice, au milieu intra-utérin. La liberté géométrique est initialement restreinte et la puissance limitée à une enveloppe qualifiée. Un bras chargé par gravité est le premier montage candidat ; une contrainte compliante peut compléter les expériences.
