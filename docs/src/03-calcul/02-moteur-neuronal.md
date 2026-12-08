@@ -4,49 +4,74 @@ Le moteur neuronal transforme les observations du corps en décisions locales. I
 
 ## Le neurone et ses synapses
 
-Chaque entrée est associée à un poids synaptique. Un poids positif ou négatif modifie la contribution de l'entrée au calcul ; sa valeur évolue pendant l'apprentissage. Le neurone additionne ces contributions et applique une fonction d'activation pour produire une sortie. Plusieurs neurones peuvent ensuite échanger leurs résultats.
+Un neurone reçoit plusieurs stimulations pondérées, conserve un potentiel interne et produit une sortie graduée. Contrairement à un neurone à impulsions binaires, cette sortie peut directement représenter une intensité entière, sans décodage de fréquence d'impulsions. Ce choix est un candidat adapté aux signaux électriques du moteur, non un résultat de qualification.
 
 ```mermaid
 flowchart LR
-  X1[Courant] --> W1[Poids 1]
-  X2[Tension] --> W2[Poids 2]
-  X3[Autre observation] --> W3[Poids n]
-  W1 --> S[Somme]
-  W2 --> S
-  W3 --> S
-  B[Biais] --> S
-  S --> F[Activation]
-  F --> Y[Sortie]
+  X[Entrées signées] --> S[Synapses pondérées]
+  S --> V[Potentiel avec fuite]
+  B[Activité endogène] --> V
+  A[Adaptation] --> V
+  V --> Y[Sortie graduée]
+  Y --> A
+  V -. Cycle suivant .-> V
 ```
 
-Une sortie peut contribuer à une excitation motrice, à une perception ou à l'état interne du réseau. Les entrées et connexions représentées ici sont illustratives, non une topologie retenue.
+### Dynamique élémentaire
 
-## Modèle de calcul
+Pour un cycle t, le modèle candidat est :
 
-Le neurone élémentaire réalise `y = f(b + Σ x_i w_i)`, où `x_i` désigne une entrée, `w_i` le poids associé, `b` le biais et `f` la fonction d'activation.
+- S(t) = somme des contributions synaptiques.
+- V(t+1) = lambda V(t) + S(t) + biais + B(t) - A(t).
+- Y(t+1) = saturation(V(t+1)).
+- A(t+1) = rho A(t) + gamma Y(t+1).
 
-### La mémoire du réseau
+Lambda et rho règlent la persistance, gamma le gain d'adaptation et B l'activité endogène. L'adaptation signée est une rétroaction interne candidate, pas une mesure de fatigue thermique. Le modèle est un intégrateur récurrent à fuite et sortie graduée, inspiré du LIF adaptatif, sans déclenchement binaire ni reset de potentiel.
 
-Une même observation peut avoir une signification différente selon les actions qui l'ont précédée. Un réseau récurrent peut conserver une partie de cette histoire dans son état interne, qu'il réutilise lors du calcul suivant.
+Le premier jet Rust utilise des signaux et poids i16 Q1.15, des états i32 et des intermédiaires i64. Les coefficients de persistance sont des u16 bornés à 32768 (unité Q15). Le potentiel et l'adaptation sont bornés séparément. Qualifier les arrondis symétriques, la disparition des petits états, les saturations, la réponse impulsionnelle et la stabilité avant de choisir les paramètres. Aucun coefficient numérique n'est validé.
+
+### Une synapse qui conserve une trace
+
+La transmission directe est p(t) = w(t) x(t). Une persistance facultative donne s(t) = alpha s(t-1) + (1-alpha) p(t). Une synapse réflexe peut utiliser alpha = 0 pour ne pas ajouter de retard.
+
+La trace d'éligibilité est distincte de cette transmission : elle conserve temporairement la participation de la connexion à une expérience, même quand sa contribution instantanée disparaît. Voir [plasticité locale](03-apprentissage.md). Le neurone additionne les contributions déjà pondérées, sans multiplier une deuxième fois par les poids.
+
+## Organisation fonctionnelle du réseau
+
+Les trois strates fonctionnelles ne sont pas les quatre phases de développement. Elles coexistent et peuvent utiliser le même modèle de neurone.
+
+| Strate | Fonction | Population candidate |
+|---|---|---:|
+| Vitale | Activité spontanée, homéostasie neuronale, modulation | 8 |
+| Réflexe | Courants, tonus, réponse rapide aux perturbations | 16 |
+| Exécution | Initiative, associations, objectifs internes puis consignes externes | 8 |
+
+Les réflexes doivent rester actifs lorsque la strate d'exécution demande un changement d'état ; la stabilité ne signifie pas maintenir éternellement le même courant. La strate vitale ne commande pas nécessairement directement la puissance. Les frontières et connexions sont des hypothèses à comparer, non une hiérarchie rigide.
 
 ```mermaid
-flowchart LR
-  X[Observation actuelle] --> H[Calcul neuronal]
-  P[État précédent] --> H
-  H --> N[Nouvel état]
-  H --> Y[Sorties]
-  N -. Cycle suivant .-> P
+flowchart TD
+  C[Consigne parentale dès enfance] --> E[Exécution]
+  V[Activité vitale] <--> R[Réflexes]
+  V <--> E
+  E <--> R
+  P[Perceptions physiques] --> R
+  P --> V
+  R --> M[Excitations motrices]
+  M --> B[Corps physique]
+  B --> P
 ```
 
-Une récurrence candidate est `h_t = f(W_x x_t + W_h h_(t-1) + b)`. Une GRU est une option comparative, non une exigence. Le moteur doit pouvoir expérimenter des réseaux compacts, récurrents, clairsemés ou modulaires, sans devenir un framework universel.
+### Taille et exécution
+
+Première configuration comparative : 32 neurones, 8 connexions entrantes par neurone, soit 256 synapses. Les quatre sorties PWM sont incluses dans la population réflexe candidate. Les capteurs sont des sources externes. Commencer par un neurone, deux neurones récurrents, puis un réseau réduit à six neurones sur une phase ; comparer ensuite 16, 32 et davantage si nécessaire.
+
+Les sources synaptiques identifient un capteur, un autre neurone, une consigne autorisée ou une stimulation endogène. Le cycle synchrone lit un instantané des sorties précédentes et des observations, calcule les contributions, met à jour les neurones, puis publie les nouvelles sorties. La plasticité est séparée de la transmission. Cela évite de dépendre de l'ordre de parcours des neurones.
 
 ### Entrées et sorties
 
-Entrées candidates : courants, tensions, alimentation, température moteur (NTC), historique des actions, temps ou caractéristiques temporelles, consigne lorsqu'elle existe. Sorties : excitations signées des phases, état estimé, perceptions et confiance. La consigne absente de S1 doit être représentable sans ambiguïté. Les mesures parentales ne font jamais partie des entrées enfant.
+Courants, tensions, alimentation, température NTC, historique des actions effectivement appliquées et états internes constituent les perceptions candidates. Une référence intrinsèque de courant et un modulateur local sont possibles dès l'embryon. La consigne parentale n'existe qu'à partir de l'enfance : son absence ne signifie pas zéro. L'angle réel n'est jamais une entrée de l'enfant.
 
-### Organisation des fonctions
-
-Des groupes fonctionnels à temporalités distinctes pourraient limiter le coût : boucle sensorimotrice rapide, mémoire du mouvement, perceptions lentes de fatigue et de récupération. Une architecture partagée à sorties multiples est également candidate. Ne pas fixer le nombre de neurones avant les benchmarks et les essais d'apprentissage.
+Comparer quatre sorties graduées AIN1/AIN2/BIN1/BIN2 (candidat privilégié) à deux excitations signées de phase. Le mapping vers les rapports cycliques et les modes sûrs reste à spécifier ; aucune séquence de pas n'est intégrée dans ce mapping.
 
 ## Espace d'action
 
