@@ -1,0 +1,62 @@
+# --- Rust / Cargo ---
+/target/
+**/target/
+# Cargo.lock : conservé (binaires embarqués) ; ignorer seulement dans une crate bibliothèque isolée
+**/*.rs.bk
+*.pdb
+
+# --- Embedded Rust / ESP (no_std, esp-hal, RISC-V ESP32-P4) ---
+/.embuild/
+.embuild/
+/build/
+/managed_components/
+/sdkconfig
+/sdkconfig.old
+export-esp.sh
+*.elf
+*.bin
+*.map
+*.hex
+*.lst
+*.dis
+*.rom
+# Traces de flash / sauvegardes de mémoire du circuit
+flash-backup*/
+*.flashdump
+# Sorties de sondes / debug
+.probe-rs/
+*.svd.cache
+defmt-*.log
+rtt*.log
+
+# --- Mesures et captures locales (qualification banc) ---
+/captures/
+/traces/
+/logs/
+*.log
+*.vcd
+*.sal
+*.sr
+
+# --- Secrets et configuration locale ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.*
+
+# --- Éditeurs et système ---
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# --- Outils locaux ---
+.claude/
+__pycache__/
+*.pyc
+.venv/
+node_modules/
