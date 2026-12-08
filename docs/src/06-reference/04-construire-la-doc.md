@@ -31,6 +31,6 @@ Numérotation : chaque partie est un dossier `NN-nom/` avec une page d'index `RE
 
 ## Publication GitHub Pages
 
-Le workflow `.github/workflows/docs.yml` construit le livre à chaque push/PR (vérification), mais **ne publie que sur déclenchement manuel** (`workflow_dispatch`) depuis `main`. Aucun push ne déploie implicitement : la publication est une décision explicite, cohérente avec la règle de diffusion du projet (développement local, publication après expérimentation).
+Le workflow `.github/workflows/docs.yml` construit le livre à chaque push/PR touchant `docs/` (vérification) et **publie automatiquement sur GitHub Pages à chaque push sur `main`**. Une republication manuelle reste possible (*Actions → Documentation → Run workflow* sur `main`). Les branches et PR ne publient jamais.
 
 Prérequis côté dépôt GitHub : *Settings → Pages → Source : GitHub Actions*.

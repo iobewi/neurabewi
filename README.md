@@ -47,7 +47,7 @@ Le référentiel d'architecture (v0.6) est un livre [mdBook](https://rust-lang.g
 | Qualification | Observabilité Q3, plan HW-01–HW-13, plan Q0–Q11, campagnes, traçabilité |
 | Référence | [État des décisions](docs/src/06-reference/01-decisions.md), bibliographie, historique |
 
-Sommaire complet : [docs/src/SUMMARY.md](docs/src/SUMMARY.md). Outils, ajout de pages et publication GitHub Pages (manuelle uniquement) : [docs/src/06-reference/04-construire-la-doc.md](docs/src/06-reference/04-construire-la-doc.md).
+Sommaire complet : [docs/src/SUMMARY.md](docs/src/SUMMARY.md). Outils, ajout de pages et publication GitHub Pages (automatique sur `main`) : [docs/src/06-reference/04-construire-la-doc.md](docs/src/06-reference/04-construire-la-doc.md).
 
 ## Plan de réalisation
 

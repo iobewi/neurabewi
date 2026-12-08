@@ -1,8 +1,8 @@
 name: Documentation
 
 # Build check on every push/PR touching the docs.
-# Publication to GitHub Pages ONLY on explicit manual trigger (workflow_dispatch)
-# from main: no push ever deploys implicitly.
+# Automatic publication to GitHub Pages on push to main
+# (manual re-run possible via workflow_dispatch from main).
 
 on:
   push:
@@ -47,13 +47,13 @@ jobs:
         run: mdbook build docs
 
       - name: Upload Pages artifact
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-pages-artifact@v3
         with:
           path: target/book
 
   deploy:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: build
     runs-on: ubuntu-latest
     permissions:
