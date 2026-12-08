@@ -1,5 +1,7 @@
 # 4.1 Vue d'ensemble du banc
 
+Le banc réunit trois fonctions : permettre à l'enfant de produire un mouvement, lui donner accès aux conséquences électriques de ses actions et permettre au parent d'évaluer le résultat mécanique. Les alimentations et les protections rendent ces interactions possibles dans une enveloppe maîtrisée.
+
 ## Objectif
 
 Construire un environnement électromécanique instrumenté permettant à un réseau neuronal embarqué (l'enfant) d'apprendre à commander un moteur, sans PID ni modèle de commande moteur imposé comme stratégie nominale. Un parent indépendant évalue les résultats à partir d'une référence angulaire réelle. La protection du matériel ne relève pas de l'apprentissage.

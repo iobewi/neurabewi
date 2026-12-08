@@ -1,5 +1,7 @@
 # 4.6 Conversion
 
+Une observation ne se résume pas à un nombre : elle représente aussi un état physique à un moment donné. Le courant peut évoluer pendant un cycle PWM, alors que la température varie beaucoup plus lentement. La chaîne de conversion doit préserver cette différence de temporalité.
+
 La conversion transforme la tension issue du [conditionnement](05-conditionnement.md) en une valeur numérique datée. Ses contraintes ne portent pas sur la valeur lue mais sur le temps : cadence, synchronisation avec le PWM, simultanéité des voies, latence et âge des mesures.
 
 | Convertisseur | Mesures | Contrainte dominante |

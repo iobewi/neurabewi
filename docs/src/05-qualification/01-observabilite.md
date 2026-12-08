@@ -1,5 +1,7 @@
 # 5.1 Observabilité électromécanique
 
+Lorsque le rotor se déplace, il modifie certaines grandeurs électriques du moteur. Mais toutes les situations mécaniques ne produisent pas nécessairement des signatures distinctes. Avant d'entraîner le réseau, il faut déterminer quelles informations sont effectivement accessibles à l'enfant, et dans quelles conditions.
+
 ## Limite fondamentale
 
 Un réseau neuronal ne peut pas reconstruire une information absente des signaux disponibles. À vitesse nulle, la force électromotrice de mouvement disparaît. Il faudra étudier les informations inductives et les réponses aux excitations compatibles avec les limites imposées. Pour un moteur hybride typique de 200 pas/tour, les signatures électriques peuvent se répéter tous les 7,2° mécaniques (50 périodes par tour), voire présenter des ambiguïtés supplémentaires. Ce chiffre est à vérifier pour le moteur réel.

@@ -1,5 +1,7 @@
 # 4.6.1 ADC interne ESP32-P4
 
+Le convertisseur interne du microcontrôleur permet de rapprocher la mesure de courant du moment où le pont applique une excitation. Cette proximité temporelle est importante pour distinguer les variations électriques liées au PWM de celles qui peuvent renseigner sur le mouvement.
+
 ## Présentation
 
 Convertisseur SAR intégré à l'ESP32-P4 du [calculateur](../02-calculateur.md). Résolution de 12 bits, voies, atténuations, plage d'entrée effective, cadence maximale, modes continu/DMA et déclenchement matériel sont à relever sur la documentation de la révision réelle et à qualifier : ils ne sont pas présumés.

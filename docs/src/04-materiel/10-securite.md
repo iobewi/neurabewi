@@ -1,5 +1,7 @@
 # 4.10 Sécurité et limites expérimentales
 
+Au début de son éducation, le réseau peut produire des excitations inadaptées. Il doit pouvoir explorer sans que ces erreurs endommagent le moteur, le calculateur ou le montage mécanique. Une protection indépendante définit donc les limites à l'intérieur desquelles l'apprentissage est possible.
+
 ## Principes
 
 - La sécurité est indépendante de la politique neuronale, de la récompense et de la communication.

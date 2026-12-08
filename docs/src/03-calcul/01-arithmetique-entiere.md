@@ -1,5 +1,7 @@
 # 3.1 Arithmétique entière
 
+Le réseau reçoit des mesures numériques et produit des commandes électriques numériques. Entre ces deux extrémités, les synapses, les activations et leurs mises à jour peuvent également être représentées par des entiers. Le choix de leur échelle détermine alors ce que le réseau peut distinguer et apprendre.
+
 ## Décision
 
 Les perceptions, activations, synapses, états, récompenses, commandes et mécanismes de plasticité sont conçus en arithmétique entière. Aucun flottant n'est imposé à la chaîne embarquée. L'apprentissage entier n'est pas en soi une garantie de convergence ; il faut spécifier les échelles et les mises à jour. Le flottant n'est pas intrinsèquement nécessaire et ne crée aucune information supplémentaire. Une référence numérique sur PC peut servir à la qualification, sans participer à l'éducation opérationnelle ni imposer du FP32 à l'enfant.

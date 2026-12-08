@@ -1,3 +1,3 @@
 # 5. Qualification
 
-Cette partie définit comment chaque brique sera vérifiée avant de passer à la suivante. Le point d'arrêt central est l'observabilité : démontrer que les signaux électriques contiennent l'information nécessaire avant d'ouvrir l'apprentissage. Suivent le plan d'essais matériels HW-01 à HW-13, le plan de réalisation Q0 à Q11, les campagnes comparatives et les indicateurs, et les règles de traçabilité des expériences.
+Un mouvement réussi ne suffit pas à démontrer qu'un actionneur a appris. La qualification distingue ce que le banc permet physiquement d'observer, ce que le calculateur peut exécuter et ce que le réseau acquiert effectivement. Des essais reproductibles et des comparaisons indépendantes permettent de relier chaque résultat à sa cause.

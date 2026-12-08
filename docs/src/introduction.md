@@ -1,10 +1,20 @@
 # NeuraBeWI
 
-NeuraBeWI est un actionneur sensorimoteur autonome : un moteur pas à pas piloté par un réseau neuronal embarqué en arithmétique entière, qui apprend localement à exécuter une consigne de déplacement et à rapporter ce qu'il perçoit de son exécution.
+Un moteur sait-il apprendre à se déplacer ? NeuraBeWI explore cette question en construisant un actionneur capable de découvrir ses propres possibilités de mouvement, de les maîtriser et de rendre compte de ce qu'il perçoit.
 
-L'actionneur — l'**enfant** — détermine lui-même les excitations électriques de ses bobinages, sans PID. Un **parent** éducatif le stimule physiquement, mesure l'angle réel, qu'il est seul à connaître, et le récompense ; il ne voit ni ses mesures électriques ni ses poids. Une **protection** déterministe indépendante borne toujours le banc. Le développement suit des strates successives, de la découverte sensorimotrice à l'intégration de plusieurs actionneurs.
+Au lieu de lui imposer une loi de commande, le projet place un réseau neuronal au cœur de l'actionneur. Ce réseau observe les courants, les tensions et la température du moteur, agit sur ses bobinages et apprend des conséquences de ses actions.
 
-Le POC vise une démonstration reproductible : un enfant qui ne reçoit que des récompenses acquiert une maîtrise sensorimotrice exploitable sans référence mécanique externe. Cible : Rust `no_std` sur ESP32-P4 (RISC-V), moteur NEMA17 bipolaire.
+## Un apprentissage par interaction
+
+L'actionneur — l'**enfant** — est accompagné par un **parent** éducatif qui peut le stimuler physiquement, observer ses mouvements et lui attribuer une récompense. Le parent connaît l'angle réel ; l'enfant ne le reçoit jamais. Une protection déterministe indépendante limite les expériences, même lorsque le réseau ne maîtrise pas encore ses actions.
+
+L'éducation commence par la découverte sensorimotrice, se poursuit par l'exécution de consignes puis par la maîtrise progressive de la puissance. À terme, plusieurs actionneurs pourront être assemblés dans un système robotique.
+
+## Du concept au banc expérimental
+
+Le premier POC cherche à démontrer qu'un moteur pas à pas peut acquérir une maîtrise sensorimotrice exploitable sans référence mécanique externe, avec un apprentissage local guidé par des récompenses et une commande sans PID. Le calcul neuronal repose sur l'arithmétique entière, en Rust `no_std` sur ESP32-P4 (RISC-V), avec un NEMA17 bipolaire.
+
+Il s'agit d'une hypothèse expérimentale : la capacité réelle de perception et d'apprentissage reste à démontrer.
 
 | Champ | Valeur |
 |---|---|

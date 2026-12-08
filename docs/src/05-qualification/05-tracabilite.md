@@ -1,5 +1,7 @@
 # 5.5 Traçabilité expérimentale
 
+Une compétence acquise doit pouvoir être retrouvée et évaluée dans les mêmes conditions. Conserver les configurations, les observations et les états du réseau permet de reproduire une expérience, mais aussi de comprendre les échecs et les différences entre deux apprentissages.
+
 ## Contenu archivé par campagne
 
 Archiver localement, pour chaque campagne :

@@ -1,5 +1,7 @@
 # 1.3 Contrat éducatif
 
+Le parent peut encourager une expérience réussie sans indiquer à l'enfant comment produire le mouvement. Les échanges doivent donc transmettre le résultat de l'évaluation, les intentions et les capacités autorisées, sans exposer la référence mécanique.
+
 Le contrat éducatif est la seule interface entre parent et enfant. Il reste à spécifier ; ce chapitre en fixe les exigences minimales.
 
 | Sens | Messages minimaux | Contraintes |

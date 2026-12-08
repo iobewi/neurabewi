@@ -1,5 +1,7 @@
 # 4.5.2 Diviseurs RC
 
+La tension aux bornes d'un bobinage change rapidement lorsque le pont commute. Le diviseur résistif réduit l'amplitude du signal et le condensateur atténue les variations rapides. La différence entre les deux tensions ainsi conditionnées fournit une observation filtrée de la tension de phase.
+
 ## Présentation
 
 Quatre réseaux passifs identiques, un par borne de phase, ramènent la tension de chaque borne dans la plage du convertisseur et filtrent le PWM :

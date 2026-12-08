@@ -1,3 +1,3 @@
 # 2. Éducation de l'actionneur
 
-Cette partie décrit comment l'enfant acquiert ses compétences. Quatre strates successives libèrent progressivement la géométrie puis l'énergie : découverte sensorimotrice accompagnée (S1), consignes de déplacement (S2), maîtrise dynamique et énergétique (S3), intégration dans un assemblage (S4). Le parent récompense, attribue des niveaux et ne promeut l'enfant que sur démonstration de compétences. La partie précise enfin les perceptions que l'enfant restitue, leur statut scientifique et l'interface d'exploitation.
+Avant de pouvoir exécuter un mouvement demandé, l'actionneur doit découvrir les relations entre ce qu'il ressent et ce qu'il produit. Son éducation commence par des interactions physiques simples et s'étend progressivement à la maîtrise des déplacements, de la puissance et des perturbations. Les capacités accessibles évoluent avec les compétences démontrées.

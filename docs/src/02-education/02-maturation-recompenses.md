@@ -1,5 +1,7 @@
 # 2.2 Maturation et récompenses
 
+Une expérience permet à l'enfant d'explorer ; la récompense lui donne une indication sur sa réussite. Lorsque les compétences deviennent suffisamment fiables, le parent peut ouvrir de nouvelles possibilités d'action. Récompense et maturation jouent donc deux rôles distincts.
+
 ## Principe de récompense
 
 La récompense parentale est présente dans toutes les [strates](01-strates.md), y compris S1. Elle oriente l'enfant vers l'autonomie plutôt que vers la répétition indéfinie de compétences déjà acquises.

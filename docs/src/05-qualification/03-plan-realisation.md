@@ -1,5 +1,7 @@
 # 5.3 Plan de réalisation Q0 à Q11
 
+Deux travaux peuvent commencer indépendamment : construire un banc dont les observations sont fiables et développer les opérations élémentaires du calcul neuronal. Leur convergence permet ensuite de mener les premières expériences d'éducation, puis d'évaluer l'autonomie de l'actionneur.
+
 Chaque étape a une sortie vérifiable. Les étapes matérielles et mathématiques peuvent avancer indépendamment. Aucun seuil de performance ci-dessous n'est réputé acquis.
 
 | Étape | Travail | Critère de sortie |

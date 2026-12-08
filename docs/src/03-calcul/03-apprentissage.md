@@ -1,5 +1,7 @@
 # 3.3 Apprentissage et plasticité locale
 
+Au départ, l'enfant ne possède pas de connaissance du moteur. Il doit modifier progressivement ses synapses à partir de ses observations et des conséquences de ses actions. La difficulté consiste à attribuer une récompense à des actions parfois anciennes, sans que le parent indique quels poids modifier.
+
 ## Principe
 
 L'enfant effectue localement les mises à jour de ses synapses à partir de ses propres observations, de ses actions et des récompenses reçues. Le parent ignore les paramètres, gradients et historique des excitations. La récompense doit être associée à une expérience identifiable, notamment lorsque sa réception est différée (voir [contrat éducatif](../01-architecture/03-contrat-educatif.md)).

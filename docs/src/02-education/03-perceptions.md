@@ -1,5 +1,7 @@
 # 2.3 Perceptions et interface opérationnelle
 
+Exécuter un mouvement et savoir ce qui s'est réellement passé sont deux capacités différentes. L'actionneur doit non seulement agir, mais aussi pouvoir estimer le déplacement obtenu, reconnaître une contrainte inhabituelle et informer le robot de la fiabilité de ses observations.
+
 Les perceptions sont des estimations fonctionnelles, non des sentiments ou des décisions. Elles doivent être qualifiées par rapport à des observations indépendantes. Une valeur inconnue ou peu fiable doit pouvoir être signalée comme telle.
 
 | Perception | Signification | Temporalité indicative |

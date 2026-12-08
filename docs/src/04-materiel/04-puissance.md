@@ -1,5 +1,7 @@
 # 4.4 Étage de puissance
 
+Le calculateur ne peut pas alimenter directement les bobinages. Un étage de puissance traduit ses signaux logiques en excitations électriques. Le pont en H permet d'inverser la tension appliquée à une phase, mais aussi de modifier la manière dont le courant décroît après l'excitation.
+
 L'étage de puissance alimente chaque bobinage par un pont en H commandé directement par le calculateur. Il ne contient aucune séquence de commutation ni régulation de courant qui commanderait le moteur à la place de l'enfant.
 
 ## Modes par phase

@@ -1,5 +1,7 @@
 # 4.5 Conditionnement
 
+Les grandeurs physiques du moteur ne sont pas directement lisibles par le calculateur. Un courant doit être traduit en tension, une tension commutée doit être ramenée dans une plage acceptable, et la température doit devenir un signal électrique. Le conditionnement réalise ces transformations avant la conversion numérique.
+
 Le conditionnement transforme chaque grandeur physique observée en une tension exploitable par un convertisseur. Il fixe la sensibilité, la pleine échelle, le filtrage et la protection des entrées ; la cadence, la synchronisation et l'horodatage relèvent de la [conversion](06-conversion.md).
 
 | Mesure | Observée par | Conditionnement retenu | Conversion |

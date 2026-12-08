@@ -1,5 +1,7 @@
 # 3.4 Ressources et contraintes temps réel
 
+Le réseau neuronal doit agir pendant que le moteur évolue physiquement. Une décision pertinente mais trop tardive peut perdre son utilité. Le nombre d'opérations, la mémoire et le rythme des acquisitions déterminent ensemble les architectures neuronales réalisables sur le calculateur.
+
 ## Cible ESP32-P4
 
 Le P4 offre deux cœurs principaux RISC-V et des extensions vectorielles entières de type XespV. Le bilan parallèle mentionne 768 Kio de SRAM et des fréquences pouvant aller jusqu'à 400 MHz selon révision ; les caractéristiques exactes de la carte et les ressources effectivement disponibles devront être vérifiées sur documentation et matériel. Le P4 ne dispose pas de Wi-Fi intégré ; la carte Waveshare utilise une solution compagnon, dont la communication n'est pas nécessaire à la première boucle motrice.

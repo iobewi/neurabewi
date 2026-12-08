@@ -1,5 +1,7 @@
 # 4.3 Actionneur
 
+Dans un moteur pas à pas bipolaire, deux bobinages créent des champs magnétiques qui interagissent avec le rotor. Modifier leur excitation change l'équilibre mécanique vers lequel le rotor tend. NeuraBeWI cherche à apprendre cette relation par l'expérience, plutôt qu'à fournir une séquence de commutation au réseau.
+
 L'actionneur enfant est un moteur pas à pas bipolaire à deux phases (quatre fils), commandé bobinage par bobinage par l'[étage de puissance](04-puissance.md). Le premier objectif expérimental porte sur le déplacement angulaire relatif ; les limites d'observabilité propres aux moteurs hybrides sont traitées dans [observabilité](../05-qualification/01-observabilite.md).
 
 ## Caractéristiques à qualifier
