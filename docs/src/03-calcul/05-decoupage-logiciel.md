@@ -1,5 +1,7 @@
 # 3.5 Découpage logiciel
 
+Le calcul d'un neurone, l'évolution de ses synapses et la commande physique d'un pont en H sont des responsabilités différentes. Les séparer permet de tester les calculs sur un ordinateur avant de les associer au moteur, puis de qualifier les interactions sur le microcontrôleur.
+
 Le projet est développé intégralement en Rust. Le cœur neuronal et ses primitives sont compatibles `no_std`, indépendants du HAL et testables sur hôte. L'intégration ESP32-P4 est séparée ; les versions des dépendances Rust, du HAL et les options de compilation seront figées à la qualification.
 
 Les noms ci-dessous désignent des responsabilités logiques, pas nécessairement des crates ou dépôts indépendants. Commencer par les primitives de synapse et de neurone, sans figer prématurément la topologie ni l'algorithme de plasticité.

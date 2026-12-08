@@ -1,5 +1,7 @@
 # 4.7 Capteurs intégrés
 
+Certaines grandeurs sont mesurées par des capteurs qui intègrent déjà leur propre électronique de conversion. Sur le banc, la mesure magnétique de l'angle permet de comparer le déplacement annoncé par l'enfant au déplacement effectivement réalisé, sans donner cette information au réseau.
+
 Un capteur intégré assure lui-même conditionnement et conversion et livre directement une valeur numérique. Sur le banc, il fournit l'angle réel, référence réservée au parent et jamais entrée du réseau enfant (voir [cloisonnement](../01-architecture/02-cloisonnement.md#accès-aux-informations)).
 
 | Mesure | Observée par | Capteur retenu |

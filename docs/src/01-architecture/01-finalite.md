@@ -1,5 +1,7 @@
 # 1.1 Finalité et invariants
 
+Un actionneur classique suit une commande dont les règles sont définies à l'avance. NeuraBeWI explore une autre voie : laisser l'actionneur acquérir lui-même les relations entre ses excitations électriques et ses mouvements, tout en laissant au robot le choix de ce qu'il doit accomplir.
+
 ## Finalité
 
 Développer un actionneur capable d'exécuter de manière autonome une consigne physique, de construire une perception de sa propre exécution et de restituer cette perception à un système supérieur. La commande motrice et les perceptions sont acquises par apprentissage neuronal local, dans un environnement éducatif supervisé.

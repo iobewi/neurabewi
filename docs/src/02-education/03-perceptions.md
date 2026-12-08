@@ -1,5 +1,11 @@
 # 2.3 Perceptions et interface opérationnelle
 
+Exécuter un mouvement et savoir ce qui s'est réellement passé sont deux capacités différentes. L'actionneur doit non seulement agir, mais aussi pouvoir estimer le déplacement obtenu, reconnaître une contrainte inhabituelle et informer le robot de la fiabilité de ses observations.
+
+Par exemple, si un mouvement est interrompu par une résistance mécanique, le superviseur doit pouvoir connaître le résultat estimé et l'incertitude associée. Il lui appartient ensuite d'interpréter la situation et de décider de la suite.
+
+## Les perceptions de l'actionneur
+
 Les perceptions sont des estimations fonctionnelles, non des sentiments ou des décisions. Elles doivent être qualifiées par rapport à des observations indépendantes. Une valeur inconnue ou peu fiable doit pouvoir être signalée comme telle.
 
 | Perception | Signification | Temporalité indicative |
@@ -19,6 +25,8 @@ Les perceptions sont des estimations fonctionnelles, non des sentiments ou des d
 L'effort normal n'est pas nécessairement une douleur. La douleur informe d'une contrainte excessive ou inhabituelle, notamment choc, blocage ou surintensité. La fatigue est cumulative : historique énergétique, température, durée d'utilisation et récupération.
 
 Un moteur pas à pas alimenté à courant limité peut se bloquer sans surintensité détectable ; le courant seul ne suffit pas à identifier un blocage. Le réseau doit exploiter les signatures temporelles, l'état des ponts, la tension et les courants. La nature précise d'un obstacle (pierre, objet, butée) ne peut pas être déduite automatiquement d'une perturbation électrique.
+
+### Grandeurs physiques auxiliaires
 
 Les pertes Joule des deux phases peuvent servir de grandeur auxiliaire : `P_J = R_A * I_A² + R_B * I_B²`. Elles ne représentent ni la consommation totale ni directement la température. Leur intégration entière est envisageable ; il faudra prendre en compte la dissipation, l'évolution des résistances et les conditions thermiques. Il n'est pas obligatoire de faire apprendre au réseau un calcul déterministe connu.
 

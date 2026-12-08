@@ -1,8 +1,12 @@
 # 4.4 Étage de puissance
 
+Le calculateur ne peut pas alimenter directement les bobinages. Un étage de puissance traduit ses signaux logiques en excitations électriques. Le pont en H permet d'inverser la tension appliquée à une phase, mais aussi de modifier la manière dont le courant décroît après l'excitation.
+
 L'étage de puissance alimente chaque bobinage par un pont en H commandé directement par le calculateur. Il ne contient aucune séquence de commutation ni régulation de courant qui commanderait le moteur à la place de l'enfant.
 
 ## Modes par phase
+
+Une phase inductive conserve son courant au moment où les transistors changent d'état. Le pont ne commande donc pas seulement le sens de l'excitation : il détermine aussi le chemin de recirculation du courant et sa décroissance. Les quatre modes suivants constituent les possibilités physiques offertes à l'enfant.
 
 Chaque phase doit offrir quatre modes, commandés par deux signaux indépendants (quatre commandes physiques pour les deux phases) :
 

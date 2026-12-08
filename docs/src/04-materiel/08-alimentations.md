@@ -1,5 +1,7 @@
 # 4.8 Alimentations et masses
 
+Le moteur échange de l'énergie avec son alimentation : il en consomme lorsqu'il produit un mouvement et peut en restituer lorsqu'il est entraîné ou freiné. La logique doit rester alimentée et les mesures exploitables même lorsque la puissance est interrompue.
+
 **Décision : deux domaines d'alimentation distincts.** Le rail positif moteur n'est pas relié au rail logique. La carte est alimentée par son entrée autorisée (USB 5 V ou autre entrée validée) et les capteurs par le rail logique 3,3 V. Ne pas injecter directement du 3,3 V dans un rail de la carte sans validation de son schéma.
 
 ## Bus moteur VM

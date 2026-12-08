@@ -1,5 +1,7 @@
 # 4.2 Calculateur embarqué
 
+Le calculateur relie le réseau neuronal au monde physique. Il acquiert les mesures, conserve l'état du réseau et applique les excitations calculées aux bobinages. Les différentes interfaces doivent pouvoir fonctionner ensemble sans compromettre la temporalité des observations.
+
 Carte retenue : Waveshare ESP32-P4-WIFI6-POE-ETH (ESP32-P4, RISC-V, extensions XespV) ; révision et brochage à confirmer. Le calculateur héberge l'enfant et, sur MCU partagé, la logique parentale sous [cloisonnement strict](../01-architecture/02-cloisonnement.md#séparation-des-contrôleurs). Capacités de calcul et cadences : voir [ressources et temps réel](../03-calcul/04-ressources-temps-reel.md).
 
 ## Interfaces et budget

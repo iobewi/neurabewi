@@ -1,5 +1,7 @@
 # 5.2 Plan de qualification matérielle HW-01 à HW-13
 
+La qualité des observations dépend autant de l'électronique que du réseau qui les exploite. Les essais matériels vérifient donc les composants, les mesures et les protections avant de les réunir dans une boucle sensorimotrice.
+
 Tous les essais ci-dessous sont à réaliser ; aucun résultat PASS n'est revendiqué. Les seuils quantitatifs finaux seront définis lors de la qualification, sans inventer de résultats.
 
 | ID | Essai | Critère de clôture | Détails |

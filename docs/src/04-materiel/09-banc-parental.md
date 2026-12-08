@@ -1,5 +1,7 @@
 # 4.9 Banc parental
 
+Le parent intervient physiquement sur le corps de l'enfant. Il peut lui faire subir un déplacement, accompagner une action ou opposer une résistance admissible. Le banc doit ensuite permettre de retirer cette assistance pour vérifier que la compétence acquise appartient bien à l'enfant.
+
 ## Actionneur parental et accouplement
 
 Le second actionneur parental, sa commande conventionnelle (TMC2209 candidat), son accouplement désaccouplable et la maîtrise des contraintes mécaniques restent des éléments à concevoir et qualifier séparément (étape Q2).

@@ -1,5 +1,7 @@
 # 5.4 Campagnes et indicateurs
 
+Pour comprendre pourquoi l'enfant progresse, il faut comparer des expériences qui diffèrent par un facteur identifiable. La stimulation parentale, la maturation et les observations disponibles peuvent ainsi être évaluées séparément, sans confondre leur effet avec une modification du matériel.
+
 ## Campagnes discriminantes
 
 - Comparer S1 sans stimulation parentale, S1 avec récompense, S1 avec récompense et stimulation mécanique ; isoler les facteurs autant que possible.

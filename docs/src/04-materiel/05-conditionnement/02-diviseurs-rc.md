@@ -1,5 +1,7 @@
 # 4.5.2 Diviseurs RC
 
+La tension aux bornes d'un bobinage change rapidement lorsque le pont commute. Le diviseur résistif réduit l'amplitude du signal et le condensateur atténue les variations rapides. La différence entre les deux tensions ainsi conditionnées fournit une observation filtrée de la tension de phase.
+
 ## Présentation
 
 Quatre réseaux passifs identiques, un par borne de phase, ramènent la tension de chaque borne dans la plage du convertisseur et filtrent le PWM :
@@ -13,6 +15,8 @@ Borne phase ── 47 kΩ ──┬── AINx
 Les deux bornes d'une même phase alimentent une paire différentielle de l'[ADS1115](../06-conversion/02-ads1115.md) : AIN0 − AIN1 pour la phase A, AIN2 − AIN3 pour la phase B.
 
 ## Mise en œuvre
+
+Le rapport de division définit l'amplitude mesurable ; le condensateur définit la rapidité avec laquelle le signal conditionné suit les variations de tension. Ces deux choix répondent à des besoins différents et doivent être évalués ensemble avec le convertisseur.
 
 **Pourquoi 47 kΩ / 10 kΩ.** Le rapport k = 10/57 = 0,1754 (facteur de reconstruction 5,7) satisfait les critères des [tensions de phase](../05-conditionnement.md#tensions-de-phase) avec l'ADS1115 alimenté en 3,3 V :
 

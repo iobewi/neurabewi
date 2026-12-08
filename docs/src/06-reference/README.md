@@ -1,3 +1,3 @@
 # 6. Référence
 
-Cette partie rassemble les éléments transverses : le registre de l'état de chaque décision (retenu, candidat, ouvert, différé), la bibliographie de travail, les sources et l'historique des révisions avec la correspondance des corrections de revue, et le guide pour construire et faire évoluer cette documentation.
+Cette partie rassemble les choix de conception, les sources qui les éclairent et l'évolution du projet. Elle permet de retrouver la justification d'une décision ou de contribuer à la documentation sans interrompre la découverte des mécanismes dans les autres parties.

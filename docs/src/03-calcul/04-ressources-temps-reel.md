@@ -1,12 +1,16 @@
 # 3.4 Ressources et contraintes temps réel
 
+Le réseau neuronal doit agir pendant que le moteur évolue physiquement. Une décision pertinente mais trop tardive peut perdre son utilité. Le nombre d'opérations, la mémoire et le rythme des acquisitions déterminent ensemble les architectures neuronales réalisables sur le calculateur.
+
 ## Cible ESP32-P4
 
-Le P4 offre deux cœurs principaux RISC-V et des extensions vectorielles entières de type XespV. Le bilan parallèle mentionne 768 Kio de SRAM et des fréquences pouvant aller jusqu'à 400 MHz selon révision ; les caractéristiques exactes de la carte et les ressources effectivement disponibles devront être vérifiées sur documentation et matériel. Le P4 ne dispose pas de Wi-Fi intégré ; la carte Waveshare utilise une solution compagnon, dont la communication n'est pas nécessaire à la première boucle motrice.
+Le P4 offre deux cœurs principaux RISC-V et des extensions vectorielles entières de type XespV. Les caractéristiques indicatives de la famille sont de 768 Kio de SRAM et une fréquence pouvant aller jusqu'à 400 MHz selon révision ; les caractéristiques exactes de la carte et les ressources effectivement disponibles devront être vérifiées sur documentation et matériel. Le P4 ne dispose pas de Wi-Fi intégré ; la carte Waveshare utilise une solution compagnon, dont la communication n'est pas nécessaire à la première boucle motrice.
 
 Les chiffres idéalisés de 3,2 GMAC/s INT16 par cœur à 400 MHz (8 MAC supposés par cycle), 6,4 GMAC/s bicœur, ou 12,8 GMAC/s INT8 bicœur ne sont **pas des performances mesurées** ni des débits garantis par XespV. La largeur de registre ne suffit pas à démontrer ce débit. Vérifier instructions, accumulateurs, cadence, accès mémoire et gains effectifs.
 
 ## Exemple de dimensionnement, sans engagement architectural
+
+Le coût d'un réseau dépend de ses connexions actives et des opérations nécessaires à chaque cycle. La mémoire doit également accueillir les états internes et les informations utilisées pour l'apprentissage, au-delà des seuls poids synaptiques.
 
 Réseau de 8 entrées, couches cachées 32 et 16, 4 sorties, récurrence dense sur la seconde couche :
 
@@ -23,7 +27,7 @@ Un réseau GRU dense de 16 entrées, 64 états et 10 sorties nécessite approxim
 | Fonction | Cadence initiale à mesurer |
 |---|---|
 | PWM | Fréquence ouverte ; 20–40 kHz ancienne hypothèse, comparer aussi des fréquences inférieures dans une enveloppe sûre |
-| Acquisition rapide des courants | Cadence à qualifier ; ancien objectif agrégé de 80–160 kéch./s non validé |
+| Acquisition rapide des courants | Cadence à qualifier ; hypothèse agrégée de 80–160 kéch./s non validée |
 | Tensions de phase | ADS1115 : au plus 430 conversions/s par phase en alternance idéale (voir [tensions](../04-materiel/05-conditionnement.md#tensions-de-phase)) |
 | Inférence sensorimotrice | 1–5 kHz |
 | Perception rapide / douleur | 1–5 kHz ou selon observabilité |
@@ -31,6 +35,6 @@ Un réseau GRU dense de 16 entrées, 64 états et 10 sorties nécessite approxim
 | Communication | Événementielle et/ou périodique lente |
 | Protection critique | Indépendante et adaptée au délai physique maximal admissible |
 
-Ces chiffres, initialement discutés sur S3, restent des hypothèses pour le P4. Les tensions filtrées et multiplexées sont acquises plus lentement que les courants et ne sont pas synchrones avec eux ; une boucle neuronale rapide ne dispose donc pas nécessairement d'une nouvelle mesure de tension à chaque cycle. Les horodatages et l'âge des observations doivent être pris en compte ; pour les tensions, voir l'[horodatage et âge des mesures](../04-materiel/06-conversion.md#horodatage-et-âge-des-mesures).
+Ces cadences sont des hypothèses de dimensionnement, non des performances validées du P4. Les tensions filtrées et multiplexées sont acquises plus lentement que les courants et ne sont pas synchrones avec eux ; une boucle neuronale rapide ne dispose donc pas nécessairement d'une nouvelle mesure de tension à chaque cycle. Les horodatages et l'âge des observations doivent être pris en compte ; pour les tensions, voir l'[horodatage et âge des mesures](../04-materiel/06-conversion.md#horodatage-et-âge-des-mesures).
 
 Un premier benchmark à 1 kHz est envisageable. Mesurer latences maximale et moyenne, jitter, mémoire, charge d'acquisition, synchronisation ADC/PWM, coût de plasticité, publication des poids et coexistence avec la communication. L'ordonnancement multicœur et les priorités doivent être définis après ces mesures ; l'apprentissage ne doit pas bloquer la boucle de commande.

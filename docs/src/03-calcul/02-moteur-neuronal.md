@@ -1,10 +1,50 @@
 # 3.2 Moteur neuronal
 
+Le moteur neuronal transforme les observations du corps en décisions locales. Il peut combiner des signaux instantanés avec la mémoire des expériences récentes pour déterminer les excitations à appliquer et les perceptions à restituer.
+
+## Le neurone et ses synapses
+
+Chaque entrée est associée à un poids synaptique. Un poids positif ou négatif modifie la contribution de l'entrée au calcul ; sa valeur évolue pendant l'apprentissage. Le neurone additionne ces contributions et applique une fonction d'activation pour produire une sortie. Plusieurs neurones peuvent ensuite échanger leurs résultats.
+
+```mermaid
+flowchart LR
+  X1[Courant] --> W1[Poids 1]
+  X2[Tension] --> W2[Poids 2]
+  X3[Autre observation] --> W3[Poids n]
+  W1 --> S[Somme]
+  W2 --> S
+  W3 --> S
+  B[Biais] --> S
+  S --> F[Activation]
+  F --> Y[Sortie]
+```
+
+Une sortie peut contribuer à une excitation motrice, à une perception ou à l'état interne du réseau. Les entrées et connexions représentées ici sont illustratives, non une topologie retenue.
+
 ## Modèle de calcul
 
-Le moteur doit pouvoir expérimenter des réseaux compacts, récurrents, clairsemés ou modulaires, sans devenir un framework universel. Le neurone élémentaire réalise `y = f(b + Σ x_i w_i)`. Une récurrence candidate est `h_t = f(W_x x_t + W_h h_(t-1) + b)`. Une GRU est une option comparative, non une exigence.
+Le neurone élémentaire réalise `y = f(b + Σ x_i w_i)`, où `x_i` désigne une entrée, `w_i` le poids associé, `b` le biais et `f` la fonction d'activation.
+
+### La mémoire du réseau
+
+Une même observation peut avoir une signification différente selon les actions qui l'ont précédée. Un réseau récurrent peut conserver une partie de cette histoire dans son état interne, qu'il réutilise lors du calcul suivant.
+
+```mermaid
+flowchart LR
+  X[Observation actuelle] --> H[Calcul neuronal]
+  P[État précédent] --> H
+  H --> N[Nouvel état]
+  H --> Y[Sorties]
+  N -. Cycle suivant .-> P
+```
+
+Une récurrence candidate est `h_t = f(W_x x_t + W_h h_(t-1) + b)`. Une GRU est une option comparative, non une exigence. Le moteur doit pouvoir expérimenter des réseaux compacts, récurrents, clairsemés ou modulaires, sans devenir un framework universel.
+
+### Entrées et sorties
 
 Entrées candidates : courants, tensions, alimentation, température moteur (NTC), historique des actions, temps ou caractéristiques temporelles, consigne lorsqu'elle existe. Sorties : excitations signées des phases, état estimé, perceptions et confiance. La consigne absente de S1 doit être représentable sans ambiguïté. Les mesures parentales ne font jamais partie des entrées enfant.
+
+### Organisation des fonctions
 
 Des groupes fonctionnels à temporalités distinctes pourraient limiter le coût : boucle sensorimotrice rapide, mémoire du mouvement, perceptions lentes de fatigue et de récupération. Une architecture partagée à sorties multiples est également candidate. Ne pas fixer le nombre de neurones avant les benchmarks et les essais d'apprentissage.
 

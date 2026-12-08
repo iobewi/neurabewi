@@ -1,5 +1,7 @@
 # 1.2 Cloisonnement parent / enfant
 
+Pendant l'éducation, deux systèmes coopèrent sans partager leur connaissance interne. L'enfant perçoit son propre état électrique ; le parent observe le résultat mécanique. Cette dissociation permet d'étudier si une compétence motrice peut être acquise sans transmettre à l'enfant la solution à son problème.
+
 ## Rôles et frontières de confiance
 
 ```mermaid
