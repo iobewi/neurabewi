@@ -19,6 +19,8 @@ Les courants ondulent à la fréquence PWM : un échantillon pris à un instant 
 
 ## Horodatage et âge des mesures
 
+Une mesure peut être terminée avant que le réseau puisse l'utiliser. Le temps écoulé depuis sa conversion et le temps nécessaire à sa publication décrivent deux propriétés différentes. Une valeur conservée entre plusieurs cycles reste la même observation : elle ne devient pas une nouvelle acquisition.
+
 Chaque mesure est publiée au minimum sous la forme `{phase, sequence, value, t_ready, t_available, valid}`, où `t_ready` est la fin de conversion relevée sur une horloge monotone et `t_available` la mise à disposition. L'âge à l'utilisation est `t_now - t_ready` ; la latence de publication est `t_available - t_ready`. L'horodatage ne représente pas un instant physique ponctuel de mesure (retards de filtrage et de conversion) : qualifier ces retards séparément, vérifier l'alternance et la cadence effective, et mesurer le jitter au moyen d'un instrument externe (essai HW-12).
 
 Les mesures lentes et multiplexées ne sont pas synchrones avec les courants rapides : une boucle neuronale rapide ne dispose pas nécessairement d'une nouvelle valeur de chaque voie à chaque cycle (voir [ressources et temps réel](../03-calcul/04-ressources-temps-reel.md#cadences-candidates)).

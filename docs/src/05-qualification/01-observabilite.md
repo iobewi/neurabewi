@@ -10,6 +10,8 @@ L'estimation d'une position absolue unique sur un tour n'est donc pas présumée
 
 ## Point d'arrêt Q3
 
+Une expérience de caractérisation peut comparer une observation électrique à l'angle réel pour déterminer si elle contient une information utile. Cette comparaison appartient à la qualification : elle ne fournit ni modèle moteur ni étiquette mécanique au réseau enfant.
+
 Les essais [HW-05, HW-06 et HW-12](02-plan-materiel.md) fournissent les données de Q3.
 
 - Mesurer et cartographier les distributions de signatures électriques selon position, direction, vitesse, charge, fréquence et mode de pont, à l'arrêt et en mouvement, avec répétitions et référence AS5600 indépendante. Conserver les traces horodatées et les conditions.

@@ -6,6 +6,10 @@ Au départ, l'enfant ne possède pas de connaissance du moteur. Il doit modifier
 
 L'enfant effectue localement les mises à jour de ses synapses à partir de ses propres observations, de ses actions et des récompenses reçues. Le parent ignore les paramètres, gradients et historique des excitations. La récompense doit être associée à une expérience identifiable, notamment lorsque sa réception est différée (voir [contrat éducatif](../01-architecture/03-contrat-educatif.md)).
 
+### Comment attribuer le résultat à une action ?
+
+Une récompense reçue à la fin d'un mouvement renseigne sur son résultat global, mais ne précise pas quelles excitations ou synapses y ont contribué. Le réseau doit conserver suffisamment d'information sur l'expérience pour exploiter ce retour.
+
 Le choix de l'algorithme reste ouvert : apprentissage par renforcement, prédiction auto-supervisée auxiliaire, règles locales de plasticité, méthodes à traces d'éligibilité ou autres approches compatibles avec les contraintes embarquées. Il ne faut pas présumer qu'un simple signal de récompense suffit à entraîner un réseau récurrent quelconque. Attribution temporelle du crédit, exploration, stabilité, convergence, mémoire nécessaire et conservation des acquis constituent les principaux sujets de recherche.
 
 Un critic asymétrique disposant de l'angle réel a été évoqué auparavant comme inspiration ; sa version classique ne respecte pas nécessairement notre frontière actuelle si elle exige l'accès aux états/actions internes de l'enfant. Ne pas adopter cette architecture sans démontrer sa conformité au cloisonnement. Aucun critic parental ne doit calculer les gradients ou les nouveaux poids enfant.
@@ -15,6 +19,8 @@ Un critic asymétrique disposant de l'angle réel a été évoqué auparavant co
 L'apprentissage doit être activable uniquement en mode éducatif. Prévoir sauvegarde versionnée des poids et de l'état d'apprentissage, reprise contrôlée, intégrité, compatibilité de format et possibilité de restaurer un état qualifié. Les règles de sauvegarde et de retour arrière sont à définir, sans écriture flash à chaque cycle.
 
 ## Auto-supervision
+
+L'enfant peut également apprendre de ses propres observations, entre deux récompenses. Une prédiction du signal suivant, confrontée à la mesure effectivement reçue, constitue un retour local qui ne révèle aucune information parentale.
 
 Comparer récompense seule et récompense avec objectif prédictif local : prédire une observation future (p. ex. courant) depuis observations, état et action, puis utiliser l'erreur lorsque la mesure réelle devient disponible. Cette erreur ne nécessite ni angle réel ni intervention du parent. Ne pas imposer une loi de plasticité ou la prédiction comme objectif principal ; mesurer son apport et vérifier qu'une bonne prédiction électrique implique ou non une compétence mécanique.
 

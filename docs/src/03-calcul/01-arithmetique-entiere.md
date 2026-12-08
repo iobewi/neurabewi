@@ -8,6 +8,8 @@ Les perceptions, activations, synapses, états, récompenses, commandes et méca
 
 ## Formats candidats
 
+Un entier peut représenter une grandeur fractionnaire si l'on fixe implicitement la valeur de son unité. Par exemple, en Q1.15, le code 16384 représente 0,5. Le format est choisi selon la plage et la précision nécessaires à chaque étape du calcul, plutôt que d'imposer la même représentation à tous les signaux.
+
 | Grandeur | Format initial à qualifier |
 |---|---|
 | ADC / référence angle | Entiers bruts, généralement 12 bits selon périphérique et configuration |
@@ -26,9 +28,13 @@ Les perceptions, activations, synapses, états, récompenses, commandes et méca
 
 Q1.15 couvre [-1, 1-2^-15] avec un pas de 2^-15 ≈ 3,052e-5. Q1.31 a un pas de 2^-31 ≈ 4,657e-10, mais la même plage normalisée. Les poids ne sont pas présumés tous bornés à cette plage ; choisir les formats, échelles et limites en fonction des besoins. L'avantage du FP32 est notamment sa plage dynamique et son échelle variable, pas une supériorité intrinsèque de précision pour des valeurs bornées. Les mesures entières peuvent être conservées sans conversion flottante mais exigent toujours calibration, centrage et conditionnement.
 
+### Préserver les petites variations synaptiques
+
 Une mise à jour de 0,00001 serait perdue par arrondi direct en Q1.15. Un poids maître à haute précision ou un résidu de mise à jour peut l'accumuler jusqu'à modifier la synapse active. L'inférence reste INT16 vectorisée ; la plasticité utilise une précision distincte. Prévoir un mécanisme cohérent de publication des poids actifs entre cycles pour éviter une inférence sur des poids partiellement modifiés.
 
 ## Primitives à qualifier
+
+Le calcul d'un neurone repose sur quelques opérations élémentaires. Leur comportement doit être défini indépendamment du processeur, afin que leur optimisation matérielle ne change pas le résultat numérique.
 
 - Addition, multiplication, produit scalaire, opérations matricielles, MAC.
 - Accumulation, changement d'échelle, décalages, arrondis signés et saturation explicite.
@@ -37,9 +43,13 @@ Une mise à jour de 0,00001 serait perdue par arrondi direct en Q1.15. Un poids 
 - Gestion des limites, alignement, blocs vectoriels et reste scalaire.
 - Comportement bit à bit déterministe entre référence scalaire et kernels optimisés, selon la spécification retenue.
 
+### Accumulation et débordements
+
 Deux produits maximaux `(-32768) * (-32768)` suffisent à dépasser `INT32_MAX` lorsqu'ils sont additionnés. Il faut donc borner la longueur des blocs d'accumulation ou employer une précision suffisante. En Rust, définir explicitement les règles d'accumulation et de débordement ; ne pas dépendre du profil de compilation ni d'une hypothèse non vérifiée concernant l'accumulateur XespV.
 
-Exemple de référence scalaire, non noyau final :
+### Exemple de neurone en Rust
+
+La fonction suivante reçoit deux vecteurs de taille quelconque, additionne leurs produits pondérés et ramène le résultat dans la plage de sortie. Elle illustre la référence scalaire, non le noyau final :
 
 ```rust
 // Q1.15 inputs and weights, Q30 bias. Truncation toward zero.

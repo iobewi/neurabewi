@@ -15,7 +15,7 @@ L'angle réel, réservé au parent, est fourni par un [capteur intégré](07-cap
 
 ## Courants de phase
 
-Principale source d'information rapide de l'enfant. Le courant doit être mesuré en série dans chaque bobinage, et non dans le seul retour d'alimentation, pour être signé y compris pendant la recirculation : le capteur subit alors un mode commun qui commute entre 0 et VM à la fréquence PWM.
+Même lorsque l'excitation électrique change, le courant dans un bobinage inductif ne varie pas instantanément. Son évolution renseigne sur la réponse électrique du corps de l'enfant. Il constitue sa principale source d'information rapide. Le courant doit être mesuré en série dans chaque bobinage, et non dans le seul retour d'alimentation, pour être signé y compris pendant la recirculation : le capteur subit alors un mode commun qui commute entre 0 et VM à la fréquence PWM.
 
 Critères de dimensionnement :
 
@@ -26,7 +26,7 @@ Critères de dimensionnement :
 
 ## Tensions de phase
 
-Mesure lente et filtrée qui complète les courants rapides. Chaque borne de phase commute entre 0 et VM ; la tension de phase, différence des deux bornes, va de −VM à +VM. Pendant les transitoires inductifs, les diodes du pont écrêtent une borne vers −0,7 V ou VM + 0,7 V. On cherche la tension moyenne, pas les fronts PWM. La mesure se prend aux bornes réelles du bobinage si l'on veut exclure la chute du capteur de courant ; emplacement exact à figer sur le schéma de câblage.
+La tension appliquée au bobinage explique en partie l'évolution du courant. Elle peut aussi contenir une information liée au mouvement imposé au rotor. La mesure lente et filtrée complète donc les courants rapides, sans présumer de l'information mécanique réellement observable. Chaque borne de phase commute entre 0 et VM ; la tension de phase, différence des deux bornes, va de −VM à +VM. Pendant les transitoires inductifs, les diodes du pont écrêtent une borne vers −0,7 V ou VM + 0,7 V. On cherche la tension moyenne, pas les fronts PWM. La mesure se prend aux bornes réelles du bobinage si l'on veut exclure la chute du capteur de courant ; emplacement exact à figer sur le schéma de câblage.
 
 Critères de dimensionnement :
 

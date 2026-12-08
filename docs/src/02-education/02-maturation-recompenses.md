@@ -29,6 +29,8 @@ Les protections absolues ne font pas partie d'un compromis de récompense : aucu
 
 ## Niveaux candidats
 
+La liberté de mouvement et la puissance disponible ne progressent pas nécessairement au même rythme. L'enfant peut d'abord étendre son espace d'exploration à courant limité, puis accéder à des excitations plus énergétiques lorsque sa maîtrise géométrique est démontrée.
+
 | Niveau | Strate | Géométrie accessible | Courant accessible |
 |---:|---|---:|---:|
 | 0 | S1 | 1 % | 10 % |
@@ -47,6 +49,8 @@ Les protections absolues ne font pas partie d'un compromis de récompense : aucu
 Ces chiffres sont uniquement illustratifs. 100 % désigne l'enveloppe qualifiée du système, pas les limites destructives du composant. Le courant minimal doit permettre un mouvement observable et vaincre les frottements. Les limites géométriques doivent être définies en termes d'amplitude réelle sur le banc, notamment si l'axe peut tourner librement.
 
 ## Promotion et validation
+
+La récompense accompagne chaque expérience ; la promotion reconnaît une compétence durable. Une réussite ponctuelle ne suffit donc pas à ouvrir un niveau supplémentaire.
 
 Un niveau est acquis par démonstration de compétences, non par durée ou récompense cumulée. Le parent calcule une moyenne normalisée sur un ensemble d'expériences diversifiées et vérifie les critères de passage. Un exemple discuté est 90 % sur 100 expériences ; ces deux valeurs ne sont pas des exigences validées.
 

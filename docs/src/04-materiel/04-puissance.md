@@ -6,6 +6,8 @@ L'étage de puissance alimente chaque bobinage par un pont en H commandé direct
 
 ## Modes par phase
 
+Une phase inductive conserve son courant au moment où les transistors changent d'état. Le pont ne commande donc pas seulement le sens de l'excitation : il détermine aussi le chemin de recirculation du courant et sa décroissance. Les quatre modes suivants constituent les possibilités physiques offertes à l'enfant.
+
 Chaque phase doit offrir quatre modes, commandés par deux signaux indépendants (quatre commandes physiques pour les deux phases) :
 
 | Mode | Effet |

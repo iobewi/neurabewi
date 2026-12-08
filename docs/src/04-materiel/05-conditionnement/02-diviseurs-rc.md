@@ -16,6 +16,8 @@ Les deux bornes d'une même phase alimentent une paire différentielle de l'[ADS
 
 ## Mise en œuvre
 
+Le rapport de division définit l'amplitude mesurable ; le condensateur définit la rapidité avec laquelle le signal conditionné suit les variations de tension. Ces deux choix répondent à des besoins différents et doivent être évalués ensemble avec le convertisseur.
+
 **Pourquoi 47 kΩ / 10 kΩ.** Le rapport k = 10/57 = 0,1754 (facteur de reconstruction 5,7) satisfait les critères des [tensions de phase](../05-conditionnement.md#tensions-de-phase) avec l'ADS1115 alimenté en 3,3 V :
 
 - *plage absolue* (−0,3 V à 3,6 V par entrée) : −0,123 V au pire transitoire de −0,7 V, et 2,25 V au maximum absolu de 12,8 V de l'étage de puissance (HR8833) ;
