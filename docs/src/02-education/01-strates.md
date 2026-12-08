@@ -31,23 +31,43 @@ Les premières expériences peuvent alterner :
 5. Accompagnement physique d'un mouvement initié par l'enfant.
 6. Retrait de l'assistance et reproduction autonome.
 
-### Reconnaître les acquis
+### Reconnaître progressivement les acquis
 
-La première validation cherche à distinguer activité interne, réaction à une stimulation et effet physique attribuable à l'enfant. Comparer des essais avec et sans bruit, avec et sans stimulation parentale, puis tester la reproduction sans assistance. Une activité persistante n'est pas à elle seule une preuve d'apprentissage ; la reproduction doit dépasser un témoin aléatoire sous les mêmes limites. Les seuils restent à fixer avant les campagnes.
+Pour un embryon qui n'a encore jamais produit de mouvement, réussir à déplacer son axe d'un seul pas constitue déjà une découverte majeure. Le parent doit pouvoir reconnaître et encourager cette première réussite, même si elle est fortuite, isolée et encore impossible à reproduire.
 
-Le parent récompense les découvertes utiles, les réponses mécaniques pertinentes, la reproductibilité, les transformations inverses et la réduction de la dépendance à l'assistance. Une nouveauté aléatoire ou un mouvement produit uniquement par le parent ne suffit pas à démontrer une compétence.
+La reconnaissance intervient au fil des découvertes, et non à intervalles réguliers. Elle évolue avec les capacités de l'enfant : ce qui constitue un progrès remarquable au début de l'apprentissage peut devenir une expérience ordinaire par la suite.
 
-Le réseau peut exploiter des régularités prédictives entre actions et perceptions (voir [auto-supervision](../03-calcul/03-apprentissage.md#auto-supervision)). Le parent ne fournit pas la géométrie réelle au réseau. Une représentation interne cyclique ou continue est une hypothèse à vérifier, et non une propriété garantie.
+Le parent adapte donc ses attentes aux acquis déjà observés. Il ne demande pas à un enfant qui vient de produire son premier mouvement de démontrer immédiatement une maîtrise des directions, des amplitudes ou de la répétabilité.
 
-Acquis recherchés : réponses reproductibles à une stimulation, mouvement autonome observable, discrimination de transformations opposées, comportement stable et capacité à reproduire une expérience sans assistance.
+#### Des premières manifestations à la maîtrise
 
-#### Validation expérimentale
+Une progression possible serait :
 
-Avant chaque campagne, fixer le nombre d'essais et les seuils à partir de Q3 : amplitude minimale détectable au-dessus de l'incertitude angulaire, proportion de mouvements autonomes, taux de distinction des directions opposées, erreur de répétition et taux de réussite sans assistance. Comparer à une politique aléatoire sous la même enveloppe et à un essai sans action enfant. Évaluer sur des stimuli non utilisés pendant l'entraînement, avec poids figés. Une découverte n'est retenue que si son effet est reproductible et attribuable à l'enfant. Aucune valeur de seuil n'est validée à ce stade.
+- Une première réaction à une stimulation physique, même si elle ne produit pas encore de déplacement.
+- Un premier mouvement attribuable à l'enfant, même fortuit : un seul pas du moteur représente déjà une réussite importante.
+- Une nouvelle manifestation du mouvement, éventuellement après une stimulation ou avec une assistance décroissante.
+- La reproduction spontanée d'un mouvement précédemment découvert, puis sa répétition dans des conditions comparables.
+- La diversification des mouvements, notamment la découverte d'un mouvement opposé, puis la reproduction sans assistance.
+
+Ces manifestations ne constituent ni une séquence obligatoire ni des niveaux à franchir à cadence fixe. Elles illustrent comment la reconnaissance peut évoluer avec le développement réel de l'enfant. Le premier mouvement ne doit pas être ignoré sous prétexte qu'il ne satisfait pas encore les critères d'une compétence mature.
+
+Le parent observe le résultat mécanique et récompense le progrès accessible à l'enfant à cet instant, sans lui communiquer la direction réelle, l'amplitude mesurée ou la manière de commander ses phases. L'enfant demeure libre de découvrir ses propres relations entre action et perception.
+
+Le réseau peut exploiter des régularités prédictives entre actions et perceptions (voir [auto-supervision](../03-calcul/03-apprentissage.md#auto-supervision)). Une représentation interne cyclique ou continue reste une hypothèse à vérifier.
+
+#### De la découverte à la validation expérimentale
+
+La reconnaissance d'une découverte et la validation d'une compétence sont deux événements distincts. Un premier mouvement mérite d'être encouragé dès son apparition ; sa répétabilité ne peut être évaluée que lorsque l'enfant a eu la possibilité de l'explorer à nouveau.
+
+La qualification d'une compétence intervient lorsque le comportement observé permet de formuler une hypothèse testable. Les critères sont alors adaptés à l'acquis considéré : mouvement détectable au-dessus de l'incertitude angulaire, attribution du mouvement à l'enfant, reproduction autonome, distinction de transformations opposées ou généralisation. Il n'est pas nécessaire de satisfaire simultanément tous ces critères dès les premières expériences.
+
+Pour les campagnes de qualification, fixer au préalable les seuils et le nombre d'essais pertinents à partir de Q3. Comparer les résultats à un témoin sans action enfant et, lorsque la compétence recherchée le justifie, à une politique aléatoire sous la même enveloppe. Les essais indépendants sur poids figés permettent de distinguer apprentissage durable et réussite fortuite. Aucune valeur de seuil n'est validée à ce stade.
 
 #### Organisation d'une expérience
 
-Une expérience identifie l'état initial, la stimulation éventuelle, une fenêtre d'action enfant, une fenêtre d'observation et la récompense associée. Le parent définit à l'avance le critère de découverte utile (par exemple mouvement autonome détectable après retrait de l'assistance), sans transmettre de consigne angulaire. Le résultat doit dépasser le témoin sans action et être reproductible sur des essais distincts. La récompense instantanée ne constitue pas à elle seule une validation de compétence.
+Une expérience peut identifier l'état initial, la stimulation éventuelle, une fenêtre d'action enfant, une fenêtre d'observation et la récompense associée. Ces fenêtres servent à attribuer les conséquences observées ; elles n'imposent pas une cadence de reconnaissance. Le parent peut reconnaître une découverte imprévue au cours de l'exploration, sans attendre la fin d'une série d'essais ni transmettre de consigne angulaire.
+
+La validation formelle reste indépendante de cette reconnaissance immédiate. Elle intervient lorsque les acquis observés justifient une campagne adaptée, notamment avant une ouverture significative des capacités physiques.
 
 ```mermaid
 sequenceDiagram
@@ -62,8 +82,10 @@ sequenceDiagram
   E->>B: Excitation exploratoire
   B->>P: Référence mécanique
   E->>P: Résultat estimé
-  P->>E: Récompense corrélée
-  Note over P,E: Validation séparée sur essais inédits
+  opt Découverte ou progrès observé
+    P->>E: Récompense adaptée aux acquis
+  end
+  Note over P,E: Qualification distincte lorsque la compétence émerge
 ```
 
 ## Enfance
