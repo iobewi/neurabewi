@@ -30,4 +30,4 @@ Actionneur sensorimoteur autonome : un moteur pas à pas piloté par un réseau 
 
 ## Licence
 
-MIT — © 2026 Lionel Orcil.
+MIT — © 2026 IOBEWI

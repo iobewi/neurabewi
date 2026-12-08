@@ -63,4 +63,4 @@ La mise en service se fait par excitations manuelles bornées, avant toute explo
 
 ## Licence
 
-[MIT](LICENSE) — © 2026 Lionel Orcil
+[MIT](LICENSE) — © 2026 IOBEWI

@@ -1,7 +1,7 @@
 [book]
 title = "NeuraBeWI"
 description = "Actionneur sensorimoteur autonome : réseau neuronal entier embarqué sur ESP32-P4, apprentissage développemental supervisé."
-authors = ["Lionel Orcil"]
+authors = ["IOBEWI"]
 language = "fr"
 src = "docs"
 
