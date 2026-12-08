@@ -2,7 +2,7 @@
 
 | Champ | Valeur |
 |---|---|
-| Version | 0.1 |
+| Version | 0.3 |
 | Date | 2026-12-08 |
 | Statut | Architecture de référence retenue ; qualification matérielle à réaliser |
 | Périmètre | Banc expérimental de contrôle neuronal d'un moteur pas à pas |
@@ -155,6 +155,12 @@ Vout = 1,65 V + 0,5 V/A × Iphase.
 
 Puissance totale par shunt à 1,5 A : 56,25 mW, soit 28,125 mW par résistance si partage idéal. La sortie INA240 sera acquise sur les ADC rapides du P4 si leurs canaux accessibles, leur plage et leur cadence le permettent. Attention : les ADC du P4 ne sont pas supposés couvrir idéalement 0–3,3 V ; vérifier atténuation, calibration, saturation et bande passante. Le choix final de l'interface d'acquisition courant reste ouvert si les broches disponibles sont insuffisantes.
 
+### 7.1 Qualification de la résolution et synchronisation (HW-R01/02/03)
+
+Avec 0,5 V/A et un ADC idéal 12 bits sur 3,3 V, le pas théorique est 1,61 mA/LSB ; ce n'est pas la résolution effective. Mesurer bruit RMS et crête à crête, offset, dérive, gain, saturation, bande passante et répétabilité, moteur arrêté puis sous PWM. La référence médiane issue du rail 3,3 V n'est pas nécessairement ratiométrique avec l'ADC : mesurer Vref sur une voie dédiée ou qualifier une référence stable indépendante. Vérifier le câblage REF de chaque module et son impédance.
+
+Qualifier l'échantillonnage à phase PWM connue (déclenchement matériel si disponible, sinon solution temporelle mesurée), la latence et le jitter ; éviter les fronts et mesurer les deux courants avec leur décalage temporel. Comparer fréquences PWM et excitations exploratoires bornées. À titre d'ordre de grandeur, 3,8 V, L=4,7 mH et PWM 20 kHz à 50 % en recirculation lente idéale donnent environ 10 mA crête à crête ; la signature liée au rotor est inconnue et peut être bien plus faible. Mesurer avant de modifier le matériel. Si nécessaire, comparer suréchantillonnage, gain/shunt alternatif et ADC externe rapide, en vérifiant bande passante, plage et pertes. Aucune modification du shunt retenu n'est imposée.
+
 ## 8. Acquisition des tensions des phases
 
 Un ADS1115 dédié, alimenté en 3,3 V, interface I²C. Quatre réseaux identiques, un par borne de phase :
@@ -181,6 +187,14 @@ Les points de mesure doivent être pris aux bornes réelles du bobinage si l'on 
 
 Les valeurs ADC sont des entiers signés. Le filtre vise les tensions moyennes et non la reconstruction des fronts PWM. À 215 Hz (Nyquist théorique par phase), l'atténuation RC n'est que d'environ 3,5 dB : l'antirepliement n'est pas garanti. Mesurer les effets de charge d'entrée, le désappairage RC, le bruit et la latence. Résistances 0,1 % et condensateurs appairés recommandés, non exigés à ce stade.
 
+### 8.1 Utilité et temporalité (HW-R09)
+
+Conserver l'ADS1115 : sa valeur informative au-delà des commandes PWM est une hypothèse. Comparer les signatures avec/sans tension mesurée, notamment lors de mouvements imposés et états haute impédance, sans supposer que la FEM est directement isolée. Qualifier délai RC, temps de conversion, multiplexage, latence I²C et âge des données ; documenter les écarts entre phases et avec les courants rapides. Le filtre ne permet pas de reconstruire les fronts PWM.
+
+**Horodatage de fin de conversion par ALERT/RDY (retenu).** Réserver une GPIO d’entrée du P4 pour la sortie open-drain ALERT/RDY, avec tirage vers 3,3 V (4,7–10 kΩ proposé, à vérifier sur le module). Configurer le mode conversion-ready : `Hi_thresh = 0x8000`, `Lo_thresh = 0x0000`, `COMP_POL = 0`, `COMP_QUE = 0b00`. En mode single-shot, sélectionner la phase et déclencher la conversion par I²C, attendre le front descendant ALERT/RDY, capturer `t_ready` avec une horloge monotone dans l’interruption GPIO (ou capture matérielle si disponible), puis lire le registre de conversion en tâche. Associer explicitement le résultat à la phase et au numéro de conversion ; ne déclencher la suivante qu’après récupération de la précédente. Prévoir un délai maximal, la détection des événements manquants et l’invalidation des données en défaut ; pas de polling I²C nominal.
+
+Publier au minimum `{phase, sequence, value, t_ready, t_available, valid}`. L’âge à l’utilisation est `t_now - t_ready` ; la latence de publication est `t_available - t_ready`. Le timestamp GPIO reste affecté par la latence et le jitter de capture ; il ne représente pas un instant physique ponctuel de mesure (retard RC et intégration delta-sigma). Qualifier ces retards séparément, vérifier l’alternance et la cadence effective, et mesurer le jitter au moyen d’un instrument externe. Source : Texas Instruments, ADS111x, SBAS444E, §7.3.8, https://www.ti.com/lit/ds/symlink/ads1115.pdf.
+
 ## 9. Autres observations physiques
 
 ### 9.1 Tension du bus VM
@@ -194,6 +208,10 @@ NTC 10 kΩ fixée sur le corps moteur, pont de polarisation alimenté en 3,3 V. 
 ### 9.3 Position réelle
 
 AS5600, I²C, 12 bits sur un tour : 4096 codes, résolution nominale 0,08789°/LSB. Un pas mécanique de 1,8° correspond à 20,48 codes. La résolution n'est pas la précision réelle. Qualifier centrage, entrefer, aimant, latence, bruit et franchissement 0/4095. Cette information est réservée au parent pour l'apprentissage ; l'enfant n'y accède pas directement.
+
+### 9.4 Montage mécanique parental (HW-R08)
+
+L'arbre annoncé de 15 mm est unique ; concevoir un support d'aimant solidaire du rotor enfant, compatible avec l'accouplement désengageable et indépendant de l'arbre parental. Un arbre double ou un montage coaxial spécifique sont des options, pas des achats imposés. Vérifier maintien de la mesure après désaccouplement, centrage, entrefer, faux-rond, jeu, répétabilité et absence de collision. Configurer et mesurer la latence du filtrage interne de l'AS5600 ; documenter le compromis bruit/retard. Aucun essai parental avant validation mécanique et protection régénérative.
 
 ## 10. Cloisonnement fonctionnel
 
@@ -212,11 +230,19 @@ AS5600, I²C, 12 bits sur un tour : 4096 codes, résolution nominale 0,08789°/L
 
 Le parent évalue les résultats sans lire les courants, tensions ou poids internes de l'enfant. Le mécanisme de récompense et la progression des capacités seront définis séparément. Le cœur neuronal sera développé en Rust, en calcul entier et compatible `no_std` ; ce sont des orientations logicielles, non des choix de topologie.
 
+### 10.1 Séparation des contrôleurs (HW-R10)
+
+Étudier un MCU parent séparé (C3/C6 candidat) avec AS5600 et commande parentale, UART candidate vers le P4 enfant. Sur MCU partagé, séparer possession des périphériques, dépendances Rust et interfaces, et vérifier l'absence de fuite d'angle. Le choix reste ouvert ; le bus I²C partagé peut introduire contention et latence. Le banc de qualification peut journaliser séparément les références sans les rendre accessibles au réseau enfant.
+
 ## 11. Sécurité et limites expérimentales
 
-La sécurité doit être indépendante de la politique neuronale. La mise en service initiale est réalisée avec des excitations manuelles bornées, avant toute exploration autonome. Prévoir un moyen d'inhiber les deux drivers et/ou d'arrêter la puissance, en conservant la logique. Accessibilité de nSLEEP/nFAULT et circuit de coupure à vérifier. Les entrées à zéro désactivent les ponts mais ne suppriment pas instantanément le courant inductif.
+La sécurité doit être indépendante de la politique neuronale. La mise en service initiale est réalisée avec des excitations manuelles bornées, avant toute exploration autonome. Exiger un arrêt physique accessible à l’opérateur, indépendant du MCU, coupant l’alimentation moteur et inhibant les commandes si nécessaire, en conservant la logique. Qualifier la coupure sous charge inductive, l’énergie résiduelle et l’état mécanique sûr ; couper VM seul ne garantit pas la disparition immédiate du courant. Réarmement explicite, sans redémarrage intempestif. Accessibilité de nSLEEP/nFAULT et circuit de coupure à vérifier. Les entrées à zéro désactivent les ponts mais ne suppriment pas instantanément le courant inductif.
 
 Une protection individuelle de surintensité, avec temps de réaction et seuil qualifiés, est nécessaire avant une exploration autonome hors enveloppe statique sûre. Une solution analogique via INA240 et comparateurs à fenêtre est une option, non un choix figé. Une surveillance logicielle et une limitation PWM sont utiles mais ne constituent pas une protection matérielle indépendante. Ne pas compter sur l'OCP ou l'arrêt thermique interne pour protéger le moteur. Prévoir également la limitation thermique, la protection de surtension VM et la mise en sécurité en cas de perte du MCU.
+
+### 11.1 Conditions bloquantes (HW-R06/07)
+
+Avant stimulation parentale ou exploration autonome, qualifier un dispositif de maîtrise de l'énergie régénérée (réservoir et dispositif d'absorption/écrêtage dimensionné : TVS si appropriée, ou autre solution). Une TVS seule n'est pas une garantie ; vérifier seuil réel de clamp, courant, énergie, répétition, tolérances, tension admissible HR8833 et autres composants. Mesurer VM lors des freinages, coupures, entraînement externe et défauts, y compris alimentation non réversible. L'arrêt physique doit rester fonctionnel en cas de perte du MCU et ne pas créer de surtension dangereuse ; qualification à énergie limitée d'abord. Les protections sont des prérequis, pas des objectifs de récompense.
 
 ## 12. Interfaces et budget de ressources
 
@@ -225,6 +251,7 @@ Une protection individuelle de surintensité, avec temps de réaction et seuil q
 | Commandes moteur | 4 signaux PWM/GPIO | GPIO à déterminer |
 | Courants | 2 entrées analogiques rapides | ADC P4 à qualifier |
 | Tensions phases | 4 entrées ADS1115 | AIN0 à AIN3 |
+| Fin de conversion ADS1115 | 1 GPIO d’entrée avec interruption / capture | ALERT/RDY, GPIO à déterminer |
 | Tension bus | 1 entrée analogique | À déterminer |
 | NTC | 1 entrée analogique | À déterminer |
 | ADS1115 et AS5600 | I²C, partage de bus possible | Broches et adresses à confirmer |
@@ -233,33 +260,41 @@ Une protection individuelle de surintensité, avec temps de réaction et seuil q
 
 Aucun numéro de GPIO n'est attribué avant vérification du brochage réellement exposé par la carte. Les acquisitions courant/tension doivent être horodatées ; les tensions RC filtrées et multiplexées ne sont pas des mesures instantanées synchrones avec les courants. Fréquences, déclenchements et budgets de latence à définir sur mesures.
 
+### 12.1 Qualification de la cible (HW-R04/05)
+
+HW-01 doit inclure matrice de brochage de la révision réelle (broches exposées, fonctions alternatives, ADC, réservations Ethernet/SDIO/PSRAM et autres), budget des voies et vérification de leur coexistence. Compiler et tester sur la version épinglée de `esp-hal` les quatre commandes MCPWM ou équivalent, ADC rapides, DMA et déclenchement synchronisé/ETM si disponibles, I²C, interruption/capture GPIO ALERT/RDY et communication parentale. Ne pas présumer du support logiciel. Documenter les alternatives et leurs latences ; aucun schéma définitif avant validation du budget. Prévoir une voie supplémentaire si mesure directe de Vref INA240 retenue. La compatibilité XespV Rust est traitée au référentiel général.
+
 ## 13. Plan de qualification
 
 Tous les essais ci-dessous sont à réaliser ; aucun résultat PASS n'est revendiqué.
 
 | ID | Essai | Critère de clôture |
 |---|---|---|
-| HW-01 | Inventaire carte et modules | Brochage, boîtiers, continuités et rails documentés |
+| HW-01 | Inventaire carte et modules | Brochage, boîtiers, continuités et rails documentés ; matrice GPIO et essais HAL validés |
 | HW-02 | Caractérisation moteur | R et L des deux bobinages mesurées ; référence et limites relevées |
 | HW-03 | Alimentations et masses | Absence de réinjection dangereuse ; séquences marche/arrêt validées |
 | HW-04 | Ponts parallèles | Correspondance des commandes, quatre états et arrêt vérifiés à faible énergie |
-| HW-05 | Courants | Offset, signe, gain, dynamique et plage des deux voies qualifiés |
-| HW-06 | Tensions | Rapport, signe, réponse RC, saturation, transitoires et cadence mesurés |
+| HW-05 | Courants | Offset, signe, gain, référence, bruit, résolution effective, dynamique et synchronisation PWM qualifiés |
+| HW-06 | Tensions | Rapport, signe, réponse RC, saturation, transitoires, signal ALERT/RDY et cadence mesurés |
 | HW-07 | Bus VM | Mesure calibrée ; comportement CV/CC et surtensions documentés |
 | HW-08 | NTC | Polarisation, réponse et seuil de sécurité documentés |
-| HW-09 | AS5600 | Montage, sens, répétabilité, latence et franchissement de tour validés |
-| HW-10 | Protections | Arrêt, courant individuel, thermique, surtension et perte MCU qualifiés |
+| HW-09 | AS5600 | Montage solidaire de l’enfant, mesure après désaccouplement, sens, répétabilité, filtre, latence et franchissement de tour validés |
+| HW-10 | Protections | Arrêt physique indépendant, réarmement, courant individuel, thermique, énergie régénérée et perte MCU qualifiés |
 | HW-11 | Thermique puissance | Températures modules et moteur stables dans l'enveloppe retenue |
-| HW-12 | Acquisition intégrée | Horodatage, débit, bruit, latence et intégrité des données mesurés |
+| HW-12 | Acquisition intégrée | Horodatage de fin de conversion ALERT/RDY, jitter, âge par phase, latence I²C, débit, bruit et intégrité des données mesurés |
 | HW-13 | Banc complet | Excitations bornées reproductibles, arrêt sûr, supervision conservée |
 
 Les seuils quantitatifs finaux seront définis lors de la qualification, sans inventer de résultats. L'exploration neuronale autonome n'est ouverte qu'après validation de l'enveloppe physique et des protections nécessaires.
 
+### 13.1 Observabilité et ordre des validations
+
+HW-05/HW-06/HW-12 fournissent les données de Q3 du [référentiel général](../architecture.md). Cartographier les réponses électriques à des positions et déplacements réels connus, sur essais répétés, à l'arrêt et en mouvement. Évaluer bruit, séparabilité, ambiguïtés, signatures selon fréquence et mode de pont ; conserver les traces horodatées et les conditions. La signature de position ne se déduit pas de la résolution nominale ADC. Fixer critères d'acceptation avant campagne et décider par compétence si l'instrumentation suffit. Les essais initiaux bornés nécessaires à la qualification sont distincts de l'exploration autonome ; protections adaptées et arrêt physique doivent être disponibles avant les essais énergétiques concernés. HW-10 est bloquant avant stimulation mécanique parentale ou exploration autonome. Les résultats restent à produire.
+
 ## 14. Décisions et points ouverts
 
-**Figé :** ESP32-P4 ; nouveau NEMA17 4,1 V/1,5 A ; deux HR8833 avec ponts parallèles ; shunts 25 mΩ ; INA240A1 ×2 ; ADS1115 réservé aux tensions différentielles ; quatre diviseurs 47 kΩ/10 kΩ avec 100 nF ; AS5600 réservé au parent ; NTC 10 kΩ ; rail logique 3,3 V et alimentation moteur de laboratoire indépendante ; développement local.
+**Figé :** ESP32-P4 ; nouveau NEMA17 4,1 V/1,5 A ; deux HR8833 avec ponts parallèles ; shunts 25 mΩ ; INA240A1 ×2 ; ADS1115 réservé aux tensions différentielles ; quatre diviseurs 47 kΩ/10 kΩ avec 100 nF ; AS5600 réservé au parent ; NTC 10 kΩ ; rail logique 3,3 V et alimentation moteur de laboratoire indépendante ; développement local ; horodatage ADS1115 via ALERT/RDY.
 
-**À qualifier / décider :** référence exacte du moteur, brochage réel, VM et limite CC définitives, acquisition du bus, ADC courant, référence analogique, protections, isolation USB, découplage, paramètres PWM, cadences, seuils et montage mécanique.
+**À qualifier / décider :** référence exacte du moteur, brochage réel, VM et limite CC définitives, acquisition du bus, ADC courant, référence analogique, protections, isolation USB, découplage, paramètres PWM, cadences, seuils et montage mécanique ; choix MCU parental distinct, méthode de synchronisation ADC/PWM, référence INA240, arrêt physique et dispositif régénératif à concevoir et qualifier.
 
 ## 15. Sources et traçabilité
 
@@ -269,3 +304,11 @@ Les seuils quantitatifs finaux seront définis lors de la qualification, sans in
 - Calculs d'ingénierie du présent document : modèles idéaux ou typiques, explicitement non assimilés à des mesures.
 
 Les fiches techniques exactes de l'INA240A1, de l'ADS1115, de l'AS5600 et de la révision Waveshare devront être archivées localement avant établissement du schéma électrique définitif.
+
+
+## 16. Historique des révisions
+
+- v0.1 : architecture physique initiale retenue.
+- v0.2 : corrections HW-R01 à HW-R10 issues de la contre-lecture du 8 décembre 2026 et de notre arbitrage. Résolution réelle, synchronisation, référence analogique, disponibilité HAL/GPIO, arrêt physique et énergie régénérée, montage encodeur, latences et séparation parentale. Nomenclature et valeurs retenues inchangées. Aucun essai matériel ni benchmark réalisé pour cette révision.
+
+- v0.3 : ajout d’ALERT/RDY comme repère temporel de fin de conversion, budget GPIO, contrat d’horodatage et critères HW-01/HW-06/HW-12 associés. Broche réelle, tirage et performances à qualifier. Aucun essai réalisé.

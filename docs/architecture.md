@@ -1,6 +1,6 @@
 # NeuraBeWI — Architecture générale de l’actionneur sensorimoteur autonome
 
-**Version :** 0.2 — 8 décembre 2026  
+**Version :** 0.4 — 8 décembre 2026  
 **Statut :** document de cadrage préalable à l'implémentation, non qualifié expérimentalement  
 **Périmètre :** actionneur individuel, apprentissage développemental supervisé, puis intégration mécanique distribuée.
 
@@ -63,7 +63,17 @@ Le parent est un environnement éducatif qui observe des résultats, stimule phy
 
 Le parent ne fournit pas de correction angulaire réelle ni d'étiquette mécanique brute à l'enfant dans le protocole nominal. Des traces électriques peuvent être collectées dans un canal d'instrumentation de qualification distinct, sans être accessibles à l'algorithme parental. Cela préserve le cloisonnement sans interdire le diagnostic technique.
 
-La référence angulaire et la commande du banc peuvent être hébergées sur un contrôleur séparé. Si elles partagent provisoirement le MCU enfant, une séparation logicielle explicite doit empêcher toute fuite vers l'inférence et l'apprentissage.
+Un MCU parental distinct (ESP32-C3/C6 candidat) est une option privilégiée à étudier, non une décision matérielle définitive. Il possède l'AS5600 et la commande parentale ; une liaison UART candidate ne transporte que le contrat public. Sur MCU partagé, la possession exclusive du périphérique par le parent, le graphe de dépendances sans accès enfant au pilote AS5600, les interfaces de données et les tests de non-fuite sont obligatoires. Cette séparation logicielle n'est pas une isolation matérielle contre un code arbitraire.
+
+### 2.0 Contrat éducatif à spécifier (ARCH-07)
+
+| Sens | Messages minimaux | Contraintes |
+|---|---|---|
+| Parent → enfant | Début/fin d'expérience, consigne optionnelle, récompense, niveau autorisé | Identifiant d'expérience, numéro de séquence, validité temporelle, échelle entière documentée |
+| Enfant → parent | Résultat estimé, état d'exécution, perceptions et confiance | Identifiant corrélé, indicateur de validité, aucune mesure électrique brute |
+| Protection → banc | Inhibition / défaut | Canal prioritaire indépendant de la récompense |
+
+Spécifier unités, bornes, version de protocole, délais, doublons, perte de liaison, redémarrage, récompenses différées et rejet des messages périmés. Une récompense dupliquée ne doit pas provoquer une seconde mise à jour. La consigne absente de S1 n'est pas une consigne nulle. L'angle réel, les poids et les gradients restent interdits sur le canal éducatif ; les journaux de qualification sont séparés et inaccessibles aux algorithmes pendant l'expérience. Tester ces invariants, y compris les erreurs de protocole.
 
 ### 2.1 En exploitation
 
@@ -100,6 +110,8 @@ Le parent récompense les découvertes utiles, les réponses mécaniques pertine
 Le réseau peut exploiter des régularités prédictives entre actions et perceptions ; un objectif auxiliaire de prédiction est une piste, pas une topologie ou une loi d'apprentissage déjà choisie. Le parent ne fournit pas la géométrie réelle au réseau. Une représentation interne cyclique ou continue est une hypothèse à vérifier, et non une propriété garantie.
 
 Critères de sortie proposés : réponses reproductibles à une stimulation, mouvement autonome observable, discrimination de transformations opposées, comportement stable et capacité à reproduire une expérience sans assistance.
+
+**Critères mesurables S1 (ARCH-06).** Avant chaque campagne, fixer le nombre d'essais et les seuils à partir de Q3 : amplitude minimale détectable au-dessus de l'incertitude angulaire, proportion de mouvements autonomes, taux de distinction des directions opposées, erreur de répétition et taux de réussite sans assistance. Comparer à une politique aléatoire sous la même enveloppe et à un essai sans action enfant. Évaluer sur des stimuli non utilisés pendant l'entraînement, avec poids figés. Une découverte n'est retenue que si son effet est reproductible et attribuable à l'enfant. Aucune valeur de seuil n'est validée à ce stade.
 
 ### 3.2 S2 — Enfance : introduction de la consigne
 
@@ -191,6 +203,12 @@ flowchart TD
 
 Le parent attribue le niveau ; la couche déterministe de maturation impose les limites. La contrainte angulaire réelle est appliquée par le banc parental instrumenté, sans fournir l'angle réel à l'enfant. Une limitation du courant doit être indépendante des sorties du réseau. Les mécanismes de limitation doivent être qualifiés avant exploration.
 
+### 4.4 Maturation sensorielle et motrice indépendante
+
+Les autorisations d'action (amplitude, durée, courant, modes de pont, géométrie) et les ressources d'observation (historique, cadence, résolution, mémoire) sont deux axes distincts. Une phase d'observation passive sous stimulation parentale, action enfant inhibée, est candidate. La sécurité observe toujours les mesures nécessaires, indépendamment des restrictions sensorielles de l'enfant. Une augmentation des ressources n'est pas supposée améliorer l'apprentissage : la comparer à ressources constantes.
+
+Pour chaque promotion, enregistrer une fiche préalable avec scénarios, taille d'échantillon, seuils et règles de décision : récompense moyenne et dispersion, réussite sur essais inédits, rétention des acquis, robustesse et respect des limites. Les seuils S2/S3 portent notamment sur erreur angulaire, réussite, temps, confiance et perturbations admissibles ; S4 reste différé. Évaluer hors entraînement, sans modification des poids. Un défaut critique interdit la promotion indépendamment du score.
+
 ## 5. Perceptions et contrat opérationnel
 
 Les perceptions sont des estimations fonctionnelles, non des sentiments ou des décisions. Elles doivent être qualifiées par rapport à des observations indépendantes. Une valeur inconnue ou peu fiable doit pouvoir être signalée comme telle.
@@ -214,6 +232,8 @@ L'effort normal n'est pas nécessairement une douleur. La douleur informe d'une 
 Un moteur pas à pas alimenté à courant limité peut se bloquer sans surintensité détectable ; le courant seul ne suffit pas à identifier un blocage. Le réseau doit exploiter les signatures temporelles, l'état des ponts, la tension et les courants. La nature précise d'un obstacle (pierre, objet, butée) ne peut pas être déduite automatiquement d'une perturbation électrique.
 
 Les pertes Joule des deux phases peuvent servir de grandeur auxiliaire : `P_J = R_A * I_A² + R_B * I_B²`. Elles ne représentent ni la consommation totale ni directement la température. Leur intégration entière est envisageable ; il faudra prendre en compte la dissipation, l'évolution des résistances et les conditions thermiques. Il n'est pas obligatoire de faire apprendre au réseau un calcul déterministe connu.
+
+**Statut scientifique (ARCH-04).** Le parent ne possède aucun signal direct pour superviser douleur, effort ou fatigue. Une récompense mécanique peut indirectement favoriser des représentations liées aux contraintes si celles-ci influencent la performance ; elle ne garantit ni leur émergence, ni leur identification sémantique. Une perception annoncée doit être testée sur des perturbations et états thermiques contrôlés, par instrumentation de qualification distincte. I²t, NTC et références de charge peuvent servir de comparateurs, pas d'étiquettes parentales cachées ni de substituts imposés aux perceptions apprises. Autoriser un état « non identifié » ; aucune perception apprise ne remplace la protection déterministe.
 
 ### 5.2 Réaction locale et interprétation supérieure
 
@@ -249,7 +269,7 @@ Le réseau de communication est événementiel pour les changements significatif
 
 ## 6. Environnement physique du POC — synthèse
 
-Le référentiel matériel autonome est [Architecture matérielle du POC NeuraBeWI v0.1](hardware/architecture.md). Il constitue la source de référence pour la nomenclature, les circuits, les calculs électriques, les alimentations, les protections et la qualification HW-01 à HW-13. Dans le dépôt local, ce document général occupe `docs/architecture.md` et le référentiel matériel `docs/hardware/architecture.md`.
+Le référentiel matériel autonome est [Architecture matérielle du POC NeuraBeWI v0.3](hardware/architecture.md). Il constitue la source de référence pour la nomenclature, les circuits, les calculs électriques, les alimentations, les protections et la qualification HW-01 à HW-13. Dans le dépôt local, ce document général occupe `docs/architecture.md` et le référentiel matériel `docs/hardware/architecture.md`.
 
 | Domaine | Synthèse de l'architecture retenue |
 |---|---|
@@ -265,7 +285,7 @@ Le banc reste à qualifier. Les tensions moteur, cadences, limites thermiques et
 
 ### 6.1 Banc éducatif et stimulation physique
 
-Le second actionneur parental, sa commande conventionnelle (TMC2209 candidat), son accouplement désaccouplable et la maîtrise des contraintes mécaniques restent des éléments à concevoir et qualifier séparément. Le référentiel matériel v0.1 fixe essentiellement le banc enfant et ses capteurs ; il ne valide pas encore cette mécanique parentale.
+Le second actionneur parental, sa commande conventionnelle (TMC2209 candidat), son accouplement désaccouplable et la maîtrise des contraintes mécaniques restent des éléments à concevoir et qualifier séparément. Le référentiel matériel v0.3 fixe essentiellement le banc enfant et ses capteurs ; il ne valide pas encore cette mécanique parentale.
 
 L'accouplement ajoute de l'inertie, des frottements et éventuellement du couple de détente. Une commande parentale en boucle ouverte ne mesure pas directement le couple. Le montage doit permettre des sollicitations contrôlées puis une validation enfant seul, avec retrait physique de l'assistance. Un couplemètre ou un couplage élastique instrumenté demeure une option expérimentale. Le PC sert à la supervision, au diagnostic et à la qualification, jamais à la mise à jour des poids de l'enfant.
 
@@ -274,6 +294,8 @@ L'accouplement ajoute de l'inertie, des frottements et éventuellement du couple
 Un réseau neuronal ne peut pas reconstruire une information absente des signaux disponibles. À vitesse nulle, la force électromotrice de mouvement disparaît. Il faudra étudier les informations inductives et les réponses aux excitations compatibles avec les limites imposées. Pour un moteur hybride typique de 200 pas/tour, les signatures électriques peuvent se répéter tous les 7,2° mécaniques (50 périodes par tour), voire présenter des ambiguïtés supplémentaires. Ce chiffre est à vérifier pour le moteur réel.
 
 L'estimation d'une position absolue unique sur un tour n'est donc pas présumée possible. Le POC porte d'abord sur le déplacement relatif, la continuité temporelle et la détection des pertes de confiance. La reprise après coupure ou mouvement externe non observé est un cas ouvert.
+
+**Point d'arrêt Q3 (ARCH-12).** Mesurer les distributions de signatures électriques selon position, direction, vitesse, charge et excitation, avec répétitions et référence AS5600 indépendante. Tester courant seul, tension seule et combinaison, avec historique disponible à l'enfant. Quantifier bruit, résolution effective, séparabilité sur données inédites et ambiguïtés ; un décodeur de référence hors ligne peut tester l'information disponible sans être intégré à l'enfant. Définir les seuils avant les essais. Si l'information nécessaire à une compétence est insuffisante, ajuster l'instrumentation ou réduire explicitement la compétence visée et requalifier. Ne pas ouvrir l'apprentissage moteur de cette compétence sur la seule promesse d'un réseau plus complexe. Les primitives neuronales peuvent être développées en parallèle.
 
 ## 7. Architecture numérique : arithmétique entière native
 
@@ -312,37 +334,30 @@ Une mise à jour de 0,00001 serait perdue par arrondi direct en Q1.15. Un poids 
 - Gestion des limites, alignement, blocs vectoriels et reste scalaire.
 - Comportement bit à bit déterministe entre référence scalaire et kernels optimisés, selon la spécification retenue.
 
-Deux produits maximaux `(-32768) * (-32768)` suffisent à dépasser `INT32_MAX` lorsqu'ils sont additionnés. Il faut donc borner la longueur des blocs d'accumulation ou employer une précision suffisante. Ne pas se fonder sur un débordement signé C/C++ ni sur une hypothèse non vérifiée concernant l'accumulateur XespV.
+Deux produits maximaux `(-32768) * (-32768)` suffisent à dépasser `INT32_MAX` lorsqu'ils sont additionnés. Il faut donc borner la longueur des blocs d'accumulation ou employer une précision suffisante. En Rust, définir explicitement les règles d’accumulation et de débordement ; ne pas dépendre du profil de compilation ni d’une hypothèse non vérifiée concernant l’accumulateur XespV.
 
 Exemple de référence scalaire, non noyau final :
 
-```c
-#include <stdint.h>
-#include <stddef.h>
-
-static inline int16_t saturate_i16(int64_t value)
-{
-    if (value > INT16_MAX) return INT16_MAX;
-    if (value < INT16_MIN) return INT16_MIN;
-    return (int16_t)value;
-}
-
-/* Q1.15 inputs/weights, Q30 bias. Truncates toward zero.
- * Precondition: total accumulation fits int64_t. */
-int16_t neuron_q15(const int16_t *inputs,
-                   const int16_t *weights,
-                   int32_t bias_q30,
-                   size_t count)
-{
-    int64_t acc = bias_q30;
-    for (size_t i = 0; i < count; ++i) {
-        acc += (int32_t)inputs[i] * (int32_t)weights[i];
+```rust
+// Q1.15 inputs and weights, Q30 bias. Truncation toward zero.
+// None means invalid dimensions or accumulator overflow.
+fn neuron_q15(inputs: &[i16], weights: &[i16], bias_q30: i32) -> Option<i16> {
+    if inputs.len() != weights.len() {
+        return None;
     }
-    return saturate_i16(acc / 32768);
+    let mut acc = i64::from(bias_q30);
+    for (&x, &w) in inputs.iter().zip(weights.iter()) {
+        let product = i64::from(x) * i64::from(w);
+        acc = acc.checked_add(product)?;
+    }
+    let scaled = acc / 32768;
+    Some(scaled.clamp(i64::from(i16::MIN), i64::from(i16::MAX)) as i16)
 }
 ```
 
 La politique d'arrondi de référence n'est pas encore arrêtée. Un changement vers l'arrondi au plus proche devra être reproduit dans les kernels vectoriels et les tests. Les extrêmes, les signes, les égalités à mi-pas et les saturations doivent être testés.
+
+**Contrat numérique (ARCH-01/02).** Toute primitive précise ses échelles, bornes, largeur des intermédiaires, arrondi, saturation et comportement sur erreur. La référence ci-dessus choisit la troncature vers zéro et rejette un débordement d'accumulation ; ce choix est celui de l'exemple, non un format global imposé. Interdire les conversions tronquantes non justifiées et les débordements dépendant du profil debug/release. Tester les deux profils, longueurs incohérentes, vecteurs vides, signes, extrêmes et accumulation des corrections sous le LSB. Les kernels optimisés doivent reproduire le contrat scalaire. Le code illustratif reste à intégrer et tester.
 
 ## 8. Moteur neuronal et plasticité locale
 
@@ -350,9 +365,17 @@ La politique d'arrondi de référence n'est pas encore arrêtée. Un changement 
 
 Le moteur doit pouvoir expérimenter des réseaux compacts, récurrents, clairsemés ou modulaires, sans devenir un framework universel. Le neurone élémentaire réalise `y = f(b + Σ x_i w_i)`. Une récurrence candidate est `h_t = f(W_x x_t + W_h h_(t-1) + b)`. Une GRU est une option comparative, non une exigence.
 
-Entrées candidates : courants, tensions, alimentation, historique des actions, temps ou caractéristiques temporelles, consigne lorsqu'elle existe. Sorties : excitations signées des phases, état estimé, perceptions et confiance. La consigne absente de S1 doit être représentable sans ambiguïté. La NTC reste à arbitrer. Les mesures parentales ne font jamais partie des entrées enfant.
+Entrées candidates : courants, tensions, alimentation, historique des actions, temps ou caractéristiques temporelles, consigne lorsqu'elle existe. Sorties : excitations signées des phases, état estimé, perceptions et confiance. La consigne absente de S1 doit être représentable sans ambiguïté. La température moteur mesurée par la NTC fait partie des observations de l’enfant. Les mesures parentales ne font jamais partie des entrées enfant.
 
 Des groupes fonctionnels à temporalités distinctes pourraient limiter le coût : boucle sensorimotrice rapide, mémoire du mouvement, perceptions lentes de fatigue et de récupération. Une architecture partagée à sorties multiples est également candidate. Ne pas fixer le nombre de neurones avant les benchmarks et les essais d'apprentissage.
+
+### 8.1.1 Espace d'action (ARCH-11)
+
+Pour chaque phase, l'interface physique offre excitation positive, négative, roue libre et freinage/recirculation lente (voir hardware). Le réseau peut à terme exploiter ces quatre états, avec amplitude/durée autorisées ; la représentation des sorties (état discret et rapport cyclique, ou autre encodage) reste à comparer. La couche d'exécution traduit les actions en commandes électriques synchronisées, sans séquence de commutation conventionnelle cachée. Elle impose les bornes, transitions sûres et arrêt indépendant. Tester d'abord les actions manuellement, puis les ouvrir progressivement. L'enfant ne peut ni modifier directement les registres de puissance hors interface ni contourner les protections.
+
+### 8.1.2 Temporalités (ARCH-05)
+
+Distinguer commutation, réponse électrique, mouvement, récompense et thermique. Les observations portent un horodatage et une validité ; ne pas assimiler une valeur répétée à une nouvelle acquisition. Comparer mémoire rapide/lente, constantes de temps distinctes et plasticité à cadence séparée, sans figer la structure. Mesurer coût et conservation d'information à chaque échelle.
 
 ### 8.2 Apprentissage
 
@@ -363,6 +386,12 @@ Le choix de l'algorithme reste ouvert : apprentissage par renforcement, prédict
 Un critic asymétrique disposant de l'angle réel a été évoqué auparavant comme inspiration ; sa version classique ne respecte pas nécessairement notre frontière actuelle si elle exige l'accès aux états/actions internes de l'enfant. Ne pas adopter cette architecture sans démontrer sa conformité au cloisonnement. Aucun critic parental ne doit calculer les gradients ou les nouveaux poids enfant.
 
 L'apprentissage doit être activable uniquement en mode éducatif. Prévoir sauvegarde versionnée des poids et de l'état d'apprentissage, reprise contrôlée, intégrité, compatibilité de format et possibilité de restaurer un état qualifié. Les règles de sauvegarde et de retour arrière sont à définir, sans écriture flash à chaque cycle.
+
+### 8.3 Auto-supervision et simulation (ARCH-03/10)
+
+Comparer récompense seule et récompense avec objectif prédictif local : prédire une observation future (p. ex. courant) depuis observations, état et action, puis utiliser l'erreur lorsque la mesure réelle devient disponible. Cette erreur ne nécessite ni angle réel ni intervention du parent. Ne pas imposer une loi de plasticité ou la prédiction comme objectif principal ; mesurer son apport et vérifier qu'une bonne prédiction électrique implique ou non une compétence mécanique.
+
+La simulation sur hôte est autorisée pour tester les primitives, les interfaces et la plasticité sur tâches élémentaires. Le scénario de référence reste l'enfant initialisé sans connaissance moteur, apprenant sur le banc. Un préentraînement sur modèle moteur est une branche comparative facultative, clairement identifiée, avec poids et données de départ distincts ; il ne constitue pas un préalable au POC physique. Aucun transfert silencieux de poids simulés vers la campagne native.
 
 ## 9. Ressources et contraintes temps réel
 
@@ -386,7 +415,7 @@ Un réseau GRU dense de 16 entrées, 64 états et 10 sorties nécessite approxim
 
 | Fonction | Cadence initiale à mesurer |
 |---|---|
-| PWM | 20–40 kHz |
+| PWM | Fréquence ouverte ; 20–40 kHz ancienne hypothèse, comparer aussi des fréquences inférieures dans une enveloppe sûre |
 | Acquisition rapide des courants | Cadence à qualifier ; ancien objectif agrégé de 80–160 kéch./s non validé |
 | Tensions de phase | ADS1115 : cadence distincte, au plus 430 conversions/s par phase en alternance idéale ; voir référentiel matériel |
 | Inférence sensorimotrice | 1–5 kHz |
@@ -395,7 +424,7 @@ Un réseau GRU dense de 16 entrées, 64 états et 10 sorties nécessite approxim
 | Communication | Événementielle et/ou périodique lente |
 | Protection critique | Indépendante et adaptée au délai physique maximal admissible |
 
-Ces chiffres, initialement discutés sur S3, restent des hypothèses pour le P4. Les tensions filtrées sont acquises plus lentement que les courants ; une boucle neuronale rapide ne dispose donc pas nécessairement d’une nouvelle mesure de tension à chaque cycle. Les horodatages et l’âge des observations doivent être pris en compte. Un premier benchmark à 1 kHz est envisageable. Mesurer latences maximale et moyenne, jitter, mémoire, charge d'acquisition, synchronisation ADC/PWM, coût de plasticité, publication des poids et coexistence avec la communication. L'ordonnancement multicœur et les priorités doivent être définis après ces mesures ; l'apprentissage ne doit pas bloquer la boucle de commande.
+Ces chiffres, initialement discutés sur S3, restent des hypothèses pour le P4. Les tensions filtrées sont acquises plus lentement que les courants ; une boucle neuronale rapide ne dispose donc pas nécessairement d’une nouvelle mesure de tension à chaque cycle. Les horodatages et l’âge des observations doivent être pris en compte. Pour les tensions, le front ALERT/RDY de l’ADS1115 fournit le repère de fin de conversion ; distinguer cet horodatage de la disponibilité après lecture I²C et des retards physiques du filtre et du convertisseur. Voir §8.1 du référentiel matériel. Un premier benchmark à 1 kHz est envisageable. Mesurer latences maximale et moyenne, jitter, mémoire, charge d'acquisition, synchronisation ADC/PWM, coût de plasticité, publication des poids et coexistence avec la communication. L'ordonnancement multicœur et les priorités doivent être définis après ces mesures ; l'apprentissage ne doit pas bloquer la boucle de commande.
 
 ## 10. Découpage logiciel proposé
 
@@ -411,7 +440,7 @@ Le projet est développé intégralement en Rust. Le cœur neuronal et ses primi
 | `development-supervisor` | Stimulation parentale, références, consignes, récompense, niveaux | Interface publique enfant et banc uniquement |
 | `actuator-network` | Transport des consignes et perceptions | Contrat public uniquement |
 
-Une séparation de la protection en brique dédiée est proposée pour rendre son indépendance vérifiable. Réutiliser les primitives existantes pertinentes (p. ex. ESP-NN) si elles répondent au contrat numérique ; ne pas réimplémenter systématiquement les optimisations déjà disponibles. Pas de TensorFlow Lite ni de framework générique imposé. Ne pas développer dès le départ un support Xtensa ou une portabilité universelle.
+Une séparation de la protection en brique dédiée est proposée pour rendre son indépendance vérifiable. ESP-NN sert de référence technique et comparative. Le cœur de production reste Rust ; une optimisation en assembleur encapsulée dans Rust peut être étudiée après validation du support XespV par la chaîne de compilation. Aucun noyau C lié n’est retenu sans révision explicite de cette décision. Commencer par Rust scalaire ; qualifier compilation, instructions, accumulateurs, alignement, équivalence et performances avant optimisation. Pas de TensorFlow Lite ni de framework générique imposé. Ne pas développer dès le départ un support Xtensa ou une portabilité universelle.
 
 ## 11. Plan de réalisation et qualification
 
@@ -422,8 +451,9 @@ Chaque étape a une sortie vérifiable. Les étapes matérielles et mathématiqu
 | Q0 | Exécuter l’inventaire et les contrôles matériels du référentiel dédié | Inventaire vérifié, limites électriques documentées |
 | Q1 | Qualifier le banc enfant selon HW-01 à HW-13 du référentiel matériel | Calibration, bruit, latence, synchronisation, protections et incertitudes mesurés |
 | Q2 | Qualifier moteur parental, couplage, limites et désaccouplement | Stimulation répétable et sûre, contrôle indépendant de l'angle |
-| Q3 | Caractériser observabilité à l'arrêt, faible vitesse, mouvement imposé, mouvement propre et blocage | Signatures et ambiguïtés documentées ; décision sur faisabilité sensorless |
-| Q4 | Référence entière et primitives XespV | Tests d'extrêmes, absence de débordements, conformité numérique et benchmarks |
+| Q3 | Caractériser observabilité à l'arrêt, faible vitesse, mouvement imposé, mouvement propre et blocage | Point d'arrêt : critères de séparabilité et incertitude mesurés ; décision documentée par compétence |
+| Q4 | Référence entière Rust scalaire ; tests hôte des primitives et de la plasticité élémentaire | Contrat numérique, tests d’extrêmes en debug/release, absence de débordements non maîtrisés, résultats déterministes et tâches élémentaires reproductibles |
+| Q4a | Après Q4 : optimisation XespV sur ESP32-P4 et benchmarks comparatifs | Équivalence bit à bit au contrat scalaire, compilation et performances mesurées ; conserver la référence scalaire si optimisation indisponible |
 | Q5 | Moteur neuronal compact, états et boucle d'inférence | Exécution temps réel mesurée avec acquisitions et protections |
 | Q6 | Plasticité entière locale et interface parent-enfant | Corrections faibles conservées, apprentissage reproductible sur tâches simples, cloisonnement démontré |
 | Q7 | S1 : exploration et interaction précoce | Compétences sensorimotrices et reproduction autonome démontrées |
@@ -432,13 +462,16 @@ Chaque étape a une sortie vérifiable. Les étapes matérielles et mathématiqu
 | Q10 | Exploitation autonome sans capteur parental | Poids figés, exécution et perceptions validées, comportements dégradés sûrs |
 | Q11 | S4 : actionneurs couplés | Stabilité collective, chaînage et contribution globale qualifiés |
 
+La simulation moteur comparative facultative relève d’une campagne distincte (§8.3), après qualification des primitives nécessaires ; elle ne conditionne ni Q4a ni le scénario physique natif.
+
 ### 11.1 Campagnes discriminantes
 
 - Comparer S1 sans stimulation parentale, S1 avec récompense, S1 avec récompense et stimulation mécanique ; isoler les facteurs autant que possible.
 - Comparer maturation progressive à un apprentissage disposant dès le départ de l'enveloppe physique complète autorisée ; conserver les protections identiques.
 - Évaluer sur des séquences différentes de celles d'entraînement ; séparer les résultats par direction, amplitude, vitesse, charge, perturbation et état thermique.
 - Vérifier l'enfant désaccouplé du parent et avec la référence angulaire inaccessible à son réseau. La référence peut rester présente pour la mesure de qualification avant retrait opérationnel.
-- Utiliser éventuellement une commande conventionnelle TMC2209 comme référence externe, non comme commande cachée de l'enfant.
+- Mesurer une référence conventionnelle (TMC2209 candidat et comptage des pas commandés) sur des consignes, charges et perturbations comparables, avec AS5600 indépendant. Documenter les différences de driver et d’enveloppe énergétique. Comparer aussi la détection de perte de pas si disponible et qualifiée. Le succès scientifique n’exige pas de dépasser la référence industrielle.
+- Comparer récompense seule/auto-supervision, courant seul/courant et tension, maturation sensorielle/motrice et, si réalisée, branche native/préentraînée ; isoler les facteurs et conserver les protections.
 - Tester explicitement saturation, blocage contrôlé, déplacement externe, perte de communication, perte de confiance, redémarrage, surcharge et défaut d'un capteur dans des conditions sûres.
 
 ### 11.2 Indicateurs à mesurer
@@ -446,6 +479,10 @@ Chaque étape a une sortie vérifiable. Les étapes matérielles et mathématiqu
 Erreur de déplacement réelle et estimée, répétabilité, réussite de consigne, temps d'exécution, dépassement, qualité de trajectoire, énergie et température si mesurées par instrumentation autorisée, détection de contraintes (faux positifs/faux négatifs, délai), calibration de la confiance, taux de protection, progression des récompenses, nombre d'expériences nécessaires, rétention des acquis, mémoire, latence maximale et consommation CPU.
 
 Les seuils d'acceptation restent à fixer après caractérisation. Ne pas revendiquer une précision inférieure à l'incertitude de la référence AS5600 sans instrumentation ou calibration adéquate.
+
+### 11.3 Traçabilité expérimentale (ARCH-08/09)
+
+Pour chaque campagne archiver localement : identifiant, hypothèse, protocole et seuils préenregistrés, révision firmware et dépendances, configuration matérielle et calibration, VM/CC, paramètres PWM/ADC, état mécanique et thermique initial, graines aléatoires, version et empreinte des poids initiaux/finaux, chronologie des actions/récompenses, événements de sécurité et résultats bruts. Horodatage monotone et corrélation parent/enfant avec incertitude de synchronisation ; séparer les canaux privés des messages publics. Définir un format de journal versionné, avec unités et validités. Les données de qualification et d'entraînement sont séparées ; conserver aussi les échecs et les arrêts. Comparer plusieurs initialisations lorsque possible et publier dispersion et incertitudes, pas seulement le meilleur essai.
 
 ## 12. État des décisions
 
@@ -468,7 +505,11 @@ Les seuils d'acceptation restent à fixer après caractérisation. Ne pas revend
 | Mesure de tension et observabilité électrique | Architecture matérielle retenue ; observabilité à démontrer |
 | NTC | Observation enfant retenue ; calibration à qualifier |
 | NEMA17, HR8833, shunts, alimentations | Architecture retenue dans le référentiel matériel ; limites effectives à qualifier |
-| Couplage parental | À concevoir et qualifier |
+| Couplage parental | À concevoir et qualifier ; encodeur solidaire de l’enfant même désaccouplé |
+| MCU parental distinct / UART | Option privilégiée à étudier, non figée |
+| Auto-supervision et temporalités multiples | Hypothèses comparatives |
+| Préentraînement moteur simulé | Facultatif, branche séparée |
+| Référence conventionnelle et traçabilité | Exigences de qualification |
 | Rust et cœur neuronal `no_std` | Retenu |
 | Développement local puis publication des résultats | Retenu |
 | Échelles de consigne, récompense et perceptions | À définir |
@@ -498,12 +539,20 @@ Ce référentiel consolide les discussions sur le contrôle neuronal sans PID, l
 
 Les décisions ultérieures de cloisonnement et de maturation priment sur les formulations antérieures contradictoires. Le passage au P4 et à l'apprentissage entier local remplace le premier scénario S3 avec optimisation des poids sur PC. L'inventaire de l'AS5600 du bilan parallèle n'autorise pas son usage comme entrée enfant. Les tensions de phase, absentes de cet inventaire, sont réintégrées car nécessaires à l'hypothèse embryonnaire.
 
-La version 0.2 intègre le nom NeuraBeWI, le choix Rust, le développement local et la séparation documentaire du matériel décidés les 7 et 8 décembre 2026. Le [référentiel matériel v0.1](hardware/architecture.md) remplace les anciennes hypothèses de câblage et de composants du présent document.
+La version 0.2 intègre le nom NeuraBeWI, le choix Rust, le développement local et la séparation documentaire du matériel décidés les 7 et 8 décembre 2026. Le référentiel matériel v0.1, contemporain de cette révision, remplaçait les anciennes hypothèses de câblage et de composants. Le [référentiel matériel courant v0.3](hardware/architecture.md) en constitue la suite actualisée.
 
 Les valeurs chiffrées, formats, niveaux, cadences, critères, noms de modules et procédures présentés comme candidats ne sont pas des décisions irréversibles. Aucun essai électrique, benchmark ou entraînement n'a été réalisé pour établir ce document. Les caractéristiques matérielles et les références scientifiques devront être confirmées à leur étape de qualification.
 
 ## 15. Prochaine décision d'implémentation
 
-Commencer par deux fondations indépendantes : (1) qualification de l'observabilité électromécanique et du banc parental, (2) qualification d'un moteur mathématique entier minimal optimisé pour RISC-V/XespV. Construire ensuite une première boucle d'inférence et de plasticité locale, sans définir prématurément un grand réseau ou un framework universel.
+Commencer par deux fondations indépendantes : (1) qualification de l'observabilité électromécanique et du banc parental, (2) qualification d'un moteur mathématique entier minimal, d’abord Rust scalaire sur hôte (Q4), puis optimisation RISC-V/XespV sur cible (Q4a). Construire ensuite une première boucle d'inférence et de plasticité locale, sans définir prématurément un grand réseau ou un framework universel.
 
 La réussite du premier POC ne sera pas un nombre de neurones, mais la démonstration reproductible qu'un enfant, stimulé et récompensé par un parent qui ne voit que ses résultats, acquiert une maîtrise sensorimotrice exploitable sans référence mécanique externe.
+
+
+## 16. Historique des révisions
+
+- v0.2 : nom NeuraBeWI, Rust, développement local, séparation du matériel.
+- v0.3 : corrections ARCH-01 à ARCH-12 issues de la contre-lecture du 8 décembre 2026 (`Texte collé(20261208-090344).txt`) et de notre arbitrage : contrat éducatif, critères de maturation, perceptions non garanties, auto-supervision candidate, simulation facultative, observabilité bloquante par compétence, arithmétique explicite, espace d'action, référence conventionnelle et traçabilité. Voir hardware v0.2 pour les exigences physiques. Aucun résultat expérimental ni choix d'algorithme ajouté.
+
+- v0.4 : correction de l’ordre Q4/Q4a, distinction historique matériel v0.1 / référentiel courant v0.3, prise en compte du signal ALERT/RDY pour l’âge des observations. Aucun changement de périmètre ni résultat expérimental.
