@@ -487,12 +487,12 @@ impl<'a> Bench<'a> {
     ) -> Result<(), BenchError> {
         let now = self.clock.now();
         let modes = cycle.drives(now)?;
-        // Left-held terminal approximation; refinable with max_hold_ns.
-        let pins = self.motor.terminal_voltages(modes, self.config.brake_rail, environment.floating_common_v);
         #[allow(clippy::cast_precision_loss)]
         let dt = (next - now) as f64 * 1e-9;
-        self.motor.step_static(modes[0], modes[1], load, dt)?;
-        let alert = self.ads.advance_optional(next, pins)?;
+        let segments = self.motor.step_observed(
+            modes, load, dt, self.config.brake_rail, environment.floating_common_v,
+        )?;
+        let alert = self.ads.advance_segments(next, &segments)?;
         if let Some((ticket, time)) = alert {
             if !self.ads_job.is_some_and(|job| job.ticket == ticket && job.ready == time) {
                 return Err(TimingError::Ticket.into());

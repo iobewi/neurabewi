@@ -318,13 +318,16 @@ impl Model {
         load: Load,
         modes: [Drive; 2],
         h: f64,
+        visit: &mut impl FnMut(PoweredState, PoweredState, [Path; 2], f64),
     ) -> Result<PoweredState, Error> {
         let mut paths = std::array::from_fn(|i| {
             let (current, emf) = phase(s, i);
             Path::select(modes[i], current, emf, self.clamp(s.bus_voltage_v))
         });
         if !modes.contains(&Drive::Coast) {
-            return self.advance(s, load, paths, h);
+            let end = self.advance(s, load, paths, h)?;
+            visit(s, end, paths, h);
+            return Ok(end);
         }
         let mut remaining = h;
         for _ in 0..16 {
@@ -336,9 +339,11 @@ impl Model {
             let (end, events) = scan_events(remaining, advance, crossed)?;
             let first = events[0].min(events[1]);
             if !first.is_finite() {
+                visit(s, end, paths, remaining);
                 return Ok(end);
             }
             let mut at = self.advance(s, load, paths, first)?;
+            visit(s, at, paths, first);
             for (i, event) in events.iter().enumerate() {
                 if *event - first <= remaining * 1e-12 {
                     if i == 0 {
@@ -366,10 +371,21 @@ impl Model {
 
     fn step(
         self,
+        s: PoweredState,
+        modes: [Drive; 2],
+        load: Load,
+        dt_s: f64,
+    ) -> Result<PoweredState, Error> {
+        self.step_segments(s, modes, load, dt_s, &mut |_, _, _, _| {})
+    }
+
+    fn step_segments(
+        self,
         mut s: PoweredState,
         modes: [Drive; 2],
         load: Load,
         dt_s: f64,
+        visit: &mut impl FnMut(PoweredState, PoweredState, [Path; 2], f64),
     ) -> Result<PoweredState, Error> {
         if !dt_s.is_finite()
             || dt_s <= 0.0
@@ -391,7 +407,7 @@ impl Model {
             return Err(Error::NumericalFailure);
         }
         for _ in 0..count {
-            s = self.substep(s, load, modes, h)?;
+            s = self.substep(s, load, modes, h, visit)?;
         }
         s.motor.time_s = end_time;
         Ok(s)
@@ -479,26 +495,40 @@ impl PoweredMotor {
         floating_common_v: [Option<f64>; 2],
     ) -> [Option<[f64; 2]>; 2] {
         let s = self.state;
-        let bus = s.bus_voltage_v;
-        let bridge = self.model.bridge;
-        let diode = bridge.diodes.forward_drop_v;
-        std::array::from_fn(|i| {
+        let paths = std::array::from_fn(|i| {
             let (current, emf) = phase(s, i);
-            let half_drive = 0.5 * bridge.drive_resistance_ohm * current;
-            let half_brake = 0.5 * bridge.brake_resistance_ohm * current;
-            let rail = match brake_rail {
-                BrakeRail::Low => 0.0,
-                BrakeRail::High => bus,
-            };
-            match Path::select(modes[i], current, emf, self.model.clamp(bus)) {
-                Path::Forward => Some([bus - half_drive, half_drive]),
-                Path::Reverse => Some([-half_drive, bus + half_drive]),
-                Path::Brake => Some([rail - half_brake, rail + half_brake]),
-                Path::Positive => Some([-diode, bus + diode]),
-                Path::Negative => Some([bus + diode, -diode]),
-                Path::Open => floating_common_v[i].map(|cm| [cm + emf * 0.5, cm - emf * 0.5]),
-            }
-        })
+            Path::select(modes[i], current, emf, self.model.clamp(s.bus_voltage_v))
+        });
+        terminal_pairs(self.model, s, paths, brake_rail, floating_common_v)
+    }
+
+    /// Integrate the unchanged plant while recording committed fixed-path segments.
+    /// Each segment uses the same path on both endpoints, including its left
+    /// limit at a diode event. No trial RK or bisection state is exposed.
+    /// The returned durations are local seconds, not absolute timestamps.
+    ///
+    /// # Errors
+    /// Same integration errors as [`Self::step_static`]. No state is committed
+    /// and no segment list is returned on failure.
+    pub(crate) fn step_observed(
+        &mut self,
+        modes: [Drive; 2],
+        load: Load,
+        dt_s: f64,
+        brake_rail: BrakeRail,
+        floating_common_v: [Option<f64>; 2],
+    ) -> Result<Vec<TerminalSegment>, Error> {
+        let model = self.model;
+        let mut segments = Vec::new();
+        let state = model.step_segments(self.state, modes, load, dt_s, &mut |a, b, paths, duration| {
+            segments.push(TerminalSegment {
+                duration,
+                start: terminal_pairs(model, a, paths, brake_rail, floating_common_v),
+                end: terminal_pairs(model, b, paths, brake_rail, floating_common_v),
+            });
+        })?;
+        self.state = state;
+        Ok(segments)
     }
 
     /// Advance both bridges for a constant command.
@@ -535,4 +565,40 @@ impl PoweredMotor {
         self.state = pending;
         Ok(())
     }
+}
+
+/// Fixed-path segment of the accepted physical trajectory.
+pub(crate) struct TerminalSegment {
+    pub(crate) duration: f64,
+    pub(crate) start: [Option<[f64; 2]>; 2],
+    pub(crate) end: [Option<[f64; 2]>; 2],
+}
+
+fn terminal_pairs(
+    model: Model,
+    s: PoweredState,
+    paths: [Path; 2],
+    brake_rail: BrakeRail,
+    floating_common_v: [Option<f64>; 2],
+) -> [Option<[f64; 2]>; 2] {
+        let bus = s.bus_voltage_v;
+        let bridge = model.bridge;
+        let diode = bridge.diodes.forward_drop_v;
+        std::array::from_fn(|i| {
+            let (current, emf) = phase(s, i);
+            let half_drive = 0.5 * bridge.drive_resistance_ohm * current;
+            let half_brake = 0.5 * bridge.brake_resistance_ohm * current;
+            let rail = match brake_rail {
+                BrakeRail::Low => 0.0,
+                BrakeRail::High => bus,
+            };
+            match paths[i] {
+                Path::Forward => Some([bus - half_drive, half_drive]),
+                Path::Reverse => Some([-half_drive, bus + half_drive]),
+                Path::Brake => Some([rail - half_brake, rail + half_brake]),
+                Path::Positive => Some([-diode, bus + diode]),
+                Path::Negative => Some([bus + diode, -diode]),
+                Path::Open => floating_common_v[i].map(|cm| [cm + emf * 0.5, cm - emf * 0.5]),
+            }
+        })
 }

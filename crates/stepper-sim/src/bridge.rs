@@ -4,6 +4,7 @@
 
 mod coast;
 mod power;
+pub(crate) use power::TerminalSegment;
 
 pub use power::{BrakeRail, BridgeModel, BusModel, Energy, PoweredMotor, PoweredState, Source};
 

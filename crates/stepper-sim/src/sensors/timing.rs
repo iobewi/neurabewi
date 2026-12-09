@@ -373,7 +373,7 @@ impl AdsTiming {
     /// The other phase and the conversion clock continue normally.
     ///
     /// # Errors
-    /// Same numerical and time errors as [Self::advance_to].
+    /// Same numerical and time errors as [`Self::advance_to`].
     pub fn advance_optional(
         &mut self,
         end: Time,
@@ -382,17 +382,63 @@ impl AdsTiming {
         if end <= self.now {
             return Err(TimingError::Time);
         }
-        let mut known = self.known;
-        let mut nodes = self.nodes;
-        let mut slot = self.slot;
-        let mut now = self.now;
+        let mut pending = self.clone();
         let mut alert = None;
-        while now < end {
-            let stop = match slot {
+        while pending.now < end {
+            let stop = match pending.slot {
                 Slot::Converting(w) => end.min(w.ready),
                 _ => end,
             };
-            let dt = stop - now;
+            pending.integrate_pins(terminal_v, seconds(stop - pending.now))?;
+            if let Some(event) = pending.finish_interval(stop) {
+                alert = Some(event);
+            }
+        }
+        *self = pending;
+        Ok(alert)
+    }
+
+    // The bench splits integer intervals at ADC completion before passing
+    // fixed-path physical segments. Integrate their fractional-nanosecond
+    // durations without rounding individual diode events to clock ticks.
+    pub(crate) fn advance_segments(
+        &mut self,
+        end: Time,
+        segments: &[crate::bridge::TerminalSegment],
+    ) -> Result<Option<(Ticket, Time)>, TimingError> {
+        if end <= self.now || segments.is_empty()
+            || matches!(self.slot, Slot::Converting(w) if w.ready < end)
+        {
+            return Err(TimingError::Time);
+        }
+        let mut pending = self.clone();
+        let total = seconds(end - self.now);
+        let sum: f64 = segments.iter().map(|s| s.duration).sum();
+        if !sum.is_finite() || (sum - total).abs() > total * 1e-10 {
+            return Err(TimingError::Time);
+        }
+        for segment in segments {
+            // Midpoint hold on each continuous path, never across a jump.
+            let pins = std::array::from_fn(|i| {
+                segment.start[i].zip(segment.end[i]).map(|(a, b)| {
+                    [f64::midpoint(a[0], b[0]), f64::midpoint(a[1], b[1])]
+                })
+            });
+            pending.integrate_pins(pins, segment.duration * (total / sum))?;
+        }
+        let alert = pending.finish_interval(end);
+        *self = pending;
+        Ok(alert)
+    }
+
+    fn integrate_pins(
+        &mut self,
+        terminal_v: [Option<[f64; 2]>; 2],
+        dt_s: f64,
+    ) -> Result<(), TimingError> {
+        let nodes = &mut self.nodes;
+        let known = &mut self.known;
+        let slot = self.slot;
             let initial = nodes.map(RcNode::output_v);
             let mut means = [0.0; 4];
             for (phase, pins) in terminal_v.into_iter().enumerate() {
@@ -403,7 +449,7 @@ impl AdsTiming {
                     if known[phase] {
                         for (i, pin) in pins.into_iter().enumerate() {
                             let index = 2 * phase + i;
-                            means[index] = nodes[index].advance_mean(pin, seconds(dt))?;
+                            means[index] = nodes[index].advance_mean(pin, dt_s)?;
                         }
                     }
                 } else {
@@ -436,35 +482,36 @@ impl AdsTiming {
                         w.invalid = Some(e.into());
                     }
                 }
-                if stop == w.ready {
-                    let value = match w.invalid {
-                        Some(e) => Err(e),
-                        None => channel
-                            .sample_pins(w.mean_pins[0], w.mean_pins[1], w.ticket)
-                            .map_err(Into::into),
-                    };
-                    slot = Slot::Ready(
-                        Observation {
-                            sequence: w.ticket.seq,
-                            t_start: w.start,
-                            t_ready: w.ready,
-                            t_available: w.ready,
-                            value,
-                        },
-                        w.ticket,
-                    );
-                    alert = Some((w.ticket, w.ready));
-                } else {
-                    slot = Slot::Converting(w);
-                }
+                self.slot = Slot::Converting(w);
             }
-            now = stop;
+        Ok(())
+    }
+
+    fn finish_interval(&mut self, stop: Time) -> Option<(Ticket, Time)> {
+        self.now = stop;
+        if let Slot::Converting(w) = self.slot {
+            if stop == w.ready {
+                let channel = self.channels[usize::from(w.ticket.channel == Channel::Diff23)];
+                let value = match w.invalid {
+                    Some(e) => Err(e),
+                    None => channel
+                        .sample_pins(w.mean_pins[0], w.mean_pins[1], w.ticket)
+                        .map_err(Into::into),
+                };
+                self.slot = Slot::Ready(
+                    Observation {
+                        sequence: w.ticket.seq,
+                        t_start: w.start,
+                        t_ready: w.ready,
+                        t_available: w.ready,
+                        value,
+                    },
+                    w.ticket,
+                );
+                return Some((w.ticket, w.ready));
+            }
         }
-        self.nodes = nodes;
-        self.known = known;
-        self.slot = slot;
-        self.now = now;
-        Ok(alert)
+        None
     }
 
     /// Reinitialize one phase's filter history using externally established
