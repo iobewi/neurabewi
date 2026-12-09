@@ -117,9 +117,9 @@ pub struct State {
     pub current_a: f64,
     /// Phase B current, in ampere.
     pub current_b: f64,
-    /// Averaged phase A terminal voltage, in volt.
+    /// Phase A terminal voltage (averaged or switched), in volt.
     pub voltage_a: f64,
-    /// Averaged phase B terminal voltage, in volt.
+    /// Phase B terminal voltage (averaged or switched), in volt.
     pub voltage_b: f64,
     /// Mechanical rotor angle, in radian (unwrapped).
     pub angle_rad: f64,

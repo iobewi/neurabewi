@@ -33,11 +33,34 @@ pub(crate) fn static_envelope(p: &Parameters) -> bool {
 
 type Vector = [f64; 5];
 
+/// Fixed terminal voltage or an electrically isolated winding.
+#[derive(Clone, Copy)]
+pub(crate) enum Boundary {
+    Fixed(f64),
+    Open,
+}
+
+impl Boundary {
+    fn voltage(self, emf: f64) -> f64 {
+        match self {
+            Self::Fixed(v) => v,
+            Self::Open => emf,
+        }
+    }
+
+    fn derivative(self, current: f64, emf: f64, r: f64, l: f64) -> f64 {
+        match self {
+            Self::Fixed(v) => electrical::derivative(current, v, emf, r, l),
+            Self::Open => 0.0,
+        }
+    }
+}
+
 struct Plant<'a> {
     p: &'a Parameters,
     load: Load,
-    va: f64,
-    vb: f64,
+    va: Boundary,
+    vb: Boundary,
     h: f64,
 }
 
@@ -78,8 +101,8 @@ impl Plant<'_> {
         );
         let (ea, eb) = electrical::back_emf(p.torque_constant, omega, phi);
         let dx = [
-            electrical::derivative(ia, self.va, ea, r, p.inductance_h),
-            electrical::derivative(ib, self.vb, eb, r, p.inductance_h),
+            self.va.derivative(ia, ea, r, p.inductance_h),
+            self.vb.derivative(ib, eb, r, p.inductance_h),
             omega,
             mechanical::acceleration(p, angle, omega, self.load, torque, phi),
             thermal::derivative(p, temperature, r * (ia * ia + ib * ib)),
@@ -95,12 +118,28 @@ fn shifted(x: Vector, k: Vector, h: f64) -> Vector {
     std::array::from_fn(|i| x[i] + h * k[i])
 }
 
-pub(crate) fn advance(p: &Parameters, mut s: State, load: Load, h: f64) -> Result<State, Error> {
+pub(crate) fn advance(p: &Parameters, s: State, load: Load, h: f64) -> Result<State, Error> {
+    advance_boundaries(
+        p,
+        s,
+        load,
+        h,
+        [Boundary::Fixed(s.voltage_a), Boundary::Fixed(s.voltage_b)],
+    )
+}
+
+pub(crate) fn advance_boundaries(
+    p: &Parameters,
+    mut s: State,
+    load: Load,
+    h: f64,
+    boundaries: [Boundary; 2],
+) -> Result<State, Error> {
     let plant = Plant {
         p,
         load,
-        va: s.voltage_a,
-        vb: s.voltage_b,
+        va: boundaries[0],
+        vb: boundaries[1],
         h,
     };
     let x = [
@@ -131,7 +170,9 @@ pub(crate) fn advance(p: &Parameters, mut s: State, load: Load, h: f64) -> Resul
         phi,
     );
     (s.back_emf_a_v, s.back_emf_b_v) = electrical::back_emf(p.torque_constant, omega, phi);
-    if ![s.torque_nm, s.back_emf_a_v, s.back_emf_b_v]
+    s.voltage_a = boundaries[0].voltage(s.back_emf_a_v);
+    s.voltage_b = boundaries[1].voltage(s.back_emf_b_v);
+    if ![s.torque_nm, s.back_emf_a_v, s.back_emf_b_v, s.voltage_a, s.voltage_b]
         .iter()
         .all(|v| v.is_finite())
     {
