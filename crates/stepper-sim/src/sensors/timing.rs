@@ -334,6 +334,12 @@ impl AdsTiming {
         Ok(ticket)
     }
 
+    /// Whether a new conversion may start without resynchronization.
+    #[must_use]
+    pub fn is_idle(&self) -> bool {
+        matches!(self.slot, Slot::Idle)
+    }
+
     /// Scheduled completion tick while converting; also retained for unread results.
     #[must_use]
     pub fn ready_at(&self) -> Option<Time> {
@@ -389,15 +395,15 @@ impl AdsTiming {
             let dt = stop - now;
             let initial = nodes.map(RcNode::output_v);
             let mut means = [0.0; 4];
-            for phase in 0..2 {
-                if let Some(pins) = terminal_v[phase] {
+            for (phase, pins) in terminal_v.into_iter().enumerate() {
+                if let Some(pins) = pins {
                     if !pins.iter().all(|v| v.is_finite()) {
                         return Err(TimingError::Sensor(SensorError::Input));
                     }
                     if known[phase] {
-                        for i in 0..2 {
+                        for (i, pin) in pins.into_iter().enumerate() {
                             let index = 2 * phase + i;
-                            means[index] = nodes[index].advance_mean(pins[i], seconds(dt))?;
+                            means[index] = nodes[index].advance_mean(pin, seconds(dt))?;
                         }
                     }
                 } else {

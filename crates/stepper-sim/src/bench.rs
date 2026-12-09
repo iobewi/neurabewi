@@ -222,10 +222,9 @@ impl<T: Copy> Point<T> {
     }
 
     fn publish(&mut self, now: Time) {
-        if self.pending.is_some_and(|s| s.t_available == now) {
-            if let Some(sample) = self.pending.take() {
-                self.latest.publish(sample);
-            }
+        if let Some(sample) = self.pending.filter(|s| s.t_available == now) {
+            self.latest.publish(sample);
+            self.pending = None;
         }
     }
 
@@ -291,7 +290,7 @@ impl<'a> Bench<'a> {
             || config.period_ns.div_ceil(config.max_hold_ns) > 100_000
             || motor.observe().motor.time_s.to_bits() != 0.0_f64.to_bits()
             || ads.now() != 0
-            || ads.ready_at().is_some()
+            || !ads.is_idle()
         {
             return Err(BenchError::Configuration);
         }
@@ -500,12 +499,10 @@ impl<'a> Bench<'a> {
             }
         }
         self.clock.advance_to(next)?;
-        if let Some((ticket, time)) = self.abandoned {
-            if time == next {
-                self.diagnostics.discarded_alerts = self.diagnostics.discarded_alerts.checked_add(1).ok_or(TimingError::Time)?;
-                self.diagnostics.last_discarded = Some((ticket, time));
-                self.abandoned = None;
-            }
+        if let Some((ticket, time)) = self.abandoned.filter(|(_, time)| *time == next) {
+            self.diagnostics.discarded_alerts = self.diagnostics.discarded_alerts.checked_add(1).ok_or(TimingError::Time)?;
+            self.diagnostics.last_discarded = Some((ticket, time));
+            self.abandoned = None;
         }
         Ok(())
     }
@@ -515,12 +512,10 @@ impl<'a> Bench<'a> {
         self.bus.publish(now);
         self.temperature.publish(now);
         self.parent.publish(now);
-        if let Some(job) = self.ads_job {
-            if job.read_at == now {
-                let sample = self.ads.read(job.ticket)?;
-                self.voltage[channel_index(job.ticket.channel)].publish(sample);
-                self.ads_job = None;
-            }
+        if let Some(job) = self.ads_job.filter(|job| job.read_at == now) {
+            let sample = self.ads.read(job.ticket)?;
+            self.voltage[channel_index(job.ticket.channel)].publish(sample);
+            self.ads_job = None;
         }
         Ok(())
     }
