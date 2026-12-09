@@ -23,3 +23,14 @@ configuration/build, and a modification must create a new revision.
 
 The qualified stepper-sim remains unchanged. Dependencies require a Cargo.lock
 update in the development environment. Local-only bind; no remote deployment.
+
+## R1
+Single owner thread with bounded mutation queue and acknowledgement after
+publication. Immutable JSON snapshots at most every 100 ms while running,
+plus immediate publication after accepted commands and faults. HTTP readers
+never wait on plant integration. Short batches (20 cycles). No guarantee
+of real-time speed. Generation identifies resets; UI ignores polls launched
+before mutations and synchronizes from acknowledged state. Disabled modes
+canonicalize duty to zero. Plot labels explicitly identify cycle-end current;
+full intra-cycle instrumentation remains SIM-08B. HTTP still transfers full
+bounded history; incremental transport remains pending. Workspace lints enabled.

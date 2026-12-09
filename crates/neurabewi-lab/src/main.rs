@@ -5,12 +5,16 @@ mod profile;
 use axum::{Router, Json, extract::State, http::StatusCode, response::Html, routing::{get, post}};
 use hw_hr8833::{Decay, Direction, Duty, Excitation};
 use serde::{Deserialize, Serialize};
-use std::{collections::VecDeque, sync::{Arc, Mutex}, time::{Duration, Instant}};
+use std::{collections::VecDeque, sync::Arc, time::{Duration, Instant}};
 use stepper_sim::{Load, bench::{Bench, ChildCommand, Environment}};
 
+#[cfg(test)]
 const PERIOD_NS: u64 = 50_000;
 const HISTORY: usize = 2000;
-const BATCH: usize = 100;
+const BATCH: usize = 20;
+const PUBLISH_INTERVAL: Duration = Duration::from_millis(100);
+const QUEUE_CAPACITY: usize = 32;
+use tokio::sync::{mpsc, oneshot, watch};
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Mode { Slow, Fast, Coast, Brake }
@@ -84,7 +88,7 @@ impl Session {
     fn tick(&mut self) {
         if !self.running { return; }
         let start = Instant::now();
-        let before = self.cycles;
+        let mut completed = 0_u32;
         for _ in 0..BATCH {
             let cmd = ChildCommand { a: self.command.a.excitation(), b: self.command.b.excitation() };
             let load = Load { parent_torque_nm: self.command.torque_mnm * 0.001, gravity_nm: 0.001 };
@@ -94,55 +98,136 @@ impl Session {
                 break;
             }
             self.cycles += 1;
+            completed += 1;
             self.record();
         }
-        self.factor = (self.cycles - before) as f64 * PERIOD_NS as f64 * 1e-9 / start.elapsed().as_secs_f64().max(1e-9);
+        self.factor = f64::from(completed) * 50e-6 / start.elapsed().as_secs_f64().max(1e-9);
     }
 }
-type Shared = Arc<Mutex<Session>>;
+// The simulation thread is the exclusive owner of Session.
+// HTTP readers receive immutable, pre-serialized snapshots. No request
+// can acquire a lock held by physical integration.
+#[derive(Clone)]
+struct Shared {
+    requests: mpsc::Sender<Request>,
+    snapshots: watch::Receiver<Arc<String>>,
+}
 #[derive(Serialize)]
 struct Snapshot {
+    generation: u64,
     running: bool, cycles: u64, factor: f64, error: Option<String>,
     command: Command, samples: Vec<Sample>, child: String, parent: String,
     pins: String,
 }
-async fn snapshot(State(s): State<Shared>) -> Json<Snapshot> {
-    let s = s.lock().unwrap();
-    Json(Snapshot { running: s.running, cycles: s.cycles, factor: s.factor, error: s.error.clone(),
-        command: s.command, samples: s.history.iter().copied().collect(),
-        child: format!("{:#?}", s.bench.child_frame()), parent: format!("{:#?}", s.bench.parent_frame()),
-        pins: format!("{:#?}", s.bench.pin_stats()) })
+fn encode(s: &Session, generation: u64) -> Arc<String> {
+    Arc::new(serde_json::to_string(&Snapshot {
+        generation, running: s.running, cycles: s.cycles, factor: s.factor,
+        error: s.error.clone(), command: s.command,
+        samples: s.history.iter().copied().collect(),
+        child: format!("{:#?}", s.bench.child_frame()),
+        parent: format!("{:#?}", s.bench.parent_frame()),
+        pins: format!("{:#?}", s.bench.pin_stats()),
+    }).expect("serializable snapshot"))
 }
-async fn command(State(s): State<Shared>, Json(c): Json<Command>) -> StatusCode {
-    if !c.valid() { return StatusCode::UNPROCESSABLE_ENTITY; }
-    s.lock().unwrap().command = c;
-    StatusCode::NO_CONTENT
-}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Action { Start, Pause, Reset }
-async fn control(State(s): State<Shared>, Json(a): Json<Action>) -> StatusCode {
-    let mut s = s.lock().unwrap();
-    match a {
-        Action::Start if s.error.is_some() => return StatusCode::CONFLICT,
-        Action::Start => s.running = true,
-        Action::Pause => s.running = false,
-        Action::Reset => *s = Session::new(),
+
+enum Mutation { Command(Command), Control(Action) }
+struct Request {
+    mutation: Mutation,
+    reply: oneshot::Sender<StatusCode>,
+}
+
+fn mutate(s: &mut Session, generation: &mut u64, mutation: Mutation) -> StatusCode {
+    match mutation {
+        Mutation::Command(c) => {
+            if !c.valid() { return StatusCode::UNPROCESSABLE_ENTITY; }
+            s.command = c;
+            // A disabled phase has no meaningful duty.
+            for phase in [&mut s.command.a, &mut s.command.b] {
+                if matches!(phase.mode, Mode::Coast | Mode::Brake) { phase.duty = 0; }
+            }
+        }
+        Mutation::Control(Action::Start) if s.error.is_some() => return StatusCode::CONFLICT,
+        Mutation::Control(Action::Start) => s.running = true,
+        Mutation::Control(Action::Pause) => { s.running = false; s.factor = 0.0; }
+        Mutation::Control(Action::Reset) => {
+            let Some(next) = generation.checked_add(1) else { return StatusCode::CONFLICT; };
+            *s = Session::new();
+            *generation = next;
+        }
     }
     StatusCode::NO_CONTENT
 }
+
+fn worker(mut s: Session, mut rx: mpsc::Receiver<Request>, tx: watch::Sender<Arc<String>>) {
+    let mut generation = 0;
+    let mut published = Instant::now();
+    loop {
+        // Drain at most one bounded queue per iteration: neither requests
+        // nor physics can monopolize the worker indefinitely.
+        for _ in 0..QUEUE_CAPACITY {
+            let req = match rx.try_recv() {
+                Ok(req) => req,
+                Err(mpsc::error::TryRecvError::Empty) => break,
+                Err(mpsc::error::TryRecvError::Disconnected) => return,
+            };
+            let status = mutate(&mut s, &mut generation, req.mutation);
+            if status.is_success() {
+                tx.send_replace(encode(&s, generation));
+                published = Instant::now();
+            }
+            // An acknowledged reset/pause always has a corresponding snapshot.
+            let _ = req.reply.send(status);
+        }
+        if s.running {
+            s.tick();
+            if !s.running || published.elapsed() >= PUBLISH_INTERVAL {
+                tx.send_replace(encode(&s, generation));
+                published = Instant::now();
+            }
+        } else {
+            // No busy polling when paused. Wake immediately for a command.
+            let Some(req) = rx.blocking_recv() else { return; };
+            let status = mutate(&mut s, &mut generation, req.mutation);
+            if status.is_success() {
+                tx.send_replace(encode(&s, generation));
+                published = Instant::now();
+            }
+            let _ = req.reply.send(status);
+        }
+    }
+}
+
+async fn snapshot(State(s): State<Shared>) -> impl axum::response::IntoResponse {
+    let data = s.snapshots.borrow().clone();
+    ([(axum::http::header::CONTENT_TYPE, "application/json"),
+      (axum::http::header::CACHE_CONTROL, "no-store")], data.as_str().to_owned())
+}
+async fn submit(s: Shared, mutation: Mutation) -> StatusCode {
+    let (reply, result) = oneshot::channel();
+    match s.requests.try_send(Request { mutation, reply }) {
+        Ok(()) => result.await.unwrap_or(StatusCode::SERVICE_UNAVAILABLE),
+        Err(mpsc::error::TrySendError::Full(_)) => StatusCode::TOO_MANY_REQUESTS,
+        Err(mpsc::error::TrySendError::Closed(_)) => StatusCode::SERVICE_UNAVAILABLE,
+    }
+}
+async fn command(State(s): State<Shared>, Json(c): Json<Command>) -> StatusCode {
+    if !c.valid() { return StatusCode::UNPROCESSABLE_ENTITY; }
+    submit(s, Mutation::Command(c)).await
+}
+async fn control(State(s): State<Shared>, Json(a): Json<Action>) -> StatusCode {
+    submit(s, Mutation::Control(a)).await
+}
 #[tokio::main]
 async fn main() {
-    let s = Arc::new(Mutex::new(Session::new()));
-    let worker = s.clone();
-    std::thread::spawn(move || loop {
-        let running = {
-            let mut s = worker.lock().unwrap();
-            s.tick();
-            s.running
-        };
-        if running { std::thread::yield_now(); } else { std::thread::sleep(Duration::from_millis(10)); }
-    });
+    let session = Session::new();
+    let (tx, snapshots) = watch::channel(encode(&session, 0));
+    let (requests, rx) = mpsc::channel(QUEUE_CAPACITY);
+    std::thread::spawn(move || worker(session, rx, tx));
+    let s = Shared { requests, snapshots };
     let app = Router::new().route("/", get(|| async { Html(include_str!("../web/index.html")) }))
         .route("/api/state", get(snapshot)).route("/api/command", post(command))
         .route("/api/control", post(control)).with_state(s);
@@ -168,6 +253,39 @@ mod tests {
         s.tick();
         assert_eq!(s.cycles, BATCH as u64);
     }
+    #[test]
+    fn reset_generation_and_fault_lifecycle() {
+        let mut s = Session::new();
+        let mut generation = 0;
+        s.error = Some("injected test fault".into());
+        assert_eq!(mutate(&mut s, &mut generation, Mutation::Control(Action::Start)), StatusCode::CONFLICT);
+        assert_eq!(mutate(&mut s, &mut generation, Mutation::Control(Action::Reset)), StatusCode::NO_CONTENT);
+        assert_eq!(generation, 1);
+        assert_eq!(s.cycles, 0);
+        assert!(!s.running && s.error.is_none());
+        let snapshot: serde_json::Value = serde_json::from_str(&encode(&s, generation)).unwrap();
+        assert_eq!(snapshot["generation"], 1);
+        assert_eq!(snapshot["command"]["torque_mnm"], 0.0);
+    }
+
+    #[tokio::test]
+    async fn acknowledged_mutations_publish_before_reply() {
+        let s = Session::new();
+        let (tx, snapshots) = watch::channel(encode(&s, 0));
+        let (requests, rx) = mpsc::channel(QUEUE_CAPACITY);
+        let thread = std::thread::spawn(move || worker(s, rx, tx));
+        let shared = Shared { requests, snapshots };
+        assert_eq!(submit(shared.clone(), Mutation::Control(Action::Start)).await, StatusCode::NO_CONTENT);
+        assert_eq!(submit(shared.clone(), Mutation::Control(Action::Pause)).await, StatusCode::NO_CONTENT);
+        assert_eq!(submit(shared.clone(), Mutation::Control(Action::Reset)).await, StatusCode::NO_CONTENT);
+        let v: serde_json::Value = serde_json::from_str(shared.snapshots.borrow().as_str()).unwrap();
+        assert_eq!(v["generation"], 1);
+        assert_eq!(v["cycles"], 0);
+        assert_eq!(v["running"], false);
+        drop(shared);
+        thread.join().unwrap();
+    }
+
     #[test]
     fn commands_validate_all_fields() {
         let mut c = Command::default();
