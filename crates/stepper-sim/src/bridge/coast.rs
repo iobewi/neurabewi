@@ -7,7 +7,7 @@ use crate::{Error, Load, Motor, Parameters, State, electrical};
 use hw_hr8833::Drive;
 
 /// Constant forward drop of one body diode; two diodes conduct in coast.
-/// The ideal API assumes an absorbing bus; PoweredMotor models voltage rise.
+/// The ideal API assumes an absorbing bus; `PoweredMotor` models voltage rise.
 #[derive(Clone, Copy, Debug)]
 pub struct Diodes {
     /// Forward drop per diode, in volts (non-negative, not calibrated).
