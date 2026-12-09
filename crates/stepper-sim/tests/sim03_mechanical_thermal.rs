@@ -48,12 +48,20 @@ fn parent_torque_and_added_inertia_match_constant_acceleration() {
                 let t = f64::from(sample) * 0.001;
                 let acceleration = torque / p.inertia_kg_m2;
                 near(m.observe().velocity_rad_s, acceleration * t, 1e-10);
-                near(m.observe().angle_rad, 0.02 + 0.5 * acceleration * t * t, 1e-12);
+                near(
+                    m.observe().angle_rad,
+                    0.02 + 0.5 * acceleration * t * t,
+                    1e-12,
+                );
             }
             let before = m.observe();
             coast(&mut m, Load::default(), 0.01);
             near(m.observe().velocity_rad_s, before.velocity_rad_s, 1e-12);
-            near(m.observe().angle_rad, before.angle_rad + before.velocity_rad_s * 0.01, 1e-12);
+            near(
+                m.observe().angle_rad,
+                before.angle_rad + before.velocity_rad_s * 0.01,
+                1e-12,
+            );
         }
     }
 }
@@ -114,7 +122,10 @@ fn detent_harmonic_has_correct_period_and_potential() {
     p.detent_torque_nm = 0.01;
     let harmonic = 4.0 * f64::from(p.electrical_cycles_per_rev);
     let amplitude: f64 = 0.8;
-    let quarter = quarter_period(amplitude, (harmonic * p.detent_torque_nm / p.inertia_kg_m2).sqrt());
+    let quarter = quarter_period(
+        amplitude,
+        (harmonic * p.detent_torque_nm / p.inertia_kg_m2).sqrt(),
+    );
     let initial_energy = p.detent_torque_nm / harmonic * (1.0 - amplitude.cos());
     let bottom_speed = (2.0 * initial_energy / p.inertia_kg_m2).sqrt();
     // Two adjacent stable wells; the second is one full mechanical step away.
@@ -156,13 +167,22 @@ fn passive_and_active_equilibria_are_distinct() {
     // At zero angle phase A produces zero torque even with current.
     let mut active = Motor::new(p, 0.0).unwrap();
     bridge::step_static_with_diodes(
-        &mut active, Drive::Forward, Drive::Coast, load, 0.01, DIODES,
-    ).unwrap();
+        &mut active,
+        Drive::Forward,
+        Drive::Coast,
+        load,
+        0.01,
+        DIODES,
+    )
+    .unwrap();
     near(active.observe().angle_rad, 0.0, 1e-12);
     assert!(active.observe().current_a > 1.0);
     assert!(active.observe().temperature_c > passive.observe().temperature_c);
     // A transverse parent perturbation produces motion in both cases.
-    let perturbation = Load { parent_torque_nm: 0.001, ..load };
+    let perturbation = Load {
+        parent_torque_nm: 0.001,
+        ..load
+    };
     // Sample at 10 ms: a substantial fraction of the energized system's
     // natural period, rather than the almost purely inertial first millisecond.
     coast(&mut passive, perturbation, 0.01);
@@ -185,7 +205,8 @@ fn passive_and_active_equilibria_are_distinct() {
             * (1.0 - (0.01 * (stiffness / p.inertia_kg_m2).sqrt()).cos())
     };
     let active_stiffness = gravity
-        + p.torque_constant * f64::from(p.electrical_cycles_per_rev)
+        + p.torque_constant
+            * f64::from(p.electrical_cycles_per_rev)
             * (p.supply_v / p.resistance_ohm);
     near(passive_angle, response(gravity), 1e-6);
     near(active_angle, response(active_stiffness), 1e-5);
@@ -200,12 +221,24 @@ fn open_circuit_cooling_matches_exponential() {
     p.thermal_resistance_k_w = 2.0;
     let mut m = Motor::new(p, 0.0).unwrap();
     bridge::step_static_with_diodes(
-        &mut m, Drive::Forward, Drive::Coast, Load::default(), 0.05, DIODES,
-    ).unwrap();
+        &mut m,
+        Drive::Forward,
+        Drive::Coast,
+        Load::default(),
+        0.05,
+        DIODES,
+    )
+    .unwrap();
     // Allow the inductive current to extinguish before measuring cooling.
     bridge::step_static_with_diodes(
-        &mut m, Drive::Coast, Drive::Coast, Load::default(), 0.005, DIODES,
-    ).unwrap();
+        &mut m,
+        Drive::Coast,
+        Drive::Coast,
+        Load::default(),
+        0.005,
+        DIODES,
+    )
+    .unwrap();
     let initial = m.observe().temperature_c - p.ambient_c;
     assert!(initial > 0.1);
     let tau = p.thermal_capacity_j_k * p.thermal_resistance_k_w;
@@ -226,8 +259,14 @@ fn copper_temperature_feedback_matches_dc_equilibrium() {
     let cold_current = p.supply_v / p.resistance_ohm;
     for _ in 0..40 {
         bridge::step_static_with_diodes(
-            &mut m, Drive::Forward, Drive::Coast, Load::default(), 0.01, DIODES,
-        ).unwrap();
+            &mut m,
+            Drive::Forward,
+            Drive::Coast,
+            Load::default(),
+            0.01,
+            DIODES,
+        )
+        .unwrap();
     }
     // DC: deltaT * (1 + alpha*deltaT) = Rth * V^2 / R0.
     let alpha = p.copper_temp_coefficient;
