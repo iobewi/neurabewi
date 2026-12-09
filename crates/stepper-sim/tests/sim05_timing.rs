@@ -22,11 +22,7 @@ const CONFIG: Config = Config {
 const DURATION: u64 = 1_163_000;
 
 fn ads() -> AdsTiming {
-    AdsTiming::new(
-        0,
-        [RcNode::new(DIVIDER, 0.0).unwrap(); 4],
-        [PHASE; 2],
-    )
+    AdsTiming::new(0, [RcNode::new(DIVIDER, 0.0).unwrap(); 4], [PHASE; 2])
 }
 
 fn near(actual: f64, expected: f64, tolerance: f64) {
@@ -79,16 +75,25 @@ fn pwm_edges_and_guarded_current_apertures() {
         duty: Duty(16384),
     };
     let cycle = PwmCycle::new(100_000, 50_000, a, b).unwrap();
-    assert_eq!(cycle.drives(100_000).unwrap(), [Drive::Forward, Drive::Brake]);
+    assert_eq!(
+        cycle.drives(100_000).unwrap(),
+        [Drive::Forward, Drive::Brake]
+    );
     assert_eq!(cycle.next_edge(100_000), Some(125_000));
     assert_eq!(cycle.drives(125_000).unwrap(), [Drive::Coast, Drive::Brake]);
     assert_eq!(cycle.next_edge(125_000), Some(137_500));
-    assert_eq!(cycle.drives(137_500).unwrap(), [Drive::Coast, Drive::Reverse]);
+    assert_eq!(
+        cycle.drives(137_500).unwrap(),
+        [Drive::Coast, Drive::Reverse]
+    );
     assert_eq!(cycle.next_edge(137_500), Some(150_000));
     assert_eq!(cycle.drives(150_000), Err(TimingError::Time));
     assert_eq!(cycle.aperture(10_000, 2_000), Ok(110_000));
     assert_eq!(cycle.aperture(12_000, 2_000), Ok(112_000));
-    assert_eq!(cycle.aperture(24_999, 2_000), Err(TimingError::Configuration));
+    assert_eq!(
+        cycle.aperture(24_999, 2_000),
+        Err(TimingError::Configuration)
+    );
     assert_eq!(cycle.aperture(0, 1), Err(TimingError::Configuration));
     assert!(PwmCycle::new(u64::MAX, 1, a, b).is_err());
 }
@@ -116,7 +121,10 @@ fn ads_window_is_integrated_not_endpoint_sampled() {
     let ticket = converter.start(Channel::Diff01, CONFIG).unwrap();
     assert_eq!(converter.ready_at(), Some(DURATION));
     let edge = 400_000;
-    assert_eq!(converter.advance_to(edge, [5.0, 0.0, 0.0, 0.0]).unwrap(), None);
+    assert_eq!(
+        converter.advance_to(edge, [5.0, 0.0, 0.0, 0.0]).unwrap(),
+        None
+    );
     assert_eq!(converter.read(ticket), Err(TimingError::Early));
     assert_eq!(
         converter.start(Channel::Diff23, CONFIG),
@@ -124,14 +132,16 @@ fn ads_window_is_integrated_not_endpoint_sampled() {
     );
     let alert = converter.advance_to(DURATION + 50_000, [0.0; 4]).unwrap();
     assert_eq!(alert, Some((ticket, DURATION)));
-    assert_eq!(converter.advance_to(DURATION + 100_000, [0.0; 4]).unwrap(), None);
+    assert_eq!(
+        converter.advance_to(DURATION + 100_000, [0.0; 4]).unwrap(),
+        None
+    );
     let sample = converter.read(ticket).unwrap();
     let tau: f64 = 47_000.0 * 10_000.0 / 57_000.0 * 100e-9;
     let t = 0.0004;
     let total = 0.001_163;
     let target = 5.0 * 10.0 / 57.0;
-    let integral = target * (t - tau * (1.0 - (-t / tau).exp())
-        * (-(total - t) / tau).exp());
+    let integral = target * (t - tau * (1.0 - (-t / tau).exp()) * (-(total - t) / tau).exp());
     let expected = integral / total * 1e6 / 31.25;
     let value = sample.value.unwrap();
     near(f64::from(value.conversion.raw), expected.round(), 0.0);
@@ -146,15 +156,25 @@ fn ads_window_is_integrated_not_endpoint_sampled() {
 fn multiplexed_channels_and_wrong_ticket_do_not_relabel_results() {
     let mut converter = ads();
     let a = converter.start(Channel::Diff01, CONFIG).unwrap();
-    converter.advance_to(DURATION, [4.1, 0.0, 0.0, 4.1]).unwrap();
-    let wrong = hw_ads1115::Ticket { channel: Channel::Diff23, ..a };
+    converter
+        .advance_to(DURATION, [4.1, 0.0, 0.0, 4.1])
+        .unwrap();
+    let wrong = hw_ads1115::Ticket {
+        channel: Channel::Diff23,
+        ..a
+    };
     assert_eq!(converter.read(wrong), Err(TimingError::Ticket));
-    assert_eq!(converter.start(Channel::Diff23, CONFIG), Err(TimingError::Busy));
+    assert_eq!(
+        converter.start(Channel::Diff23, CONFIG),
+        Err(TimingError::Busy)
+    );
     let first = converter.read(a).unwrap();
     assert!(first.value.unwrap().phase_uv > 0);
     let b = converter.start(Channel::Diff23, CONFIG).unwrap();
     assert_eq!(b.seq, a.seq + 1);
-    converter.advance_to(2 * DURATION, [4.1, 0.0, 0.0, 4.1]).unwrap();
+    converter
+        .advance_to(2 * DURATION, [4.1, 0.0, 0.0, 4.1])
+        .unwrap();
     let second = converter.read(b).unwrap();
     assert!(second.value.unwrap().phase_uv < 0);
     assert_eq!(second.t_start, DURATION);
@@ -169,9 +189,15 @@ fn abandonment_requires_explicit_resync_and_new_sequence() {
     converter.advance_to(100_000, [0.0; 4]).unwrap();
     assert_eq!(converter.abandon(), Ok(a));
     assert_eq!(converter.resync(), Err(TimingError::Early));
-    assert_eq!(converter.start(Channel::Diff23, CONFIG), Err(TimingError::ResyncRequired));
+    assert_eq!(
+        converter.start(Channel::Diff23, CONFIG),
+        Err(TimingError::ResyncRequired)
+    );
     assert_eq!(converter.advance_to(DURATION, [0.0; 4]).unwrap(), None);
-    assert_eq!(converter.start(Channel::Diff23, CONFIG), Err(TimingError::ResyncRequired));
+    assert_eq!(
+        converter.start(Channel::Diff23, CONFIG),
+        Err(TimingError::ResyncRequired)
+    );
     converter.resync().unwrap();
     let b = converter.start(Channel::Diff23, CONFIG).unwrap();
     assert_eq!(b.seq, a.seq + 1);
@@ -184,10 +210,17 @@ fn abandonment_requires_explicit_resync_and_new_sequence() {
 fn pin_fault_during_window_invalidates_even_if_average_is_in_range() {
     let mut converter = ads();
     let t = converter.start(Channel::Diff01, CONFIG).unwrap();
-    converter.advance_to(100_000, [-5.0, 0.0, 0.0, 0.0]).unwrap();
-    converter.advance_to(DURATION, [5.0, 0.0, 0.0, 0.0]).unwrap();
+    converter
+        .advance_to(100_000, [-5.0, 0.0, 0.0, 0.0])
+        .unwrap();
+    converter
+        .advance_to(DURATION, [5.0, 0.0, 0.0, 0.0])
+        .unwrap();
     let invalid = converter.read(t).unwrap();
-    assert_eq!(invalid.value, Err(TimingError::Sensor(SensorError::InputRange)));
+    assert_eq!(
+        invalid.value,
+        Err(TimingError::Sensor(SensorError::InputRange))
+    );
     let mut latest = Latest::default();
     latest.publish(invalid);
     assert_eq!(latest.at(DURATION), Some(invalid));

@@ -141,7 +141,9 @@ impl PointTiming {
         at: Time,
         value: Result<T, TimingError>,
     ) -> Result<Observation<T>, TimingError> {
-        let t_ready = at.checked_add(self.conversion_ns).ok_or(TimingError::Time)?;
+        let t_ready = at
+            .checked_add(self.conversion_ns)
+            .ok_or(TimingError::Time)?;
         let t_available = t_ready
             .checked_add(self.publication_ns)
             .ok_or(TimingError::Time)?;
@@ -183,7 +185,9 @@ impl PwmCycle {
         let (b1, b2) = b.duties();
         let edge = |duty: u16| {
             let ns = (u128::from(period) * u128::from(duty) + 32_767) / 65_535;
-            u64::try_from(ns).map(|ns| origin + ns).map_err(|_| TimingError::Time)
+            u64::try_from(ns)
+                .map(|ns| origin + ns)
+                .map_err(|_| TimingError::Time)
         };
         Ok(Self {
             origin,
@@ -235,7 +239,12 @@ impl PwmCycle {
             return Err(TimingError::Configuration);
         }
         let at = self.origin + offset;
-        if self.edges.into_iter().chain([self.origin, self.end()]).any(|edge| edge.abs_diff(at) < guard) {
+        if self
+            .edges
+            .into_iter()
+            .chain([self.origin, self.end()])
+            .any(|edge| edge.abs_diff(at) < guard)
+        {
             return Err(TimingError::Configuration);
         }
         Ok(at)
@@ -274,7 +283,13 @@ impl AdsTiming {
     /// Create an idle converter at an explicit virtual time.
     #[must_use]
     pub fn new(now: Time, nodes: [RcNode; 4], channels: [PhaseVoltage; 2]) -> Self {
-        Self { now, nodes, channels, next_seq: 0, slot: Slot::Idle }
+        Self {
+            now,
+            nodes,
+            channels,
+            next_seq: 0,
+            slot: Slot::Idle,
+        }
     }
 
     /// Current acquisition time.
@@ -298,10 +313,18 @@ impl AdsTiming {
         let duration = u64::from(config.rate.nominal_conversion_us()) * 1_000;
         let ready = self.now.checked_add(duration).ok_or(TimingError::Time)?;
         let seq = self.next_seq.checked_add(1).ok_or(TimingError::Time)?;
-        let ticket = Ticket { channel, seq, pga: config.pga };
+        let ticket = Ticket {
+            channel,
+            seq,
+            pga: config.pga,
+        };
         self.next_seq = seq;
         self.slot = Slot::Converting(Window {
-            ticket, start: self.now, ready, mean_pins: [0.0; 2], invalid: None,
+            ticket,
+            start: self.now,
+            ready,
+            mean_pins: [0.0; 2],
+            invalid: None,
         });
         Ok(ticket)
     }
@@ -361,21 +384,30 @@ impl AdsTiming {
                 }
                 // Validate endpoint pin range, but ignore PGA saturation
                 // of intermediate values: only the conversion mean is coded.
-                if let Err(e) = channel.sample_pins(nodes[first].output_v(), nodes[first + 1].output_v(), w.ticket) {
+                if let Err(e) = channel.sample_pins(
+                    nodes[first].output_v(),
+                    nodes[first + 1].output_v(),
+                    w.ticket,
+                ) {
                     w.invalid = Some(e.into());
                 }
                 if stop == w.ready {
                     let value = match w.invalid {
                         Some(e) => Err(e),
-                        None => channel.sample_pins(w.mean_pins[0], w.mean_pins[1], w.ticket).map_err(Into::into),
+                        None => channel
+                            .sample_pins(w.mean_pins[0], w.mean_pins[1], w.ticket)
+                            .map_err(Into::into),
                     };
-                    slot = Slot::Ready(Observation {
-                        sequence: w.ticket.seq,
-                        t_start: w.start,
-                        t_ready: w.ready,
-                        t_available: w.ready,
-                        value,
-                    }, w.ticket);
+                    slot = Slot::Ready(
+                        Observation {
+                            sequence: w.ticket.seq,
+                            t_start: w.start,
+                            t_ready: w.ready,
+                            t_available: w.ready,
+                            value,
+                        },
+                        w.ticket,
+                    );
                     alert = Some((w.ticket, w.ready));
                 } else {
                     slot = Slot::Converting(w);
@@ -404,7 +436,11 @@ impl AdsTiming {
                 Ok(sample)
             }
             Slot::Converting(w) => {
-                if ticket == w.ticket { Err(TimingError::Early) } else { Err(TimingError::Ticket) }
+                if ticket == w.ticket {
+                    Err(TimingError::Early)
+                } else {
+                    Err(TimingError::Ticket)
+                }
             }
             Slot::Idle => Err(TimingError::Idle),
             Slot::Desynchronized { .. } => Err(TimingError::ResyncRequired),
