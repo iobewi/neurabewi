@@ -1,5 +1,8 @@
 # SIM-01 — Qualification analytique du modèle électrique et magnétique
 
+> **Référence expérimentale** (candidat `7c130f8`, MOT-06 FAIL), conservée
+> telle quelle à la demande de la revue. Suite : `RAPPORT-R1.md`.
+
 Campagne sur hôte de `crates/stepper-sim`. Elle vérifie la **cohérence
 mathématique** du modèle, pas sa fidélité au moteur réel.
 
