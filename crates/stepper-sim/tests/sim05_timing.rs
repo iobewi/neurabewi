@@ -126,9 +126,9 @@ fn ads_window_is_integrated_not_endpoint_sampled() {
     assert_eq!(alert, Some((ticket, DURATION)));
     assert_eq!(converter.advance_to(DURATION + 100_000, [0.0; 4]).unwrap(), None);
     let sample = converter.read(ticket).unwrap();
-    let tau = 47_000.0 * 10_000.0 / 57_000.0 * 100e-9;
+    let tau: f64 = 47_000.0 * 10_000.0 / 57_000.0 * 100e-9;
     let t = 0.0004;
-    let total = 0.001163;
+    let total = 0.001_163;
     let target = 5.0 * 10.0 / 57.0;
     let integral = target * (t - tau * (1.0 - (-t / tau).exp())
         * (-(total - t) / tau).exp());
