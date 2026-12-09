@@ -398,8 +398,18 @@ impl Model {
     }
 }
 
+/// Explicit brake common-mode assumption for the terminal observation model.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BrakeRail {
+    /// Both braking paths connect to ground.
+    Low,
+    /// Both braking paths connect to the DC bus.
+    High,
+}
+
 /// Motor with a dynamic common bus and explicit bridge conduction losses.
 /// The ideal SIM-01/SIM-02a/b APIs remain available independently.
+#[derive(Clone)]
 pub struct PoweredMotor {
     model: Model,
     state: PoweredState,
@@ -455,6 +465,40 @@ impl PoweredMotor {
     #[must_use]
     pub fn observe(&self) -> PoweredState {
         self.state
+    }
+
+    /// Right-limit terminal voltages for the commanded modes, using symmetric
+    /// splitting of each total conducting-path resistance. The brake rail is
+    /// explicit. Floating common mode is supplied externally, never inferred.
+    /// A floating phase without that input returns `None`.
+    #[must_use]
+    pub fn terminal_voltages(
+        &self,
+        modes: [Drive; 2],
+        brake_rail: BrakeRail,
+        floating_common_v: [Option<f64>; 2],
+    ) -> [Option<[f64; 2]>; 2] {
+        let s = self.state;
+        let bus = s.bus_voltage_v;
+        let bridge = self.model.bridge;
+        let diode = bridge.diodes.forward_drop_v;
+        std::array::from_fn(|i| {
+            let (current, emf) = phase(s, i);
+            let half_drive = 0.5 * bridge.drive_resistance_ohm * current;
+            let half_brake = 0.5 * bridge.brake_resistance_ohm * current;
+            let rail = match brake_rail {
+                BrakeRail::Low => 0.0,
+                BrakeRail::High => bus,
+            };
+            match Path::select(modes[i], current, emf, self.model.clamp(bus)) {
+                Path::Forward => Some([bus - half_drive, half_drive]),
+                Path::Reverse => Some([-half_drive, bus + half_drive]),
+                Path::Brake => Some([rail - half_brake, rail + half_brake]),
+                Path::Positive => Some([-diode, bus + diode]),
+                Path::Negative => Some([bus + diode, -diode]),
+                Path::Open => floating_common_v[i].map(|cm| [cm + emf * 0.5, cm - emf * 0.5]),
+            }
+        })
     }
 
     /// Advance both bridges for a constant command.

@@ -26,6 +26,8 @@ pub enum TimingError {
     Ticket,
     /// The conversion must be abandoned and resynchronized.
     ResyncRequired,
+    /// A physical input or filter state is unavailable.
+    Unavailable,
     /// Explicit analog conversion error.
     Sensor(SensorError),
 }
@@ -271,10 +273,12 @@ enum Slot {
 /// Single-shot ADS1115 acquisition model with four independent RC nodes.
 /// The conversion aperture is a rectangular average of the conditioned pins,
 /// NOT a calibrated delta-sigma digital-filter transfer function.
+#[derive(Clone)]
 pub struct AdsTiming {
     now: Time,
     nodes: [RcNode; 4],
     channels: [PhaseVoltage; 2],
+    known: [bool; 2],
     next_seq: u32,
     slot: Slot,
 }
@@ -287,6 +291,7 @@ impl AdsTiming {
             now,
             nodes,
             channels,
+            known: [true; 2],
             next_seq: 0,
             slot: Slot::Idle,
         }
@@ -351,9 +356,27 @@ impl AdsTiming {
         end: Time,
         terminal_v: [f64; 4],
     ) -> Result<Option<(Ticket, Time)>, TimingError> {
+        self.advance_optional(end, [
+            Some([terminal_v[0], terminal_v[1]]),
+            Some([terminal_v[2], terminal_v[3]]),
+        ])
+    }
+
+    /// Advance with explicitly optional terminal voltages. An unknown phase
+    /// makes its filter history unknown until explicitly reinitialized.
+    /// The other phase and the conversion clock continue normally.
+    ///
+    /// # Errors
+    /// Same numerical and time errors as [Self::advance_to].
+    pub fn advance_optional(
+        &mut self,
+        end: Time,
+        terminal_v: [Option<[f64; 2]>; 2],
+    ) -> Result<Option<(Ticket, Time)>, TimingError> {
         if end <= self.now {
             return Err(TimingError::Time);
         }
+        let mut known = self.known;
         let mut nodes = self.nodes;
         let mut slot = self.slot;
         let mut now = self.now;
@@ -366,8 +389,20 @@ impl AdsTiming {
             let dt = stop - now;
             let initial = nodes.map(RcNode::output_v);
             let mut means = [0.0; 4];
-            for i in 0..4 {
-                means[i] = nodes[i].advance_mean(terminal_v[i], seconds(dt))?;
+            for phase in 0..2 {
+                if let Some(pins) = terminal_v[phase] {
+                    if !pins.iter().all(|v| v.is_finite()) {
+                        return Err(TimingError::Sensor(SensorError::Input));
+                    }
+                    if known[phase] {
+                        for i in 0..2 {
+                            let index = 2 * phase + i;
+                            means[index] = nodes[index].advance_mean(pins[i], seconds(dt))?;
+                        }
+                    }
+                } else {
+                    known[phase] = false;
+                }
             }
             if let Slot::Converting(mut w) = slot {
                 let phase = phase_index(w.ticket.channel)?;
@@ -375,7 +410,9 @@ impl AdsTiming {
                 let channel = self.channels[phase];
                 // RC trajectories are monotone on each held interval, so
                 // checking both endpoints also bounds every pin in between.
-                if let Err(e) = channel.sample_pins(initial[first], initial[first + 1], w.ticket) {
+                if !known[phase] {
+                    w.invalid = Some(TimingError::Unavailable);
+                } else if let Err(e) = channel.sample_pins(initial[first], initial[first + 1], w.ticket) {
                     w.invalid = Some(e.into());
                 }
                 let weight = seconds(dt) / seconds(w.ready - w.start);
@@ -384,12 +421,14 @@ impl AdsTiming {
                 }
                 // Validate endpoint pin range, but ignore PGA saturation
                 // of intermediate values: only the conversion mean is coded.
-                if let Err(e) = channel.sample_pins(
-                    nodes[first].output_v(),
-                    nodes[first + 1].output_v(),
-                    w.ticket,
-                ) {
-                    w.invalid = Some(e.into());
+                if known[phase] {
+                    if let Err(e) = channel.sample_pins(
+                        nodes[first].output_v(),
+                        nodes[first + 1].output_v(),
+                        w.ticket,
+                    ) {
+                        w.invalid = Some(e.into());
+                    }
                 }
                 if stop == w.ready {
                     let value = match w.invalid {
@@ -416,9 +455,25 @@ impl AdsTiming {
             now = stop;
         }
         self.nodes = nodes;
+        self.known = known;
         self.slot = slot;
         self.now = now;
         Ok(alert)
+    }
+
+    /// Reinitialize one phase's filter history using externally established
+    /// capacitor voltages. Only allowed with no outstanding conversion.
+    ///
+    /// # Errors
+    /// Unsupported channel or converter not idle.
+    pub fn reset_phase(&mut self, channel: Channel, nodes: [RcNode; 2]) -> Result<(), TimingError> {
+        let phase = phase_index(channel)?;
+        if !matches!(self.slot, Slot::Idle) {
+            return Err(TimingError::Busy);
+        }
+        self.nodes[2 * phase..2 * phase + 2].copy_from_slice(&nodes);
+        self.known[phase] = true;
+        Ok(())
     }
 
     /// Read and publish the completed conversion at the current virtual time.

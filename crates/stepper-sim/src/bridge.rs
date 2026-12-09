@@ -5,7 +5,7 @@
 mod coast;
 mod power;
 
-pub use power::{BridgeModel, BusModel, Energy, PoweredMotor, PoweredState, Source};
+pub use power::{BrakeRail, BridgeModel, BusModel, Energy, PoweredMotor, PoweredState, Source};
 
 use crate::{Error, Load, Motor};
 pub use coast::Diodes;
