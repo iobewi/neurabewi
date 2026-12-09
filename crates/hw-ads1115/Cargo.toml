@@ -1,0 +1,17 @@
+[package]
+name = "hw-ads1115"
+description = "Driver ADS1115 single-shot déclenché, fin de conversion sur ALERT/RDY, sans polling I²C."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+embedded-hal.workspace = true
+
+[dev-dependencies]
+embedded-hal-mock.workspace = true
+
+[lints]
+workspace = true
