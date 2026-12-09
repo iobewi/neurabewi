@@ -327,8 +327,11 @@ impl AdsTiming {
     /// # Errors
     /// Invalid bounds, nonzero time or non-idle converter.
     pub fn with_pin_monitor(mut self, limits: PinLimits) -> Result<Self, TimingError> {
-        if self.now != 0 || !self.is_idle() || !limits.min_v.is_finite()
-            || !limits.max_v.is_finite() || limits.min_v >= limits.max_v
+        if self.now != 0
+            || !self.is_idle()
+            || !limits.min_v.is_finite()
+            || !limits.max_v.is_finite()
+            || limits.min_v >= limits.max_v
         {
             return Err(TimingError::Configuration);
         }
@@ -521,7 +524,13 @@ impl AdsTiming {
         }
         if let Some(limits) = self.pin_limits {
             for i in 0..4 {
-                self.pin_stats[i].record(limits, initial[i], nodes[i].output_v(), dt_s, known[i / 2]);
+                self.pin_stats[i].record(
+                    limits,
+                    initial[i],
+                    nodes[i].output_v(),
+                    dt_s,
+                    known[i / 2],
+                );
             }
         }
         if let Slot::Converting(mut w) = slot {

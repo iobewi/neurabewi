@@ -359,7 +359,6 @@ impl<'a> Bench<'a> {
         self.ads.pin_stats()
     }
 
-
     /// Independent acquisition diagnostics.
     #[must_use]
     pub fn diagnostics(&self) -> Diagnostics {

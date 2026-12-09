@@ -4,15 +4,15 @@ use hw_hr8833::{Decay, Direction, Duty, Excitation};
 use hw_ina240::{CurrentSense, Gain};
 use hw_ntc::{Arm, NtcTable, Point, SensorDivider};
 use hw_rc_divider::RcDivider;
+use stepper_sim::Load;
 use stepper_sim::autonomous::{CaseThermal, nominal_nema17};
 use stepper_sim::bench::{Bench, BenchConfig, ChildCommand, Environment, Schedule};
 use stepper_sim::bridge::{BrakeRail, BridgeModel, BusModel, Diodes, PoweredMotor, Source};
+use stepper_sim::monitoring::PinLimits;
 use stepper_sim::sensors::physical::{
     BusChannel, CurrentChannel, NtcModel, PhaseVoltage, RcNode, SarAdc, TemperatureChannel,
 };
-use stepper_sim::monitoring::PinLimits;
 use stepper_sim::sensors::timing::{AdsTiming, PointTiming};
-use stepper_sim::Load;
 
 const PERIOD: u64 = 50_000;
 const DIVIDER: RcDivider = RcDivider {
@@ -73,7 +73,11 @@ fn plant(angle: f64, scale: f64) -> PoweredMotor {
         },
     )
     .unwrap()
-    .with_case_thermal(CaseThermal { capacity_j_k: 10.0, resistance_k_w: 4.0 }).unwrap()
+    .with_case_thermal(CaseThermal {
+        capacity_j_k: 10.0,
+        resistance_k_w: 4.0,
+    })
+    .unwrap()
 }
 
 fn ads() -> AdsTiming {
@@ -133,8 +137,10 @@ fn config() -> BenchConfig<'static> {
     }
 }
 
-
-const LIMITS: PinLimits = PinLimits { min_v: -0.3, max_v: 3.6 };
+const LIMITS: PinLimits = PinLimits {
+    min_v: -0.3,
+    max_v: 3.6,
+};
 
 #[test]
 fn unselected_and_idle_pins_are_monitored_without_changing_conversion() {
@@ -146,7 +152,10 @@ fn unselected_and_idle_pins_are_monitored_without_changing_conversion() {
     let b = observed.start(Channel::Diff01, ADS).unwrap();
     let ready = plain.ready_at().unwrap();
     let terminals = [0.0, 0.0, -3.0, 0.0];
-    assert_eq!(plain.advance_to(ready, terminals), observed.advance_to(ready, terminals));
+    assert_eq!(
+        plain.advance_to(ready, terminals),
+        observed.advance_to(ready, terminals)
+    );
     assert_eq!(plain.read(a), observed.read(b));
     let stats = observed.pin_stats().unwrap();
     assert_eq!(stats[2].excursions, 1);
@@ -160,23 +169,45 @@ fn unselected_and_idle_pins_are_monitored_without_changing_conversion() {
 #[test]
 fn unknown_history_and_failed_advance_are_distinct() {
     let mut converter = ads().with_pin_monitor(LIMITS).unwrap();
-    converter.advance_optional(5000, [None, Some([0.0; 2])]).unwrap();
+    converter
+        .advance_optional(5000, [None, Some([0.0; 2])])
+        .unwrap();
     let before = converter.pin_stats().unwrap();
     assert!(before[0].min_v.is_none());
     assert!(before[0].unknown_s > 0.0);
     assert_eq!(before[0].excursions, 0);
-    assert!(converter.advance_to(10000, [0.0, 0.0, f64::NAN, 0.0]).is_err());
+    assert!(
+        converter
+            .advance_to(10000, [0.0, 0.0, f64::NAN, 0.0])
+            .is_err()
+    );
     assert_eq!(converter.pin_stats().unwrap(), before);
     assert_eq!(converter.now(), 5000);
-    converter.reset_phase(Channel::Diff01, [RcNode::new(DIVIDER, 0.0).unwrap(); 2]).unwrap();
+    converter
+        .reset_phase(Channel::Diff01, [RcNode::new(DIVIDER, 0.0).unwrap(); 2])
+        .unwrap();
     converter.advance_to(10000, [0.0; 4]).unwrap();
     assert!(converter.pin_stats().unwrap()[0].min_v.is_some());
 }
 
 #[test]
 fn invalid_monitor_configuration_is_rejected() {
-    assert!(ads().with_pin_monitor(PinLimits { min_v: f64::NAN, ..LIMITS }).is_err());
-    assert!(ads().with_pin_monitor(PinLimits { min_v: 4.0, ..LIMITS }).is_err());
+    assert!(
+        ads()
+            .with_pin_monitor(PinLimits {
+                min_v: f64::NAN,
+                ..LIMITS
+            })
+            .is_err()
+    );
+    assert!(
+        ads()
+            .with_pin_monitor(PinLimits {
+                min_v: 4.0,
+                ..LIMITS
+            })
+            .is_err()
+    );
 }
 
 // Fixed integer generator, independent of platform RNG and wall clock.
@@ -190,8 +221,16 @@ fn excitation(bits: u64) -> Excitation {
         0 => Excitation::Coast,
         1 => Excitation::Brake,
         _ => Excitation::Pwm {
-            direction: if bits & 8 == 0 { Direction::Forward } else { Direction::Reverse },
-            decay: if bits & 16 == 0 { Decay::Slow } else { Decay::Fast },
+            direction: if bits & 8 == 0 {
+                Direction::Forward
+            } else {
+                Direction::Reverse
+            },
+            decay: if bits & 16 == 0 {
+                Decay::Slow
+            } else {
+                Decay::Fast
+            },
             duty: Duty(u16::try_from((bits >> 32) & 32767).unwrap()),
         },
     }
@@ -201,33 +240,71 @@ fn campaign(cycles: u32, scale: f64, seed: u64) {
     let motor = plant(0.002, scale);
     let converter = ads().with_floating_dividers().unwrap();
     let mut plain = Bench::new(motor.clone(), converter.clone(), config()).unwrap();
-    let mut observed = Bench::new(motor, converter.with_pin_monitor(LIMITS).unwrap(), config()).unwrap();
+    let mut observed =
+        Bench::new(motor, converter.with_pin_monitor(LIMITS).unwrap(), config()).unwrap();
     let mut rng = seed;
-    let mut command = ChildCommand { a: Excitation::Coast, b: Excitation::Coast };
+    let mut command = ChildCommand {
+        a: Excitation::Coast,
+        b: Excitation::Coast,
+    };
     let mut load = Load::default();
     for cycle in 0..cycles {
         if cycle % 20 == 0 {
-            command = ChildCommand { a: excitation(next(&mut rng)), b: excitation(next(&mut rng)) };
+            command = ChildCommand {
+                a: excitation(next(&mut rng)),
+                b: excitation(next(&mut rng)),
+            };
             let torque = i32::try_from((next(&mut rng) >> 32) % 2001).unwrap() - 1000;
-            load = Load { parent_torque_nm: f64::from(torque) * 1e-6, gravity_nm: 0.001 };
+            load = Load {
+                parent_torque_nm: f64::from(torque) * 1e-6,
+                gravity_nm: 0.001,
+            };
         }
-        plain.run_cycle(command, load, Environment::default()).unwrap();
-        observed.run_cycle(command, load, Environment::default()).unwrap();
+        plain
+            .run_cycle(command, load, Environment::default())
+            .unwrap();
+        observed
+            .run_cycle(command, load, Environment::default())
+            .unwrap();
         assert_eq!(plain.child_frame(), observed.child_frame());
         assert_eq!(plain.parent_frame(), observed.parent_frame());
         let a = plain.observe();
         let b = observed.observe();
         assert_eq!(
-            [a.motor.angle_rad, a.motor.velocity_rad_s, a.motor.current_a, a.motor.current_b,
-             a.motor.temperature_c, a.case_temperature_c.unwrap(), a.bus_voltage_v,
-             a.energy.source_work_j, a.energy.bus_returned_j].map(f64::to_bits),
-            [b.motor.angle_rad, b.motor.velocity_rad_s, b.motor.current_a, b.motor.current_b,
-             b.motor.temperature_c, b.case_temperature_c.unwrap(), b.bus_voltage_v,
-             b.energy.source_work_j, b.energy.bus_returned_j].map(f64::to_bits)
+            [
+                a.motor.angle_rad,
+                a.motor.velocity_rad_s,
+                a.motor.current_a,
+                a.motor.current_b,
+                a.motor.temperature_c,
+                a.case_temperature_c.unwrap(),
+                a.bus_voltage_v,
+                a.energy.source_work_j,
+                a.energy.bus_returned_j
+            ]
+            .map(f64::to_bits),
+            [
+                b.motor.angle_rad,
+                b.motor.velocity_rad_s,
+                b.motor.current_a,
+                b.motor.current_b,
+                b.motor.temperature_c,
+                b.case_temperature_c.unwrap(),
+                b.bus_voltage_v,
+                b.energy.source_work_j,
+                b.energy.bus_returned_j
+            ]
+            .map(f64::to_bits)
         );
         assert_eq!(observed.child_frame().now, u64::from(cycle + 1) * PERIOD);
     }
-    assert!(observed.pin_stats().unwrap().iter().all(|p| p.min_v.is_some() && p.max_v.is_some()));
+    assert!(
+        observed
+            .pin_stats()
+            .unwrap()
+            .iter()
+            .all(|p| p.min_v.is_some() && p.max_v.is_some())
+    );
 }
 
 #[test]
