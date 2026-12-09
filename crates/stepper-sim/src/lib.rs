@@ -163,7 +163,7 @@ impl Motor {
     /// # Errors
     ///
     /// [`Error::InvalidParameters`] if `params` is invalid, and
-    /// [`Error::InvalidInitialAngle`] if the angle is non-finite or outside ±10⁸ rad.
+    /// [`Error::InvalidInitialAngle`] if the angle is non-finite or outside ±1000 rad.
     pub fn new(params: Parameters, initial_angle_rad: f64) -> Result<Self, Error> {
         if !params.valid() {
             return Err(Error::InvalidParameters);

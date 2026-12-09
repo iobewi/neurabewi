@@ -192,26 +192,21 @@ fn rejects_unrepresentable_static_products() {
 }
 
 #[test]
-fn lost_angular_increment_rejects_transactionally() {
+fn rejects_large_unwrapped_initial_angle() {
+    assert!(matches!(
+        Motor::new(Parameters::experimental(), 99_999_999.0),
+        Err(Error::InvalidInitialAngle)
+    ));
+}
+
+#[test]
+fn phase_b_equilibrium_accepts_roundoff() {
     let mut p = Parameters::experimental();
-    p.max_substep_s = 1e-6;
     p.detent_torque_nm = 0.0;
-    p.viscous_nm_s = 0.0;
-    p.torque_constant = 1e-12;
-    let mut m = Motor::new(p, 99_999_999.0).unwrap();
-    let before = m.observe();
-    let load = Load {
-        parent_torque_nm: 0.005,
-        gravity_nm: 0.0,
-    };
-    assert_eq!(
-        m.step(Drive::default(), load, 1e-6),
-        Err(Error::NumericalFailure)
-    );
-    assert_eq!(m.observe().time_s.to_bits(), before.time_s.to_bits());
-    assert_eq!(m.observe().angle_rad.to_bits(), before.angle_rad.to_bits());
-    assert_eq!(
-        m.observe().velocity_rad_s.to_bits(),
-        before.velocity_rad_s.to_bits()
-    );
+    let angle = std::f64::consts::FRAC_PI_2 / f64::from(p.electrical_cycles_per_rev);
+    let mut m = Motor::new(p, angle).unwrap();
+    m.step(Drive { a: 0, b: 16384 }, Load::default(), 0.01)
+        .unwrap();
+    assert!((m.observe().angle_rad - angle).abs() < 1e-12);
+    assert!(m.observe().velocity_rad_s.abs() < 1e-9);
 }

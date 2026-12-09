@@ -2,8 +2,9 @@
 //! Local scale guard is deliberately conservative, not a global stability proof.
 use crate::{Error, Load, Parameters, State, electrical, mechanical, thermal};
 
-/// Limit unwrapped angle before loss of useful mechanical resolution.
-pub(crate) const MAX_ANGLE_RAD: f64 = 1e8;
+/// Supported unwrapped angle range for the finite-duration actuator lab.
+/// Beyond this range, use a separate turn counter rather than a larger float.
+pub(crate) const MAX_ANGLE_RAD: f64 = 1e3;
 const MAX_SCALE: f64 = 0.1;
 
 pub(crate) fn static_envelope(p: &Parameters) -> bool {
@@ -115,12 +116,6 @@ pub(crate) fn advance(p: &Parameters, mut s: State, load: Load, h: f64) -> Resul
     let k4 = plant.derivative(shifted(x, k3, h))?;
     let next: Vector =
         std::array::from_fn(|i| x[i] + (h / 6.0) * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
-    // A nonzero net angular increment must not vanish in the unwrapped
-    // representation. Reject instead of silently freezing a moving rotor.
-    let angular_increment = (h / 6.0) * (k1[2] + 2.0 * k2[2] + 2.0 * k3[2] + k4[2]);
-    if angular_increment != 0.0 && next[2] == x[2] {
-        return Err(Error::NumericalFailure);
-    }
     // Validate the final state as well as the four stage states.
     plant.derivative(next)?;
     let [ia, ib, angle, omega, temperature] = next;

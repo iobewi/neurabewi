@@ -47,9 +47,12 @@ For 50 electrical cycles/rev, the speed guard alone gives 200 rad/s at 10 µs;
 other guards may be more restrictive. Static coupling and thermal products
 must be normal finite floating-point values; extreme parameters that cannot
 be represented reliably are rejected at construction.
-The unwrapped angle is limited to ±10^8 rad; a nonzero net angular increment
-that rounds away is rejected transactionally. This is not a guarantee of
-arbitrary-angle precision. Use realistic starting angles and durations.
+The supported unwrapped angle range is ±1000 rad (about 159 revolutions in
+either direction). This explicit finite-duration lab restriction excludes the
+large-angle counterexample without rejecting small increments at equilibria.
+Ordinary floating-point rounding is allowed; this is not a guarantee that
+arbitrarily small angular increments are represented. Longer continuous
+rotation experiments will require a bounded angle and separate turn counter.
 These are conservative local numerical guards, not a proof of global
 stability or a physical safety limit. A rejected step leaves the state intact.
 
