@@ -3,6 +3,7 @@
 //! No privileged motor state, wall-clock time, or controller is used here.
 
 use super::physical::{PhaseSample, PhaseVoltage, RcNode, SensorError};
+use crate::monitoring::{PinLimits, PinStats};
 use hw_ads1115::{Channel, Config, Ticket};
 use hw_hr8833::{Drive, Excitation};
 
@@ -280,6 +281,8 @@ pub struct AdsTiming {
     channels: [PhaseVoltage; 2],
     known: [bool; 2],
     autonomous_floating: bool,
+    pin_limits: Option<PinLimits>,
+    pin_stats: [PinStats; 4],
     next_seq: u32,
     slot: Slot,
 }
@@ -294,6 +297,8 @@ impl AdsTiming {
             channels,
             known: [true; 2],
             autonomous_floating: false,
+            pin_limits: None,
+            pin_stats: [PinStats::default(); 4],
             next_seq: 0,
             slot: Slot::Idle,
         }
@@ -314,6 +319,27 @@ impl AdsTiming {
         }
         self.autonomous_floating = true;
         Ok(self)
+    }
+
+    /// Enable observer-only pin monitoring before advancing the converter.
+    /// No conversion validity or analog state is changed by monitoring.
+    ///
+    /// # Errors
+    /// Invalid bounds, nonzero time or non-idle converter.
+    pub fn with_pin_monitor(mut self, limits: PinLimits) -> Result<Self, TimingError> {
+        if self.now != 0 || !self.is_idle() || !limits.min_v.is_finite()
+            || !limits.max_v.is_finite() || limits.min_v >= limits.max_v
+        {
+            return Err(TimingError::Configuration);
+        }
+        self.pin_limits = Some(limits);
+        Ok(self)
+    }
+
+    /// Privileged pin statistics, in A+, A-, B+, B- order.
+    #[must_use]
+    pub fn pin_stats(&self) -> Option<[PinStats; 4]> {
+        self.pin_limits.map(|_| self.pin_stats)
     }
 
     /// Current acquisition time.
@@ -493,12 +519,17 @@ impl AdsTiming {
                 known[phase] = false;
             }
         }
+        if let Some(limits) = self.pin_limits {
+            for i in 0..4 {
+                self.pin_stats[i].record(limits, initial[i], nodes[i].output_v(), dt_s, known[i / 2]);
+            }
+        }
         if let Slot::Converting(mut w) = slot {
             let phase = phase_index(w.ticket.channel)?;
             let first = phase * 2;
             let channel = self.channels[phase];
-            // RC trajectories are monotone on each held interval, so
-            // checking both endpoints also bounds every pin in between.
+            // Independent RC nodes are monotone on a held interval.
+            // Coupled floating nodes use endpoint checks as an approximation.
             if !known[phase] {
                 w.invalid = Some(TimingError::Unavailable);
             } else if let Err(e) = channel.sample_pins(initial[first], initial[first + 1], w.ticket)

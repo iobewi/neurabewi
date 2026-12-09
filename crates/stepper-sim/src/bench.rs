@@ -353,6 +353,13 @@ impl<'a> Bench<'a> {
         self.motor.observe()
     }
 
+    /// Observer-only analog pin statistics, if enabled at construction.
+    #[must_use]
+    pub fn pin_stats(&self) -> Option<[crate::monitoring::PinStats; 4]> {
+        self.ads.pin_stats()
+    }
+
+
     /// Independent acquisition diagnostics.
     #[must_use]
     pub fn diagnostics(&self) -> Diagnostics {

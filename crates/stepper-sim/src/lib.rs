@@ -8,6 +8,7 @@ pub mod bench;
 pub mod bridge;
 mod electrical;
 pub mod hardware;
+pub mod monitoring;
 mod integration;
 mod mechanical;
 pub mod sensors;
