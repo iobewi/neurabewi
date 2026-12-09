@@ -17,8 +17,22 @@
 //!    canal et le numéro de séquence de son déclenchement.
 //!
 //! Une seule conversion peut être en vol : [`Ads1115::start`] refuse d'en
-//! lancer une autre tant que la précédente n'a pas été lue ou explicitement
-//! abandonnée ([`Ads1115::abandon`], après le délai maximal).
+//! lancer une autre tant que la précédente n'a pas été lue.
+//!
+//! **Reprise après défaut.** Une écriture de démarrage en erreur I²C est
+//! incertaine : la puce peut avoir reçu l'ordre et convertir. Le driver passe
+//! alors en état désynchronisé ([`Error::Unsynchronized`]). Comme la puce
+//! ignore un déclenchement reçu pendant une conversion, la conversion
+//! incertaine pourrait sinon être lue sous le ticket suivant. La reprise est
+//! imposée en deux temps, quel que soit le défaut (déclenchement incertain,
+//! délai maximal dépassé, ALERT/RDY manqué) :
+//!
+//! 1. [`Ads1115::abandon`] rend le ticket à invalider ;
+//! 2. [`Ads1115::resync`] lit une fois le bit OS et ne rouvre les
+//!    déclenchements que si la puce ne convertit plus.
+//!
+//! Entre les deux, [`Ads1115::start`] et [`Ads1115::read`] répondent
+//! [`Error::ResyncRequired`] : l'ordre des appels ne peut pas être inversé.
 //!
 //! Canaux, pleine échelle et cadence sont choisis par l'intégration ;
 //! [`Config::default`] reprend les valeurs de mise sous tension de la puce.
@@ -247,6 +261,26 @@ pub enum Error<E> {
     Busy(Ticket),
     /// Aucune conversion en vol à lire.
     NothingPending,
+    /// Le déclenchement de ce ticket a échoué sur le bus : la puce peut être en
+    /// train de convertir. Abandonner ([`Ads1115::abandon`]) avant toute autre
+    /// opération.
+    Unsynchronized(Ticket),
+    /// Une conversion a été abandonnée : appeler [`Ads1115::resync`] jusqu'à
+    /// ce qu'il confirme la puce au repos.
+    ResyncRequired,
+}
+
+/// État de l'échange avec la puce.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Slot {
+    /// Aucune conversion en vol.
+    Idle,
+    /// Conversion déclenchée avec succès.
+    Pending(Ticket),
+    /// Déclenchement en erreur : conversion possible, non attribuable.
+    Unsynchronized(Ticket),
+    /// Conversion abandonnée : la puce peut encore convertir.
+    Resync,
 }
 
 mod reg {
@@ -263,7 +297,7 @@ pub struct Ads1115<I2C> {
     address: u8,
     config: Config,
     initialized: bool,
-    pending: Option<Ticket>,
+    slot: Slot,
     next_seq: u32,
 }
 
@@ -275,7 +309,7 @@ impl<I2C: I2c> Ads1115<I2C> {
             address: address as u8,
             config,
             initialized: false,
-            pending: None,
+            slot: Slot::Idle,
             next_seq: 0,
         }
     }
@@ -303,9 +337,20 @@ impl<I2C: I2c> Ads1115<I2C> {
         self.config = config;
     }
 
-    /// Conversion en vol, s'il y en a une.
+    /// Conversion déclenchée avec succès et non encore lue, s'il y en a une.
     pub const fn pending(&self) -> Option<Ticket> {
-        self.pending
+        match self.slot {
+            Slot::Pending(t) => Some(t),
+            _ => None,
+        }
+    }
+
+    /// Ticket d'un déclenchement incertain non encore abandonné.
+    pub const fn unsynchronized(&self) -> Option<Ticket> {
+        match self.slot {
+            Slot::Unsynchronized(t) => Some(t),
+            _ => None,
+        }
     }
 
     /// Mot de configuration écrit pour un déclenchement sur `channel`.
@@ -324,22 +369,31 @@ impl<I2C: I2c> Ads1115<I2C> {
     /// # Errors
     ///
     /// [`Error::NotInitialized`], [`Error::Busy`] si une conversion est en vol,
-    /// ou erreur I²C (aucune conversion n'est alors considérée en vol).
+    /// [`Error::Unsynchronized`] tant qu'un déclenchement incertain n'est pas
+    /// abandonné, [`Error::ResyncRequired`] après un abandon non suivi d'une
+    /// resynchronisation réussie, ou erreur I²C : le déclenchement devient
+    /// alors incertain et le driver passe en état désynchronisé.
     pub fn start(&mut self, channel: Channel) -> Result<Ticket, Error<I2C::Error>> {
         if !self.initialized {
             return Err(Error::NotInitialized);
         }
-        if let Some(t) = self.pending {
-            return Err(Error::Busy(t));
+        match self.slot {
+            Slot::Idle => {}
+            Slot::Pending(t) => return Err(Error::Busy(t)),
+            Slot::Unsynchronized(t) => return Err(Error::Unsynchronized(t)),
+            Slot::Resync => return Err(Error::ResyncRequired),
         }
-        self.write_reg(reg::CONFIG, self.config_word(channel))?;
         let ticket = Ticket {
             channel,
             seq: self.next_seq,
             pga: self.config.pga,
         };
         self.next_seq = self.next_seq.wrapping_add(1);
-        self.pending = Some(ticket);
+        if let Err(e) = self.write_reg(reg::CONFIG, self.config_word(channel)) {
+            self.slot = Slot::Unsynchronized(ticket);
+            return Err(e);
+        }
+        self.slot = Slot::Pending(ticket);
         Ok(ticket)
     }
 
@@ -349,30 +403,69 @@ impl<I2C: I2c> Ads1115<I2C> {
     ///
     /// # Errors
     ///
-    /// [`Error::NothingPending`], ou erreur I²C (la conversion reste alors en
-    /// vol : relire, ou l'abandonner).
+    /// [`Error::NothingPending`], [`Error::Unsynchronized`],
+    /// [`Error::ResyncRequired`], ou erreur I²C
+    /// (la conversion reste alors en vol : relire, ou l'abandonner).
     pub fn read(&mut self) -> Result<Conversion, Error<I2C::Error>> {
-        let ticket = self.pending.ok_or(Error::NothingPending)?;
+        let ticket = match self.slot {
+            Slot::Pending(t) => t,
+            Slot::Idle => return Err(Error::NothingPending),
+            Slot::Unsynchronized(t) => return Err(Error::Unsynchronized(t)),
+            Slot::Resync => return Err(Error::ResyncRequired),
+        };
         let mut buf = [0u8; 2];
         self.i2c
             .write_read(self.address, &[reg::CONVERSION], &mut buf)
             .map_err(Error::I2c)?;
-        self.pending = None;
+        self.slot = Slot::Idle;
         Ok(Conversion {
             ticket,
             raw: i16::from_be_bytes(buf),
         })
     }
 
-    /// Abandonne la conversion en vol (délai maximal dépassé, événement
-    /// ALERT/RDY manqué) et rend son ticket pour invalidation.
+    /// Abandonne la conversion en vol ou le déclenchement incertain (délai
+    /// maximal dépassé, événement ALERT/RDY manqué, erreur de bus) et rend
+    /// son ticket pour invalidation.
     ///
-    /// Si la conversion n'était pas réellement terminée, un nouveau
-    /// déclenchement écrit pendant celle-ci ne la redémarre pas : attendre au
-    /// moins une [`DataRate::nominal_conversion_us`] (avec marge) avant
-    /// [`Self::start`].
+    /// La puce peut encore convertir : les déclenchements restent fermés
+    /// ([`Error::ResyncRequired`]) jusqu'à ce que [`Self::resync`] confirme
+    /// qu'elle est au repos. Sans conversion en vol, ne fait rien.
     pub const fn abandon(&mut self) -> Option<Ticket> {
-        self.pending.take()
+        match self.slot {
+            Slot::Idle | Slot::Resync => None,
+            Slot::Pending(t) | Slot::Unsynchronized(t) => {
+                self.slot = Slot::Resync;
+                Some(t)
+            }
+        }
+    }
+
+    /// Lit une fois le bit OS du registre de configuration et rend `true` si
+    /// la puce ne convertit pas. Après un [`Self::abandon`], une réponse
+    /// `true` rouvre les déclenchements ; sinon, réessayer plus tard (au
+    /// moins une [`DataRate::nominal_conversion_us`] avec marge). Réservé à
+    /// la reprise après défaut, pas à l'attente nominale d'une conversion.
+    /// Sans effet sur une conversion en vol ou désynchronisée non abandonnée.
+    ///
+    /// # Errors
+    ///
+    /// Erreur I²C (l'état reste inchangé).
+    pub fn resync(&mut self) -> Result<bool, Error<I2C::Error>> {
+        let mut buf = [0u8; 2];
+        self.i2c
+            .write_read(self.address, &[reg::CONFIG], &mut buf)
+            .map_err(Error::I2c)?;
+        let idle = buf[0] & 0x80 != 0;
+        if idle && matches!(self.slot, Slot::Resync) {
+            self.slot = Slot::Idle;
+        }
+        Ok(idle)
+    }
+
+    /// `true` si un abandon attend une resynchronisation réussie.
+    pub const fn resync_required(&self) -> bool {
+        matches!(self.slot, Slot::Resync)
     }
 
     /// Rend le bus.

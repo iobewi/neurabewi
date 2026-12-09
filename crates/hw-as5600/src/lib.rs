@@ -105,35 +105,41 @@ impl<I2C: I2c> Encoder<I2C> {
 /// Échantillon suivi.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Sample {
-    /// Position multi-tours accumulée, en codes (4096 par tour).
-    pub position: i64,
+    /// Position multi-tours accumulée, en codes (4096 par tour), ou `None`
+    /// si la référence multi-tours est perdue (voir [`AngleTracker`]).
+    pub position: Option<i64>,
     /// Variation depuis l'échantillon précédent, en codes, dans [−2047, 2048].
     pub delta: i16,
-    /// `false` si `|delta|` dépasse le maximum plausible configuré : le sens
-    /// du franchissement est alors ambigu (sous-échantillonnage).
+    /// `false` si `|delta|` dépasse le maximum plausible configuré pour cet
+    /// échantillon : le sens du franchissement est alors ambigu.
     pub plausible: bool,
 }
 
 /// Suivi multi-tours par chemin le plus court entre deux lectures.
 ///
 /// Valide tant que le rotor parcourt moins d'un demi-tour entre deux
-/// échantillons ; `max_plausible_delta` permet de signaler les échantillons
-/// suspects bien avant cette limite.
+/// échantillons. Dès qu'une variation dépasse `max_plausible_delta`, le nombre
+/// de tours peut être faux : la position devient **invalide** (`None`) et le
+/// reste, même si les variations suivantes redeviennent plausibles, jusqu'à
+/// une nouvelle référence ([`Self::set_reference`] ou [`Self::reset`]).
+/// Seul l'angle dans le tour reste exploitable entre-temps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AngleTracker {
     last: Option<u16>,
     position: i64,
+    valid: bool,
     max_plausible_delta: u16,
 }
 
 impl AngleTracker {
     /// Nouveau suivi ; la première lecture définit la position initiale
-    /// (dans [0, 4095]).
+    /// (dans [0, 4095]), sauf référence fixée avant par [`Self::set_reference`].
     #[must_use]
     pub const fn new(max_plausible_delta: u16) -> Self {
         Self {
             last: None,
             position: 0,
+            valid: true,
             max_plausible_delta,
         }
     }
@@ -144,8 +150,9 @@ impl AngleTracker {
         let Some(last) = self.last else {
             self.last = Some(raw);
             self.position = i64::from(raw);
+            self.valid = true;
             return Sample {
-                position: self.position,
+                position: Some(self.position),
                 delta: 0,
                 plausible: true,
             };
@@ -156,37 +163,64 @@ impl AngleTracker {
         if delta > 2048 {
             delta -= 4096;
         }
+        let plausible = delta.unsigned_abs() <= self.max_plausible_delta;
+        self.valid &= plausible;
         self.last = Some(raw);
         self.position += i64::from(delta);
         Sample {
-            position: self.position,
+            position: self.position(),
             delta,
-            plausible: delta.unsigned_abs() <= self.max_plausible_delta,
+            plausible,
         }
     }
 
-    /// Position accumulée, en codes.
+    /// Position accumulée, en codes, ou `None` si la référence est perdue.
     #[must_use]
-    pub const fn position(&self) -> i64 {
-        self.position
+    pub const fn position(&self) -> Option<i64> {
+        if self.valid && self.last.is_some() {
+            Some(self.position)
+        } else {
+            None
+        }
     }
 
-    /// Oublie l'historique (perte de référence, aimant absent…).
+    /// Établit une nouvelle référence : la lecture `raw` correspond à la
+    /// position absolue `position` (codes). Rend la position valide.
+    pub fn set_reference(&mut self, raw: u16, position: i64) {
+        self.last = Some(raw & 0x0FFF);
+        self.position = position;
+        self.valid = true;
+    }
+
+    /// Oublie l'historique : la prochaine lecture redéfinit la position dans
+    /// [0, 4095] (perte de référence, aimant absent…).
     pub const fn reset(&mut self) {
         self.last = None;
         self.position = 0;
+        self.valid = true;
     }
 }
 
-/// Codes → millidegrés (arrondi vers zéro).
+/// Codes → millidegrés (arrondi vers zéro), saturé à `i64`.
 #[must_use]
 pub const fn codes_to_mdeg(codes: i64) -> i64 {
-    codes * 360_000 / CODES_PER_REV
+    saturate_i64(codes as i128 * 360_000 / CODES_PER_REV as i128)
 }
 
 /// Codes → centièmes de pas moteur, pour `steps_per_rev` pas par tour
-/// (avec 200 pas par tour, 1 pas = 20,48 codes).
+/// (avec 200 pas par tour, 1 pas = 20,48 codes), saturé à `i64`.
 #[must_use]
 pub const fn codes_to_centisteps(codes: i64, steps_per_rev: u32) -> i64 {
-    codes * steps_per_rev as i64 * 100 / CODES_PER_REV
+    saturate_i64(codes as i128 * steps_per_rev as i128 * 100 / CODES_PER_REV as i128)
+}
+
+#[allow(clippy::cast_possible_truncation)] // borné juste avant
+const fn saturate_i64(v: i128) -> i64 {
+    if v > i64::MAX as i128 {
+        i64::MAX
+    } else if v < i64::MIN as i128 {
+        i64::MIN
+    } else {
+        v as i64
+    }
 }

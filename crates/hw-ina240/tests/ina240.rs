@@ -62,3 +62,12 @@ fn shunt_loss() {
     assert_eq!(S.shunt_loss_uw(1_500_000), 56_250);
     assert_eq!(S.shunt_loss_uw(-1_500_000), 56_250);
 }
+
+/// Valeurs extrêmes : sortie saturée sans débordement intermédiaire.
+#[test]
+fn extremes_saturate() {
+    let s = CurrentSense::new(Gain::A4, u32::MAX, 0);
+    assert_eq!(s.output_uv(i32::MAX), i32::MAX);
+    assert_eq!(s.output_uv(i32::MIN), i32::MIN);
+    assert_eq!(s.current_ua(i32::MAX), 2_500);
+}

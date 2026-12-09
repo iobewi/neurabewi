@@ -16,7 +16,7 @@
 //! Aucune thermistance ni montage n'est codé : la courbe (table relevée ou
 //! issue de la fiche) et le pont (bras de la NTC, polarisation, alimentation,
 //! condensateur) sont fournis par l'intégration. Avec la fonctionnalité `beta`,
-//! [`beta::fill_table`] génère une table à partir de R25 et B.
+//! `beta::fill_table` génère une table à partir de R25 et B.
 //!
 //! Une lecture hors plage (circuit ouvert, court-circuit, hors table) est
 //! signalée : c'est à l'appelant de la traiter comme un défaut.

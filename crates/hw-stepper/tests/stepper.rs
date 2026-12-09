@@ -80,3 +80,27 @@ fn time_constant_and_losses() {
     assert_eq!(M.time_constant_us(SERIES), 1_593);
     assert_eq!(M.copper_loss_mw(1_500), 6_075);
 }
+
+/// Descriptions invalides ou extrêmes : aucune panique.
+#[test]
+fn extremes_do_not_panic() {
+    let zero = StepperMotor {
+        phases: 0,
+        steps_per_rev: 0,
+        ..M
+    };
+    assert_eq!(zero.step_angle_mdeg(), 0);
+    assert_eq!(zero.microstep_angle_udeg(0), 0);
+    assert_eq!(zero.electrical_cycles_per_rev(), 0);
+    let big = StepperMotor {
+        phase: PhaseWinding {
+            resistance_mohm: u32::MAX,
+            inductance_uh: u32::MAX,
+            rated_current_ma: u32::MAX,
+        },
+        ..M
+    };
+    assert_eq!(big.copper_loss_mw(u32::MAX), u32::MAX);
+    assert_eq!(big.supply_for_rated_current_mv(u32::MAX), u32::MAX);
+    assert_eq!(M.microstep_angle_udeg(u32::MAX), 0);
+}

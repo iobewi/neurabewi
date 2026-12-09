@@ -128,14 +128,26 @@ impl StepperMotor {
 
     /// Angle d'un pas entier, en millidegrés (arrondi vers zéro).
     #[must_use]
+    ///
+    /// Rend 0 si `steps_per_rev` est nul (description invalide).
     pub const fn step_angle_mdeg(&self) -> u32 {
+        if self.steps_per_rev == 0 {
+            return 0;
+        }
         360_000 / self.steps_per_rev
     }
 
     /// Angle d'un micro-pas pour `microsteps` micro-pas par pas, en µdeg.
     #[must_use]
+    ///
+    /// Rend 0 si le nombre de pas ou de micro-pas est nul.
+    #[allow(clippy::cast_possible_truncation)] // <= 360 000 000
     pub const fn microstep_angle_udeg(&self, microsteps: u32) -> u32 {
-        360_000_000 / (self.steps_per_rev * microsteps)
+        let n = self.steps_per_rev as u64 * microsteps as u64;
+        if n == 0 {
+            return 0;
+        }
+        (360_000_000 / n) as u32
     }
 
     /// Pas entiers par cycle électrique (`2 × phases`).
@@ -147,8 +159,14 @@ impl StepperMotor {
     /// Cycles électriques par tour (paires de pôles du rotor pour un hybride
     /// deux phases : 200 pas → 50).
     #[must_use]
+    ///
+    /// Rend 0 si `phases` est nul (description invalide).
     pub const fn electrical_cycles_per_rev(&self) -> u32 {
-        self.steps_per_rev / self.steps_per_electrical_cycle()
+        let per_cycle = self.steps_per_electrical_cycle();
+        if per_cycle == 0 {
+            return 0;
+        }
+        self.steps_per_rev / per_cycle
     }
 
     /// Tension nominale par phase : valeur annoncée, sinon R × I.
@@ -179,8 +197,8 @@ impl StepperMotor {
     /// `series_mohm` en série, en mV.
     #[must_use]
     pub const fn supply_for_rated_current_mv(&self, series_mohm: u32) -> u32 {
-        let r = self.phase.resistance_mohm as u64 + series_mohm as u64;
-        clamp_u32(self.phase.rated_current_ma as u64 * r / 1_000)
+        let r = self.phase.resistance_mohm as u128 + series_mohm as u128;
+        clamp_u32_128(self.phase.rated_current_ma as u128 * r / 1_000)
     }
 
     /// Constante de temps électrique L / R d'une phase, en µs, avec
@@ -198,9 +216,18 @@ impl StepperMotor {
     /// Pertes cuivre d'une phase parcourue par `current_ma`, en mW (I² × R).
     #[must_use]
     pub const fn copper_loss_mw(&self, current_ma: u32) -> u32 {
-        let i = current_ma as u64;
-        // mA² × mΩ = nW → / 1e6 pour des mW
-        clamp_u32(i * i * self.phase.resistance_mohm as u64 / 1_000_000)
+        let i = current_ma as u128;
+        // mA² × mΩ = nW → / 1e6 pour des mW (128 bits : dépasse 64 bits).
+        clamp_u32_128(i * i * self.phase.resistance_mohm as u128 / 1_000_000)
+    }
+}
+
+#[allow(clippy::cast_possible_truncation)] // borné : valeur saturée juste avant
+const fn clamp_u32_128(v: u128) -> u32 {
+    if v > u32::MAX as u128 {
+        u32::MAX
+    } else {
+        v as u32
     }
 }
 

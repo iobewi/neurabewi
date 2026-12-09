@@ -29,11 +29,15 @@
 //! thermique) ne protège pas la charge. nSLEEP / nFAULT ne sont pas gérés.
 //!
 //! Les deux entrées sont écrites séparément : une transition traverse un état
-//! intermédiaire pendant la durée d'écriture d'une sortie. L'ordre retenu
-//! (descendre avant de monter) fait passer une inversion de sens par
-//! [`Drive::Coast`], jamais par [`Drive::Brake`]. En sortie de [`Drive::Brake`],
-//! l'état intermédiaire est une brève excitation : si cela compte, utiliser une
-//! commande matérielle simultanée des deux broches côté intégration.
+//! intermédiaire pendant la durée d'une écriture. [`write_order`] choisit
+//! l'ordre qui évite toute excitation en sens opposé au départ et à l'arrivée
+//! (une inversion passe par la roue libre ; une sortie de décroissance lente
+//! descend d'abord le canal modulé). Seules les transitions roue libre ↔
+//! freinage imposent une brève excitation : si cela compte, utiliser une
+//! commande matérielle simultanée des deux broches côté intégration. Après une
+//! écriture en erreur, l'état est déclaré inconnu (`state() == None`) ; la
+//! commande suivante repasse d'abord par la roue libre pour retrouver un état
+//! connu, sauf si c'est elle qui est demandée.
 
 #![no_std]
 
@@ -72,7 +76,7 @@ impl Drive {
 pub struct HBridge<IN1, IN2> {
     in1: IN1,
     in2: IN2,
-    state: Drive,
+    state: Option<Drive>,
 }
 
 impl<IN1, IN2, E> HBridge<IN1, IN2>
@@ -91,38 +95,47 @@ where
         Ok(Self {
             in1,
             in2,
-            state: Drive::Coast,
+            state: Some(Drive::Coast),
         })
     }
 
-    /// Dernier état appliqué avec succès.
+    /// État des sorties, ou `None` s'il est inconnu (écriture en erreur).
     #[must_use]
-    pub const fn state(&self) -> Drive {
+    pub const fn state(&self) -> Option<Drive> {
         self.state
     }
 
-    /// Applique un état. Les sorties qui descendent sont écrites avant celles
-    /// qui montent.
+    /// Applique un état, dans l'ordre d'écriture choisi par
+    /// [`write_order`].
     ///
     /// # Errors
     ///
-    /// Erreur d'écriture : l'état réel des broches est alors indéterminé et
-    /// [`Self::state`] n'est pas mis à jour.
+    /// Erreur d'écriture : l'état réel des broches est alors inconnu,
+    /// [`Self::state`] vaut `None` et c'est à l'appelant de décider de la
+    /// suite (nouvelle tentative, arrêt matériel).
+    ///
+    /// Depuis un état inconnu, toute commande autre que [`Drive::Coast`]
+    /// passe d'abord par [`Drive::Coast`] (les deux entrées à 0) pour repartir
+    /// d'un état connu.
     pub fn set(&mut self, drive: Drive) -> Result<(), E> {
+        if self.state.is_none() && drive != Drive::Coast {
+            self.set(Drive::Coast)?;
+        }
+        let old = self.state.map(|d| levels_as_duties(d.levels()));
+        let new = levels_as_duties(drive.levels());
         let (a, b) = drive.levels();
-        if !a {
-            self.in1.set_low()?;
+        self.state = None;
+        match write_order(old, new) {
+            Order::In1First => {
+                set_level(&mut self.in1, a)?;
+                set_level(&mut self.in2, b)?;
+            }
+            Order::In2First => {
+                set_level(&mut self.in2, b)?;
+                set_level(&mut self.in1, a)?;
+            }
         }
-        if !b {
-            self.in2.set_low()?;
-        }
-        if a {
-            self.in1.set_high()?;
-        }
-        if b {
-            self.in2.set_high()?;
-        }
-        self.state = drive;
+        self.state = Some(drive);
         Ok(())
     }
 
@@ -135,6 +148,82 @@ where
         self.set(Drive::Coast)?;
         Ok((self.in1, self.in2))
     }
+}
+
+fn set_level<P: OutputPin>(p: &mut P, high: bool) -> Result<(), P::Error> {
+    if high { p.set_high() } else { p.set_low() }
+}
+
+const fn levels_as_duties((a, b): (bool, bool)) -> (Duty, Duty) {
+    (
+        if a { Duty::FULL } else { Duty::ZERO },
+        if b { Duty::FULL } else { Duty::ZERO },
+    )
+}
+
+/// Ordre d'écriture des deux entrées.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Order {
+    /// IN1 puis IN2 : état intermédiaire (IN1 nouveau, IN2 ancien).
+    In1First,
+    /// IN2 puis IN1 : état intermédiaire (IN1 ancien, IN2 nouveau).
+    In2First,
+}
+
+/// Commande nette d'une paire de rapports cycliques : positive en sens direct,
+/// négative en sens inverse, nulle en roue libre ou freinage.
+const fn net((d1, d2): (Duty, Duty)) -> i32 {
+    d1.0 as i32 - d2.0 as i32
+}
+
+/// Choisit l'ordre d'écriture des deux entrées pour passer de `old` à `new`.
+///
+/// Les deux entrées ne changeant pas simultanément, la paire traverse un état
+/// intermédiaire. Critères, dans l'ordre :
+///
+/// 1. l'intermédiaire ne commande pas un sens opposé à la fois à l'état de
+///    départ et à l'état d'arrivée (pas d'excitation inverse parasite) ;
+/// 2. sa commande nette s'écarte le moins de l'intervalle [départ, arrivée] ;
+/// 3. il est le moins énergétique (roue libre plutôt que freinage).
+///
+/// Quand aucun intermédiaire ne respecte 1 (roue libre ↔ freinage), une brève
+/// excitation est inévitable sans écriture simultanée des deux broches. Si
+/// `old` est inconnu, la paire la plus basse est écrite en premier.
+#[must_use]
+pub fn write_order(old: Option<(Duty, Duty)>, new: (Duty, Duty)) -> Order {
+    let Some(old) = old else {
+        return if new.0.0 <= new.1.0 {
+            Order::In1First
+        } else {
+            Order::In2First
+        };
+    };
+    if old.0.0 == new.0.0 || old.1.0 == new.1.0 {
+        return Order::In1First;
+    }
+    let a = (new.0, old.1);
+    let b = (old.0, new.1);
+    if rank(a, old, new) <= rank(b, old, new) {
+        Order::In1First
+    } else {
+        Order::In2First
+    }
+}
+
+/// (inversion parasite, écart à l'intervalle, énergie) d'un intermédiaire.
+const fn rank(x: (Duty, Duty), old: (Duty, Duty), new: (Duty, Duty)) -> (bool, u32, u32) {
+    let (n, no, nn) = (net(x), net(old), net(new));
+    let s = n.signum();
+    let reverses = s != 0 && s != no.signum() && s != nn.signum();
+    let (lo, hi) = if no < nn { (no, nn) } else { (nn, no) };
+    let gap = if n < lo {
+        n.abs_diff(lo)
+    } else if n > hi {
+        n.abs_diff(hi)
+    } else {
+        0
+    };
+    (reverses, gap, x.0.0 as u32 + x.1.0 as u32)
 }
 
 /// Sens d'excitation.
@@ -228,7 +317,7 @@ impl Excitation {
 pub struct PwmHBridge<P1, P2> {
     in1: P1,
     in2: P2,
-    state: Excitation,
+    state: Option<Excitation>,
 }
 
 impl<P1, P2, E> PwmHBridge<P1, P2>
@@ -247,33 +336,48 @@ where
         Ok(Self {
             in1,
             in2,
-            state: Excitation::Coast,
+            state: Some(Excitation::Coast),
         })
     }
 
-    /// Dernière excitation appliquée avec succès.
+    /// Excitation appliquée, ou `None` si l'état est inconnu (écriture en
+    /// erreur).
     #[must_use]
-    pub const fn state(&self) -> Excitation {
+    pub const fn state(&self) -> Option<Excitation> {
         self.state
     }
 
-    /// Applique une excitation. Le canal dont le rapport cyclique baisse est
-    /// écrit en premier.
+    /// Applique une excitation, dans l'ordre d'écriture choisi par
+    /// [`write_order`] (jamais d'excitation inverse parasite quand elle est
+    /// évitable).
     ///
     /// # Errors
     ///
-    /// Erreur d'écriture : [`Self::state`] n'est alors pas mis à jour.
+    /// Erreur d'écriture : l'état réel des canaux est alors inconnu,
+    /// [`Self::state`] vaut `None` et c'est à l'appelant de décider de la
+    /// suite (nouvelle tentative, arrêt matériel).
+    ///
+    /// Depuis un état inconnu, toute excitation autre que
+    /// [`Excitation::Coast`] passe d'abord par la roue libre (les deux canaux
+    /// à 0) pour repartir d'un état connu.
     pub fn apply(&mut self, excitation: Excitation) -> Result<(), E> {
-        let (old1, _) = self.state.duties();
-        let (d1, d2) = excitation.duties();
-        if d1 < old1 {
-            write(&mut self.in1, d1)?;
-            write(&mut self.in2, d2)?;
-        } else {
-            write(&mut self.in2, d2)?;
-            write(&mut self.in1, d1)?;
+        if self.state.is_none() && excitation != Excitation::Coast {
+            self.apply(Excitation::Coast)?;
         }
-        self.state = excitation;
+        let old = self.state.map(Excitation::duties);
+        let (d1, d2) = excitation.duties();
+        self.state = None;
+        match write_order(old, (d1, d2)) {
+            Order::In1First => {
+                write(&mut self.in1, d1)?;
+                write(&mut self.in2, d2)?;
+            }
+            Order::In2First => {
+                write(&mut self.in2, d2)?;
+                write(&mut self.in1, d1)?;
+            }
+        }
+        self.state = Some(excitation);
         Ok(())
     }
 

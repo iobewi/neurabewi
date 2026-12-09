@@ -105,17 +105,18 @@ impl CurrentSense {
     /// Courant correspondant à une tension de sortie `vout_uv`, en µA.
     #[must_use]
     pub const fn current_ua(&self, vout_uv: i32) -> i32 {
-        let dv = vout_uv as i64 - self.vref_uv as i64;
+        let dv = vout_uv as i128 - self.vref_uv as i128;
         // µV × 1e6 / (V/V × µΩ) = µA
-        let den = self.gain.volts_per_volt() as i64 * self.shunt_uohm as i64;
+        let den = self.gain.volts_per_volt() as i128 * self.shunt_uohm as i128;
         clamp_i32(div_round(dv * 1_000_000, den))
     }
 
     /// Tension de sortie idéale pour un courant `current_ua`, en µV.
     #[must_use]
     pub const fn output_uv(&self, current_ua: i32) -> i32 {
-        let num = current_ua as i64 * self.gain.volts_per_volt() as i64 * self.shunt_uohm as i64;
-        clamp_i32(self.vref_uv as i64 + div_round(num, 1_000_000))
+        // 128 bits : µA × V/V × µΩ dépasse 64 bits aux extrêmes.
+        let num = current_ua as i128 * self.gain.volts_per_volt() as i128 * self.shunt_uohm as i128;
+        clamp_i32(self.vref_uv as i128 + div_round(num, 1_000_000))
     }
 
     /// Reconstruit le courant en signalant la saturation hors de
@@ -153,7 +154,7 @@ impl CurrentSense {
 }
 
 /// Division entière arrondie au plus proche (demi-valeurs à l'écart de zéro).
-const fn div_round(num: i64, den: i64) -> i64 {
+const fn div_round(num: i128, den: i128) -> i128 {
     if (num < 0) == (den < 0) {
         (num + den / 2) / den
     } else {
@@ -162,10 +163,10 @@ const fn div_round(num: i64, den: i64) -> i64 {
 }
 
 #[allow(clippy::cast_possible_truncation)] // borné : valeur saturée juste avant
-const fn clamp_i32(v: i64) -> i32 {
-    if v > i32::MAX as i64 {
+const fn clamp_i32(v: i128) -> i32 {
+    if v > i32::MAX as i128 {
         i32::MAX
-    } else if v < i32::MIN as i64 {
+    } else if v < i32::MIN as i128 {
         i32::MIN
     } else {
         v as i32

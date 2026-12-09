@@ -34,35 +34,62 @@ pub struct RcDivider {
 impl RcDivider {
     /// Tension d'entrée (µV) reconstruite à partir de la tension divisée (µV).
     #[must_use]
+    ///
+    /// Saturé à `i32` ; avec `r_low_ohm == 0`, rend la borne du signe de
+    /// `divided_uv` (ou 0).
     pub const fn input_uv(&self, divided_uv: i32) -> i32 {
-        let num = divided_uv as i64 * (self.r_high_ohm as i64 + self.r_low_ohm as i64);
-        clamp_i32(div_round(num, self.r_low_ohm as i64))
+        if self.r_low_ohm == 0 {
+            return if divided_uv > 0 {
+                i32::MAX
+            } else if divided_uv < 0 {
+                i32::MIN
+            } else {
+                0
+            };
+        }
+        let num = divided_uv as i128 * (self.r_high_ohm as i128 + self.r_low_ohm as i128);
+        clamp_i32(div_round(num, self.r_low_ohm as i128))
     }
 
     /// Tension divisée (µV) attendue pour une tension d'entrée (µV).
     #[must_use]
+    ///
+    /// Rend 0 si les deux bras sont nuls.
     pub const fn divided_uv(&self, input_uv: i32) -> i32 {
-        let num = input_uv as i64 * self.r_low_ohm as i64;
-        clamp_i32(div_round(
-            num,
-            self.r_high_ohm as i64 + self.r_low_ohm as i64,
-        ))
+        let den = self.r_high_ohm as i128 + self.r_low_ohm as i128;
+        if den == 0 {
+            return 0;
+        }
+        clamp_i32(div_round(input_uv as i128 * self.r_low_ohm as i128, den))
     }
 
     /// Résistance de Thévenin vue par l'entrée, en Ω (Rh ∥ Rl).
     #[must_use]
     #[allow(clippy::cast_possible_truncation, clippy::manual_midpoint)] // Rh·Rl/(Rh+Rl) < min(Rh, Rl)
     pub const fn thevenin_ohm(&self) -> u32 {
-        let (h, l) = (self.r_high_ohm as u64, self.r_low_ohm as u64);
+        let (h, l) = (self.r_high_ohm as u128, self.r_low_ohm as u128);
+        if h + l == 0 {
+            return 0;
+        }
         ((h * l + (h + l) / 2) / (h + l)) as u32
     }
 
     /// Constante de temps du filtre, en ns (`R_thévenin × C`).
     #[must_use]
+    #[allow(clippy::cast_possible_truncation)] // < 2^96 / 1000, saturé
     pub const fn time_constant_ns(&self) -> u64 {
-        let (h, l) = (self.r_high_ohm as u64, self.r_low_ohm as u64);
-        // Ω × pF = ps → / 1000 pour des ns ; calcul exact sur le parallèle.
-        (h * l * self.c_pf as u64 + (h + l) * 500) / ((h + l) * 1_000)
+        let (h, l) = (self.r_high_ohm as u128, self.r_low_ohm as u128);
+        if h + l == 0 {
+            return 0;
+        }
+        // Ω × pF = ps → / 1000 pour des ns ; calcul exact sur le parallèle,
+        // en 128 bits (le produit Rh·Rl·C dépasse 64 bits).
+        let ns = (h * l * self.c_pf as u128 + (h + l) * 500) / ((h + l) * 1_000);
+        if ns > u64::MAX as u128 {
+            u64::MAX
+        } else {
+            ns as u64
+        }
     }
 
     /// Fréquence de coupure à −3 dB, en mHz : 1 / (2π τ).
@@ -73,7 +100,10 @@ impl RcDivider {
         if tau == 0 {
             return u64::MAX;
         }
-        (1_000_000_000_000u64 * 113 + tau * 710 / 2) / (tau * 710)
+        let tau = tau as u128;
+        #[allow(clippy::cast_possible_truncation)] // <= 1,6e11
+        let mhz = ((1_000_000_000_000u128 * 113 + tau * 710 / 2) / (tau * 710)) as u64;
+        mhz
     }
 }
 
@@ -154,7 +184,7 @@ impl SensorDivider {
     }
 }
 
-const fn div_round(num: i64, den: i64) -> i64 {
+const fn div_round(num: i128, den: i128) -> i128 {
     if (num < 0) == (den < 0) {
         (num + den / 2) / den
     } else {
@@ -163,10 +193,10 @@ const fn div_round(num: i64, den: i64) -> i64 {
 }
 
 #[allow(clippy::cast_possible_truncation)] // borné : valeur saturée juste avant
-const fn clamp_i32(v: i64) -> i32 {
-    if v > i32::MAX as i64 {
+const fn clamp_i32(v: i128) -> i32 {
+    if v > i32::MAX as i128 {
         i32::MAX
-    } else if v < i32::MIN as i64 {
+    } else if v < i32::MIN as i128 {
         i32::MIN
     } else {
         v as i32

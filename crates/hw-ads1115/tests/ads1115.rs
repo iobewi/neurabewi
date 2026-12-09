@@ -26,7 +26,7 @@ fn init_tx() -> [T; 2] {
 }
 
 #[test]
-fn poc_config_word() {
+fn config_word_encoding() {
     let d = Ads1115::new(Mock::new(&[]), Address::Gnd, CFG);
     // OS=1, MUX=000, PGA=011, MODE=1, DR=111, COMP=00000
     assert_eq!(d.config_word(Channel::Diff01), 0b1000_0111_1110_0000);
@@ -73,6 +73,7 @@ fn refuses_without_init_and_when_busy() {
     assert_eq!(d.start(Channel::Diff23), Err(Error::Busy(t)));
     assert_eq!(d.abandon(), Some(t));
     assert_eq!(d.pending(), None);
+    assert!(d.resync_required());
     d.release().done();
 }
 
@@ -98,4 +99,76 @@ fn lsb_and_saturation() {
 #[test]
 fn conversion_time() {
     assert_eq!(DataRate::Sps860.nominal_conversion_us(), 1_163);
+}
+
+/// Revue PR #8, P1 : une écriture de démarrage en erreur peut avoir lancé la
+/// conversion ; un déclenchement suivant ne doit pas être accepté avant
+/// resynchronisation, sinon le résultat A serait attribué au ticket B.
+#[test]
+fn uncertain_start_requires_abandon_then_resync() {
+    use embedded_hal::i2c::ErrorKind;
+    let mut tx = init_tx().to_vec();
+    tx.extend([
+        T::write(A, vec![0x01, 0x87, 0xE0]).with_error(ErrorKind::Other),
+        // resync() avant abandon : sans effet sur l'état.
+        T::write_read(A, vec![0x01], vec![0x85, 0x83]),
+        // Après abandon, la puce convertit encore (OS = 0)…
+        T::write_read(A, vec![0x01], vec![0x05, 0x83]),
+        // … puis est au repos (OS = 1).
+        T::write_read(A, vec![0x01], vec![0x85, 0x83]),
+        T::write(A, vec![0x01, 0xB7, 0xE0]),
+        T::write_read(A, vec![0x00], vec![0x00, 0x20]),
+    ]);
+    let mut d = Ads1115::new(Mock::new(&tx), Address::Gnd, CFG);
+    d.init().unwrap();
+
+    assert!(matches!(d.start(Channel::Diff01), Err(Error::I2c(_))));
+    let a = d.unsynchronized().unwrap();
+    assert_eq!((a.channel, a.seq), (Channel::Diff01, 0));
+    assert_eq!(d.pending(), None);
+    assert_eq!(d.start(Channel::Diff23), Err(Error::Unsynchronized(a)));
+    assert_eq!(d.read(), Err(Error::Unsynchronized(a)));
+    assert_eq!(d.resync(), Ok(true));
+    assert_eq!(
+        d.unsynchronized(),
+        Some(a),
+        "resync ne remplace pas abandon"
+    );
+
+    assert_eq!(d.abandon(), Some(a));
+    // Mauvais ordre : relance immédiate après abandon, refusée.
+    assert_eq!(d.start(Channel::Diff23), Err(Error::ResyncRequired));
+    assert_eq!(d.read(), Err(Error::ResyncRequired));
+    assert_eq!(d.abandon(), None);
+    // La puce convertit encore : toujours fermé.
+    assert_eq!(d.resync(), Ok(false));
+    assert!(d.resync_required());
+    assert_eq!(d.start(Channel::Diff23), Err(Error::ResyncRequired));
+    // Au repos : réouverture, numérotation continue.
+    assert_eq!(d.resync(), Ok(true));
+    assert!(!d.resync_required());
+    let b = d.start(Channel::Diff23).unwrap();
+    assert_eq!(b.seq, 1);
+    assert_eq!(d.read().unwrap().ticket, b);
+    d.release().done();
+}
+
+/// Abandon d'une conversion lancée correctement (ALERT/RDY manqué) : même
+/// reprise obligatoire.
+#[test]
+fn abandoned_pending_conversion_requires_resync() {
+    let mut tx = init_tx().to_vec();
+    tx.extend([
+        T::write(A, vec![0x01, 0x87, 0xE0]),
+        T::write_read(A, vec![0x01], vec![0x85, 0x83]),
+        T::write(A, vec![0x01, 0x87, 0xE0]),
+    ]);
+    let mut d = Ads1115::new(Mock::new(&tx), Address::Gnd, CFG);
+    d.init().unwrap();
+    let t = d.start(Channel::Diff01).unwrap();
+    assert_eq!(d.abandon(), Some(t));
+    assert_eq!(d.start(Channel::Diff01), Err(Error::ResyncRequired));
+    assert_eq!(d.resync(), Ok(true));
+    assert_eq!(d.start(Channel::Diff01).unwrap().seq, 1);
+    d.release().done();
 }
