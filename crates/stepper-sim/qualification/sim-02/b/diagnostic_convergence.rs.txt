@@ -1,0 +1,57 @@
+//! Diagnostic SIM-02b (2) : convergence en h et PWM rapide en conduction continue.
+use hw_hr8833::{Decay, Direction, Drive, Duty, Excitation};
+use stepper_sim::bridge::{self, Diodes};
+use stepper_sim::{Load, Motor, Parameters};
+
+const D: Diodes = Diodes { forward_drop_v: 0.5 };
+
+fn plant(h: f64) -> Motor {
+    let mut p = Parameters::experimental();
+    p.copper_temp_coefficient = 0.0;
+    p.max_substep_s = h;
+    Motor::new(p, 0.0).unwrap()
+}
+
+#[test]
+fn diag_b() {
+    for h in [10e-6, 5e-6, 2.5e-6] {
+        let mut m = plant(h);
+        bridge::step_static_with_diodes(&mut m, Drive::Forward, Drive::Brake, Load::default(), 0.001, D).unwrap();
+        let p = m.parameters();
+        let i0 = m.observe().current_a;
+        let clamp = p.supply_v + 2.0 * D.forward_drop_v;
+        let tau = p.inductance_h / p.resistance_ohm;
+        let off = clamp / p.resistance_ohm;
+        let mut emax = 0.0_f64;
+        let mut last_nonzero = 0.0;
+        for k in 1..=12 {
+            bridge::step_static_with_diodes(&mut m, Drive::Coast, Drive::Brake, Load::default(), 50e-6, D).unwrap();
+            let t = f64::from(k) * 50e-6;
+            let e = ((i0 + off) * (-t / tau).exp() - off).max(0.0);
+            let i = m.observe().current_a;
+            emax = emax.max((i - e).abs());
+            if i > 0.0 { last_nonzero = t; }
+        }
+        println!("DECAY50 h={:.1}us err_max={emax:.3e} A dernier_echantillon_non_nul={last_nonzero:.6e}", h * 1e6);
+    }
+    for duty in [49151u16, 58981, 62258] {
+        for h in [10e-6, 5e-6, 2.5e-6] {
+            let mut m = plant(h);
+            let p = m.parameters();
+            let period = 50e-6;
+            let on = period * f64::from(duty) / f64::from(u16::MAX);
+            let clamp = p.supply_v + 2.0 * D.forward_drop_v;
+            let tau = p.inductance_h / p.resistance_ohm;
+            let (mut ex, mut emax, mut zeros) = (0.0_f64, 0.0_f64, 0usize);
+            for _ in 0..400 {
+                bridge::step_period_with_diodes(&mut m, Excitation::Pwm { direction: Direction::Forward, decay: Decay::Fast, duty: Duty(duty) }, Excitation::Coast, Load::default(), period, D).unwrap();
+                ex = p.supply_v / p.resistance_ohm + (ex - p.supply_v / p.resistance_ohm) * (-on / tau).exp();
+                let off = clamp / p.resistance_ohm;
+                ex = ((ex + off) * (-(period - on) / tau).exp() - off).max(0.0);
+                if ex == 0.0 { zeros += 1; }
+                emax = emax.max((m.observe().current_a - ex).abs());
+            }
+            println!("FASTPWM duty={:.3} h={:.1}us err_max={emax:.3e} A i_final={ex:.6e} periodes_eteintes={zeros}/400", f64::from(duty) / 65535.0, h * 1e6);
+        }
+    }
+}

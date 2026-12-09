@@ -1,0 +1,109 @@
+//! Diagnostic SIM-02b : mesures (aucune assertion d'acceptation).
+use hw_hr8833::{Decay, Direction, Drive, Duty, Excitation};
+use stepper_sim::bridge::{self, Diodes};
+use stepper_sim::{Load, Motor, Parameters};
+
+const D: Diodes = Diodes { forward_drop_v: 0.5 };
+
+fn plant(h: f64) -> Motor {
+    let mut p = Parameters::experimental();
+    p.copper_temp_coefficient = 0.0;
+    p.max_substep_s = h;
+    Motor::new(p, 0.0).unwrap()
+}
+fn st(m: &mut Motor, a: Drive, dt: f64) {
+    bridge::step_static_with_diodes(m, a, Drive::Brake, Load::default(), dt, D).unwrap();
+}
+
+#[test]
+fn diag() {
+    // 1. Décroissance : erreur max vs analytique, instant d'extinction, par pas.
+    for h in [10e-6, 5e-6, 2.5e-6] {
+        let mut m = plant(h);
+        st(&mut m, Drive::Forward, 0.001);
+        let p = m.parameters();
+        let i0 = m.observe().current_a;
+        let clamp = p.supply_v + 2.0 * D.forward_drop_v;
+        let tau = p.inductance_h / p.resistance_ohm;
+        let t_ext = tau * (i0 * p.resistance_ohm / clamp).ln_1p();
+        let (mut emax, mut t_zero, mut neg) = (0.0_f64, f64::NAN, 0usize);
+        let dt = 1e-6;
+        let n = (1.5 * t_ext / dt) as usize;
+        for k in 1..=n {
+            st(&mut m, Drive::Coast, dt);
+            let t = k as f64 * dt;
+            let off = clamp / p.resistance_ohm;
+            let e = ((i0 + off) * (-t / tau).exp() - off).max(0.0);
+            let i = m.observe().current_a;
+            emax = emax.max((i - e).abs());
+            if i < 0.0 { neg += 1; }
+            if t_zero.is_nan() && i == 0.0 { t_zero = t; }
+        }
+        println!("DECAY h={:.1}us i0={i0:.9} t_ext_analytique={:.9e} premier_echantillon_nul={:.9e} (grille 1us) err_max={emax:.3e} A courants_negatifs={neg}", h*1e6, t_ext, t_zero);
+    }
+    // 2. Énergie : résidu relatif avec quadrature fine, par pas d'échantillonnage.
+    for dt in [4e-6, 2e-6, 1e-6, 0.5e-6] {
+        let mut m = plant(5e-6);
+        st(&mut m, Drive::Forward, 0.001);
+        let p = m.parameters();
+        let i0 = m.observe().current_a;
+        let e0 = 0.5 * p.inductance_h * i0 * i0;
+        let (mut ret, mut dio, mut cu) = (0.0, 0.0, 0.0);
+        let n = (0.002 / dt) as usize;
+        for _ in 0..n {
+            let b = m.observe().current_a;
+            st(&mut m, Drive::Coast, dt);
+            let a = m.observe().current_a;
+            let q = dt * 0.5 * (a + b);
+            ret += p.supply_v * q;
+            dio += 2.0 * D.forward_drop_v * q;
+            cu += p.resistance_ohm * dt * 0.5 * (a * a + b * b);
+        }
+        let ef = 0.5 * p.inductance_h * m.observe().current_a.powi(2);
+        println!("ENERGY dt_quadrature={:.1}us E0={e0:.6e} rendu_bus={ret:.6e} diodes={dio:.6e} cuivre={cu:.6e} residu_rel={:.3e}", dt*1e6, (e0 - ef - ret - dio - cu) / e0);
+    }
+    // 3. Continuité aux fronts : saut de courant sur un front Forward->Coast et Coast->Forward.
+    let mut m = plant(10e-6);
+    st(&mut m, Drive::Forward, 0.0005);
+    let i_before = m.observe().current_a;
+    st(&mut m, Drive::Coast, 1e-12);
+    let i_after = m.observe().current_a;
+    st(&mut m, Drive::Coast, 20e-6);
+    let i_c = m.observe().current_a;
+    st(&mut m, Drive::Forward, 1e-12);
+    println!("EDGE F->C saut={:.3e} A (sur 1 ps) ; C->F saut={:.3e} A (sur 1 ps)", (i_after - i_before).abs(), (m.observe().current_a - i_c).abs());
+    // 4. PWM rapide : erreur max vs récurrence analytique sur 100 périodes, par pas.
+    for h in [10e-6, 5e-6, 2.5e-6] {
+        let mut m = plant(h);
+        let p = m.parameters();
+        let (period, duty) = (50e-6, 16384u16);
+        let on = period * f64::from(duty) / f64::from(u16::MAX);
+        let clamp = p.supply_v + 2.0 * D.forward_drop_v;
+        let tau = p.inductance_h / p.resistance_ohm;
+        let (mut ex, mut emax) = (0.0_f64, 0.0_f64);
+        for _ in 0..100 {
+            bridge::step_period_with_diodes(&mut m, Excitation::Pwm { direction: Direction::Forward, decay: Decay::Fast, duty: Duty(duty) }, Excitation::Coast, Load::default(), period, D).unwrap();
+            ex = p.supply_v / p.resistance_ohm + (ex - p.supply_v / p.resistance_ohm) * (-on / tau).exp();
+            let off = clamp / p.resistance_ohm;
+            ex = ((ex + off) * (-(period - on) / tau).exp() - off).max(0.0);
+            emax = emax.max((m.observe().current_a - ex).abs());
+        }
+        println!("FASTPWM h={:.1}us err_max={emax:.3e} A i_final={:.6e}", h*1e6, ex);
+    }
+    // 5. Génératrice : FCEM au début de conduction vs seuil.
+    let mut p = Parameters::experimental();
+    p.electrical_cycles_per_rev = 1; p.detent_torque_nm = 0.0; p.viscous_nm_s = 0.0; p.inertia_kg_m2 = 0.01;
+    let mut m = Motor::new(p, 0.0).unwrap();
+    let load = Load { parent_torque_nm: 600.0, gravity_nm: 0.0 };
+    let clamp = p.supply_v + 2.0 * D.forward_drop_v;
+    let mut prev = m.observe();
+    for _ in 0..2000 {
+        bridge::step_static_with_diodes(&mut m, Drive::Coast, Drive::Coast, load, 1e-6, D).unwrap();
+        let s = m.observe();
+        if s.current_b != 0.0 && prev.current_b == 0.0 {
+            println!("GENERATOR debut conduction phase B : |eB| avant={:.6} apres={:.6} seuil={clamp:.6} iB={:.3e} vB={:.6}", prev.back_emf_b_v.abs(), s.back_emf_b_v.abs(), s.current_b, s.voltage_b);
+            break;
+        }
+        prev = s;
+    }
+}
