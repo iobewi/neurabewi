@@ -15,7 +15,6 @@ torque, acceleration and copper heating at the same intermediate state.
 State exposes instantaneous torque and back EMF satisfying eA*iA + eB*iB = T*w.
 The stationary RL response is approximate, not analytically exact; the
 historical numerical tolerances remain unchanged.
-See qualification/sim-01/RAPPORT-C5.md for the C5.1 qualification.
 The thermal model is one lumped node
 with copper losses and ambient cooling. Gravity uses -m*g*l*sin(theta);
 parent torque is a separate external input. Arm inertia must be included in total inertia.
@@ -26,6 +25,20 @@ No automatic commutation or position controller. The simulator never supplies a
 reward or privileged position to the child. Motor::observe is for parent/observer;
 Motor::perceive provides only quantized electrical and thermal channels.
 The future lab MUST enforce this separation at the controller interface.
+
+## Switched bridge and common DC bus
+
+The bridge module uses the actual hw-hr8833 duty and pin contract.
+The original Q15 and ideal switched APIs remain available for numerical
+qualification. The diode API supports coast and fast decay with event
+localization. PoweredMotor adds a common capacitive DC bus, explicit
+driven/brake path resistances and optional resistive source/sink.
+It integrates motor, bus voltage and electrical work at the same RK4 stages.
+The bus can rise during regeneration; a source-only supply cannot absorb
+current. Effective path resistance is supplied by the caller, including
+the effect of parallel bridges. No implicit calibrated component values.
+Use PoweredMotor::observe only for the privileged observer. Actual sensor
+perception of the dynamic bus will be integrated in the timed sensor path.
 
 ## Qualification
 
@@ -58,8 +71,8 @@ stability or a physical safety limit. A rejected step leaves the state intact.
 
 Determinism is expected on identical builds/platforms, not bit-identical across libm implementations.
 
-Missing: actual HR8833 bridge truth table, decay/coast modes, switching/current limiting,
-supply dynamics, sensor noise, ADC/ADS1115 timing, NTC response, dry friction, backlash,
+Missing: transistor switching losses, dead time, current chopping/protection,
+calibrated supply behavior, sensor noise, ADC/ADS1115 timing, NTC response, dry friction, backlash,
 mechanical stops, spatial magnetic harmonics, saturation and physical calibration.
 No safety guarantee. Do not treat simulated limits as physical protection.
 The floating-point implementation must never enter neural-core or its ESP32-P4 firmware.
@@ -68,4 +81,4 @@ The floating-point implementation must never enter neural-core or its ESP32-P4 f
 
 The simulator is integrated with the workspace at f82dca611a147f8a4a78a9ff8f4eac0bae9cb509.
 The hardware module derives plant parameters from hw_stepper::StepperMotor and explicit environmental parameters. The old experimental parameters and ideal Q15 perceptions remain test fixtures, not the integration contract.
-The shared HR8833 Excitation contract is accepted for ideal averaged slow decay and Brake only; Coast and fast decay are explicitly rejected. INA240, differential RC/ADS1115, NTC and AS5600 conversion helpers reuse the hardware crates. These are instantaneous adapters, not yet a complete virtual acquisition chain. The lab must not use ideal truth or ideal Q15 fixtures as a substitute for the real sensor path. Next: switching/freewheel behavior, timed acquisition and fault propagation, then end-to-end equivalence.
+The legacy averaged slow-decay adapter rejects Coast and fast decay; use the switched diode or powered bridge API for those modes. INA240, differential RC/ADS1115, NTC and AS5600 conversion helpers reuse the hardware crates. These are instantaneous adapters, not yet a complete virtual acquisition chain. The lab must not use ideal truth or ideal Q15 fixtures as a substitute for the real sensor path. Next: timed acquisition and fault propagation, then end-to-end equivalence.

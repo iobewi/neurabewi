@@ -7,7 +7,7 @@ use crate::{Error, Load, Motor, Parameters, State, electrical};
 use hw_hr8833::Drive;
 
 /// Constant forward drop of one body diode; two diodes conduct in coast.
-/// The ideal bus is assumed to absorb returned energy without voltage rise.
+/// The ideal API assumes an absorbing bus; PoweredMotor models voltage rise.
 #[derive(Clone, Copy, Debug)]
 pub struct Diodes {
     /// Forward drop per diode, in volts (non-negative, not calibrated).
@@ -112,7 +112,6 @@ impl Segment<'_> {
         let (current, emf) = phase(s, index);
         self.paths[index].crossed(current, emf, self.clamp)
     }
-
 }
 
 /// Shared event search for rigid and dynamic buses. The first crossed side

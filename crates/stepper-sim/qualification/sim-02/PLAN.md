@@ -38,10 +38,42 @@ ideal bus return and diode loss, invalid diode parameters, and open rest.
 Re-run the 41 previous tests and compare the 63 historical CSVs.
 No tests have been executed by the implementation author.
 
-## SIM-02c — remaining work
+## SIM-02c — powered bridge candidate
 
-The ideal absorbing bus and constant diode drops are not calibrated.
-Add measured on-resistance, supply dynamics and loss/energy accounting
-as required for the experimental hardware. Internal current
-chopping, protection, dead time, losses and supply dynamics are not yet
-implemented. No automatic commutation or controller.
+Use a common ideal capacitor C, an isolated or resistively connected voltage
+source (with explicit permission to sink current), constant diode drops and
+effective total logical-bridge MOSFET resistances for driven/brake paths.
+All are explicit parameters, not datasheet defaults or measured values.
+
+For each phase, positive bus current means draw. Forward: v = Vbus - Ron*i,
+j = i. Reverse: v = -Vbus - Ron*i, j = -i. Brake: v = -Rb*i, j = 0.
+Coast conducting: v = -sign(i)*(Vbus + 2Vd), j = -abs(i).
+Open: v = back EMF, j = 0. At an event, use the actual stage bus voltage.
+
+C*dVbus/dt = Isource - jA - jB. Source current is (Vs - Vbus)/Rs,
+limited to nonnegative current for a source-only supply, or zero when
+isolated. The motor and bus plus six energy integrals share a generic
+RK4 kernel. PWM edges and diode event search are shared with SIM-02a/b.
+The rigid-bus APIs and original five-state plant path remain supported.
+
+Energy accounting: signed upstream source work, source resistor heat,
+MOSFET heat, diode heat, gross bus draw and gross bus return. Copper heat
+stays in the original winding thermal node; no bridge thermal node yet.
+The balance is delta capacitor energy = source work - source loss -
+gross draw + gross return. Gross integrals use RK4 quadrature and may
+lose formal order at current sign changes. The accepted diode grazing
+limitation remains. Positive bus voltage and local numerical envelope
+are enforced, not physical undervoltage/overvoltage protection.
+
+Eight new external tests: independent RLC driven transient, brake decay,
+RLC diode extinction with capacitor rise, source RC and reverse blocking,
+generator onset on a dynamic bus, total two-phase PWM energy balance,
+transactional depletion rejection, invalid parameters. Re-run all 49
+historical tests and compare the 63 historical CSVs. No tests have been
+executed by the implementation author.
+
+Not included: switching losses, dead time, intrinsic current chopping,
+OCP, UVLO, thermal shutdown, source regulation, wiring inductance, ESR,
+or calibrated hardware. Do not equate the positive-voltage rejection with
+a physical protection circuit. These behaviors require measured/reference
+parameters and a separate qualification if needed. No automatic commutation.
