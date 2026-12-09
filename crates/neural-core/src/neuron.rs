@@ -1,14 +1,14 @@
-use crate::{scale, signal, Signal, ONE};
+use crate::{math::scalar, storage::Neurons, Signal};
 
 /// All coefficients are unsigned Q15, clamped to unity.
 #[derive(Clone, Copy, Debug)]
 pub struct Neuron {
-    potential: i32,
-    activity: u16,
-    output: Signal,
-    retention: u16,
-    activity_retention: u16,
-    adaptation_gain: u16,
+    pub(crate) potential: i32,
+    pub(crate) activity: u16,
+    pub(crate) output: Signal,
+    pub(crate) retention: u16,
+    pub(crate) activity_retention: u16,
+    pub(crate) adaptation_gain: u16,
 }
 
 impl Neuron {
@@ -36,15 +36,9 @@ impl Neuron {
     }
 
     pub fn advance(&mut self, input: i64) -> Signal {
-        let v = scale(i64::from(self.potential), self.retention)
-            + input.clamp(-262144, 262144);
-        self.potential = v.clamp(-262144, 262144) as i32;
-        let attenuation = scale(i64::from(self.activity), self.adaptation_gain) as u16;
-        self.output = signal(scale(i64::from(signal(i64::from(self.potential))), ONE - attenuation));
-        let retention = self.activity_retention.min(ONE);
-        let magnitude = i64::from(self.output).abs();
-        self.activity = (scale(i64::from(self.activity), retention)
-            + scale(magnitude, ONE - retention)).clamp(0, i64::from(ONE)) as u16;
+        let mut population = Neurons::new([*self]);
+        scalar::advance(&mut population, &[input.clamp(-262144, 262144) as i32]);
+        *self = population.snapshot(0);
         self.output
     }
 }
