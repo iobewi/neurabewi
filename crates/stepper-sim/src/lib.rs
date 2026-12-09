@@ -7,6 +7,7 @@ mod electrical;
 mod mechanical;
 mod thermal;
 pub mod sensors;
+pub mod hardware;
 
 use std::f64::consts::TAU;
 
@@ -97,6 +98,7 @@ pub enum Error {
     InvalidParameters,
     InvalidInitialAngle,
     InvalidStep,
+    UnsupportedBridgeMode,
     NumericalFailure,
 }
 
