@@ -78,6 +78,9 @@ fn simulate(
             m.step(seg.drive, load, sim01::SAMPLE_S)
                 .expect("pas valide");
             let s = m.observe();
+            #[allow(clippy::cast_precision_loss)]
+            let expected_time = (out.len() + 1) as f64 * sim01::SAMPLE_S;
+            assert!((s.time_s - expected_time).abs() < 1e-12);
             out.push((s.current_a, s.current_b, s.angle_rad, s.velocity_rad_s));
         }
     }
@@ -125,6 +128,8 @@ fn compare(
         );
         for &h in &STEPS_S {
             let got = simulate(case, h, extra, theta0, &segments);
+            assert_eq!(reference.len(), got.len());
+            assert_eq!(reference.len(), check.len());
             let mut trace = Vec::new();
             for (k, (o, g)) in reference.iter().zip(&got).enumerate() {
                 let q = format!("@k={k};omega={:.4e}", o.omega);
