@@ -1,3 +1,5 @@
+//! Behavioural tests of the plant: equilibria, step contract and perception.
+
 use std::f64::consts::PI;
 use stepper_sim::sensors::SensorScale;
 use stepper_sim::{Drive, Error, Load, Motor, Parameters};

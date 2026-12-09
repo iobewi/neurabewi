@@ -4,6 +4,10 @@
 //! vitesse nulle, donc force contre-électromotrice nulle. L'équation
 //! L di/dt = V − R i a pour solution i(t) = (V/R)(1 − e^(−t/τ)), τ = L/R.
 
+// Notation physique (R, L, τ, h, p, ω…) : des noms d'une lettre rendent les
+// équations comparables à leur référence analytique.
+#![allow(clippy::many_single_char_names)]
+
 mod sim01;
 
 use sim01::{ABS_TOL_A, CASES, Report, SAMPLE_S, STEPS_S, motor, q15_volts, run, write_trace};

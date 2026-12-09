@@ -3,7 +3,11 @@
 //! Électrique : la phase B à son équilibre (φ = π/2) répond à un échelon
 //! exactement comme la phase A à son équilibre (φ = 0), et comme la solution
 //! RL analytique. Magnétique : la phase B produit, décalé de π/2 électrique,
-//! le même couple que la phase A : T_B(φ + π/2) = T_A(φ) = −Kt I sin φ.
+//! le même couple que la phase A : `T_B(φ + π/2) = T_A(φ) = −Kt I sin φ`.
+
+// Notation physique (R, L, τ, h, p, ω…) : des noms d'une lettre rendent les
+// équations comparables à leur référence analytique.
+#![allow(clippy::many_single_char_names)]
 
 mod sim01;
 

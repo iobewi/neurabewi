@@ -15,3 +15,6 @@ hw-ads1115 = { path = "../hw-ads1115" }
 hw-rc-divider.workspace = true
 hw-ntc = { path = "../hw-ntc" }
 hw-as5600 = { path = "../hw-as5600" }
+
+[lints]
+workspace = true

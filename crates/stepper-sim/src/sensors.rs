@@ -1,16 +1,24 @@
 //! Candidate ideal quantization boundary. No privileged angle or velocity.
 use crate::State;
 
+/// Q15 perceptions available to the child, each relative to its full scale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Perception {
+    /// Phase A current.
     pub current_a: i16,
+    /// Phase B current.
     pub current_b: i16,
+    /// Phase A averaged voltage.
     pub voltage_a: i16,
+    /// Phase B averaged voltage.
     pub voltage_b: i16,
+    /// DC bus voltage.
     pub supply: i16,
+    /// Winding temperature.
     pub temperature: i16,
 }
 
+/// Full scales mapping physical quantities to Q15 perceptions.
 #[derive(Clone, Copy, Debug)]
 pub struct SensorScale {
     current_full_scale_a: f64,
@@ -19,6 +27,8 @@ pub struct SensorScale {
 }
 
 impl SensorScale {
+    /// Full scales in ampere, volt and °C; `None` unless all are finite and positive.
+    #[must_use]
     pub fn new(current_a: f64, voltage_v: f64, temperature_c: f64) -> Option<Self> {
         if [current_a, voltage_v, temperature_c]
             .iter()
@@ -47,7 +57,10 @@ impl SensorScale {
 }
 
 fn quantize(value: f64, full_scale: f64) -> i16 {
-    (value / full_scale * 32768.0)
+    // Rounded and clamped to the i16 range first: the conversion is exact.
+    #[allow(clippy::cast_possible_truncation)]
+    let q = (value / full_scale * 32768.0)
         .round()
-        .clamp(-32768.0, 32767.0) as i16
+        .clamp(-32768.0, 32767.0) as i16;
+    q
 }

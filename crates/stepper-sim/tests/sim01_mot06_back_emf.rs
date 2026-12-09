@@ -12,6 +12,10 @@
 //! Ces relations ne dépendent que de R, L, Kt, p et ω ; le couple est mesuré par
 //! la dynamique (T = J Δω/Δt).
 
+// Notation physique (R, L, τ, h, p, ω…) : des noms d'une lettre rendent les
+// équations comparables à leur référence analytique.
+#![allow(clippy::many_single_char_names)]
+
 mod sim01;
 
 use sim01::{
@@ -48,6 +52,16 @@ fn spin(case: &Case, h: f64, omega: f64) -> (Motor, f64) {
     let settle = (40.0 * case.tau() / SAMPLE_S).ceil() as usize;
     run(&mut m, Drive::default(), Load::default(), settle);
     (m, inertia)
+}
+
+fn save_trace(trace: &[Vec<f64>], target: f64, h: f64) {
+    if !trace.is_empty() {
+        write_trace(
+            &format!("mot06-trace-nema17-w{target}-h{:.1}us", h * 1e6),
+            "t_s,phi_rad,omega_rad_s,iA_expected_a,iA_obtained_a,iB_expected_a,iB_obtained_a",
+            trace,
+        );
+    }
 }
 
 #[test]
@@ -143,13 +157,7 @@ fn mot06_back_emf_and_reciprocity() {
                     (s1.velocity_rad_s - s0.velocity_rad_s) / w_mean,
                     1e-3,
                 );
-                if !trace.is_empty() {
-                    write_trace(
-                        &format!("mot06-trace-nema17-w{target}-h{:.1}us", h * 1e6),
-                        "t_s,phi_rad,omega_rad_s,iA_expected_a,iA_obtained_a,iB_expected_a,iB_obtained_a",
-                        &trace,
-                    );
-                }
+                save_trace(&trace, target, h);
             }
         }
     }

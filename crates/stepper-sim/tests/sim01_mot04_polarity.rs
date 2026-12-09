@@ -9,6 +9,10 @@
 //!
 //! Rotor à θ = 0 (sin φ = 0 exactement) : couple et FCEM nuls pour la phase A.
 
+// Notation physique (R, L, τ, h, p, ω…) : des noms d'une lettre rendent les
+// équations comparables à leur référence analytique.
+#![allow(clippy::many_single_char_names)]
+
 mod sim01;
 
 use sim01::{

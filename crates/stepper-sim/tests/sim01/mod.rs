@@ -98,7 +98,7 @@ impl Case {
         self.l() / self.r()
     }
     /// Tension d'alimentation choisie pour que la pleine commande donne le
-    /// courant nominal en régime établi : Vs = R × I_nominal.
+    /// courant nominal en régime établi : `Vs = R × I_nominal`.
     pub fn supply_v(&self) -> f64 {
         self.r() * f64::from(self.spec.phase.rated_current_ma) / 1e3
     }

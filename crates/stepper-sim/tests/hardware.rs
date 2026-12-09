@@ -1,3 +1,5 @@
+//! Contract tests between the plant and the shared hardware crates.
+
 use hw_hr8833::{Decay, Direction, Duty, Excitation};
 use hw_stepper::{PhaseWinding, StepperMotor, Winding};
 use stepper_sim::hardware::{self, Environment};
