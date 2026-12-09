@@ -357,3 +357,109 @@ pub fn phi_grid() -> Vec<f64> {
     g.extend([0.1234, 1.0, 2.5, 4.0, 5.9]);
     g
 }
+
+/// Commande, couple extérieur et durée d'un segment de scénario.
+#[derive(Clone, Copy, Debug)]
+pub struct Segment {
+    /// Commandes Q15 des phases A et B.
+    pub drive: Drive,
+    /// Couple extérieur constant, N·m.
+    pub parent_torque_nm: f64,
+    /// Nombre de périodes `SAMPLE_S`.
+    pub samples: usize,
+}
+
+/// État de l'oracle : courants (A), angle mécanique (rad), vitesse (rad/s).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct OracleState {
+    pub i_a: f64,
+    pub i_b: f64,
+    pub theta: f64,
+    pub omega: f64,
+}
+
+/// Oracle indépendant : intégration RK4 à pas fin des équations du moteur
+/// diphasé, écrites ici sans emprunt au code testé :
+/// `L diA/dt = vA − R iA + Kt ω sin(pθ)`, `L diB/dt = vB − R iB − Kt ω cos(pθ)`,
+/// `dθ/dt = ω`, `J dω/dt = Kt (−iA sin pθ + iB cos pθ) + Tp`
+/// (détente, frottement et gravité nuls, R constante).
+pub struct Oracle {
+    pub r: f64,
+    pub l: f64,
+    pub kt: f64,
+    pub p: f64,
+    pub j: f64,
+    pub supply: f64,
+    /// Pas RK4, s.
+    pub dt: f64,
+}
+
+impl Oracle {
+    /// Oracle des paramètres d'un cas, avec l'inertie additionnelle donnée.
+    pub fn new(case: &Case, extra_inertia: f64, dt: f64) -> Self {
+        Self {
+            r: case.r(),
+            l: case.l(),
+            kt: case.torque_constant,
+            p: case.pole_pairs(),
+            j: case.rotor_inertia() + extra_inertia,
+            supply: case.supply_v(),
+            dt,
+        }
+    }
+
+    fn derivative(&self, y: OracleState, va: f64, vb: f64, tp: f64) -> OracleState {
+        let (sin, cos) = (self.p * y.theta).sin_cos();
+        OracleState {
+            i_a: (va - self.r * y.i_a + self.kt * y.omega * sin) / self.l,
+            i_b: (vb - self.r * y.i_b - self.kt * y.omega * cos) / self.l,
+            theta: y.omega,
+            omega: (self.kt * (-y.i_a * sin + y.i_b * cos) + tp) / self.j,
+        }
+    }
+
+    /// Avance d'une période `SAMPLE_S` par RK4 classique.
+    pub fn sample(&self, mut y: OracleState, seg: &Segment) -> OracleState {
+        let va = q15_volts(seg.drive.a, self.supply);
+        let vb = q15_volts(seg.drive.b, self.supply);
+        let tp = seg.parent_torque_nm;
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let n = (SAMPLE_S / self.dt).round() as usize;
+        let h = self.dt;
+        let add = |a: OracleState, k: OracleState, s: f64| OracleState {
+            i_a: a.i_a + s * k.i_a,
+            i_b: a.i_b + s * k.i_b,
+            theta: a.theta + s * k.theta,
+            omega: a.omega + s * k.omega,
+        };
+        for _ in 0..n {
+            let k1 = self.derivative(y, va, vb, tp);
+            let k2 = self.derivative(add(y, k1, h / 2.0), va, vb, tp);
+            let k3 = self.derivative(add(y, k2, h / 2.0), va, vb, tp);
+            let k4 = self.derivative(add(y, k3, h), va, vb, tp);
+            y = OracleState {
+                i_a: y.i_a + h / 6.0 * (k1.i_a + 2.0 * k2.i_a + 2.0 * k3.i_a + k4.i_a),
+                i_b: y.i_b + h / 6.0 * (k1.i_b + 2.0 * k2.i_b + 2.0 * k3.i_b + k4.i_b),
+                theta: y.theta + h / 6.0 * (k1.theta + 2.0 * k2.theta + 2.0 * k3.theta + k4.theta),
+                omega: y.omega + h / 6.0 * (k1.omega + 2.0 * k2.omega + 2.0 * k3.omega + k4.omega),
+            };
+        }
+        y
+    }
+
+    /// Trajectoire échantillonnée d'un scénario depuis le repos à `theta0`.
+    pub fn trajectory(&self, theta0: f64, segments: &[Segment]) -> Vec<OracleState> {
+        let mut y = OracleState {
+            theta: theta0,
+            ..OracleState::default()
+        };
+        let mut out = Vec::new();
+        for seg in segments {
+            for _ in 0..seg.samples {
+                y = self.sample(y, seg);
+                out.push(y);
+            }
+        }
+        out
+    }
+}

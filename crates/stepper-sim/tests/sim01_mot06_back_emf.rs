@@ -26,8 +26,9 @@ use stepper_sim::{Drive, Load, Motor};
 /// Inertie additionnelle (kg·m²) : la vitesse varie de moins de 10⁻⁴ en
 /// relatif pendant la fenêtre de mesure.
 const INERTIA: f64 = 10.0;
-/// Vitesses mécaniques visées (rad/s) : ωe = 100, 400 et 1000 rad/s pour p = 50.
-const SPEEDS: [f64; 3] = [2.0, 8.0, 20.0];
+/// Vitesses mécaniques visées (rad/s) : |ωe| = 100, 400 et 1000 rad/s pour
+/// p = 50, dans les deux sens, plus une vitesse très faible (|ωe| = 0,05 rad/s).
+const SPEEDS: [f64; 7] = [2.0, 8.0, 20.0, -2.0, -20.0, 1e-3, -1e-3];
 /// Fenêtre de mesure : 200 périodes = 20 ms.
 const WINDOW: usize = 200;
 
@@ -108,7 +109,7 @@ fn mot06_back_emf_and_reciprocity() {
                         case.name,
                         h,
                         format!("i_amplitude{q}"),
-                        amp,
+                        amp.abs(),
                         s.current_a.hypot(s.current_b),
                         ABS_TOL_A,
                     );
@@ -146,7 +147,7 @@ fn mot06_back_emf_and_reciprocity() {
                     format!("P_mech_plus_P_cu{q}"),
                     -copper,
                     torque * w_mean,
-                    ABS_TOL_NM * w_mean,
+                    ABS_TOL_NM * w_mean.abs(),
                 );
                 report.check(
                     "MOT-06",
