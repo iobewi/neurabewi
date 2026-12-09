@@ -104,7 +104,8 @@ impl Segment<'_> {
             s,
             self.load,
             h,
-            self.paths.map(|path| path.boundary(self.p.supply_v, self.clamp)),
+            self.paths
+                .map(|path| path.boundary(self.p.supply_v, self.clamp)),
         )
     }
 
@@ -157,8 +158,12 @@ fn refresh(p: &Parameters, s: &mut State, paths: [Path; 2], clamp: f64) {
         },
         phi,
     );
-    s.voltage_a = paths[0].boundary(p.supply_v, clamp).voltage(s.current_a, s.back_emf_a_v);
-    s.voltage_b = paths[1].boundary(p.supply_v, clamp).voltage(s.current_b, s.back_emf_b_v);
+    s.voltage_a = paths[0]
+        .boundary(p.supply_v, clamp)
+        .voltage(s.current_a, s.back_emf_a_v);
+    s.voltage_b = paths[1]
+        .boundary(p.supply_v, clamp)
+        .voltage(s.current_b, s.back_emf_b_v);
 }
 
 fn substep(

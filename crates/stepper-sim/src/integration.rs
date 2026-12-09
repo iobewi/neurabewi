@@ -45,7 +45,10 @@ impl Boundary {
     pub(crate) fn voltage(self, current: f64, emf: f64) -> f64 {
         match self {
             Self::Fixed(v) => v,
-            Self::Series { rail_v, resistance_ohm } => rail_v - resistance_ohm * current,
+            Self::Series {
+                rail_v,
+                resistance_ohm,
+            } => rail_v - resistance_ohm * current,
             Self::Open => emf,
         }
     }
@@ -60,7 +63,9 @@ impl Boundary {
     fn derivative(self, current: f64, emf: f64, r: f64, l: f64) -> f64 {
         match self {
             Self::Fixed(v) => electrical::derivative(current, v, emf, r, l),
-            Self::Series { .. } => electrical::derivative(current, self.voltage(current, emf), emf, r, l),
+            Self::Series { .. } => {
+                electrical::derivative(current, self.voltage(current, emf), emf, r, l)
+            }
             Self::Open => 0.0,
         }
     }
@@ -132,7 +137,14 @@ pub(crate) fn plant_derivative(
     boundaries: [Boundary; 2],
     x: Vector,
 ) -> Result<Vector, Error> {
-    Plant { p, load, va: boundaries[0], vb: boundaries[1], h }.derivative(x)
+    Plant {
+        p,
+        load,
+        va: boundaries[0],
+        vb: boundaries[1],
+        h,
+    }
+    .derivative(x)
 }
 
 fn shifted<const N: usize>(x: [f64; N], k: [f64; N], h: f64) -> [f64; N] {

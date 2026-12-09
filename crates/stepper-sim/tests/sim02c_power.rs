@@ -6,7 +6,9 @@ use stepper_sim::{Error, Load, Parameters};
 const BRIDGE: BridgeModel = BridgeModel {
     drive_resistance_ohm: 0.2,
     brake_resistance_ohm: 0.15,
-    diodes: Diodes { forward_drop_v: 0.5 },
+    diodes: Diodes {
+        forward_drop_v: 0.5,
+    },
 };
 
 const BUS: BusModel = BusModel {
@@ -26,7 +28,10 @@ fn parameters() -> Parameters {
 }
 
 fn assert_near(actual: f64, expected: f64, tolerance: f64) {
-    assert!((actual - expected).abs() <= tolerance, "{actual:e} vs {expected:e}");
+    assert!(
+        (actual - expected).abs() <= tolerance,
+        "{actual:e} vs {expected:e}"
+    );
 }
 
 fn capacitor_energy(s: PoweredState, bus: BusModel) -> f64 {
@@ -47,7 +52,11 @@ fn check_bus_balance(before: PoweredState, after: PoweredState, bus: BusModel) {
         - (b.source_loss_j - a.source_loss_j)
         - (b.bus_drawn_j - a.bus_drawn_j)
         + (b.bus_returned_j - a.bus_returned_j);
-    assert_near(capacitor_energy(after, bus) - capacitor_energy(before, bus), expected, 1e-9);
+    assert_near(
+        capacitor_energy(after, bus) - capacitor_energy(before, bus),
+        expected,
+        1e-9,
+    );
 }
 
 #[test]
@@ -60,7 +69,8 @@ fn isolated_bus_drive_matches_underdamped_rlc() {
     let wd = (1.0 / (p.inductance_h * BUS.capacitance_f) - alpha * alpha).sqrt();
     let dt = 0.0001;
     for sample in 1..=10 {
-        m.step_static(Drive::Forward, Drive::Brake, Load::default(), dt).unwrap();
+        m.step_static(Drive::Forward, Drive::Brake, Load::default(), dt)
+            .unwrap();
         let t = f64::from(sample) * dt;
         let s = m.observe();
         let (sin, cos) = (wd * t).sin_cos();
@@ -69,12 +79,20 @@ fn isolated_bus_drive_matches_underdamped_rlc() {
         let expected_v = BUS.initial_voltage_v * decay * (cos + alpha / wd * sin);
         assert_near(s.motor.current_a, expected_i, 1e-8);
         assert_near(s.bus_voltage_v, expected_v, 1e-8);
-        assert_near(s.motor.voltage_a, expected_v - BRIDGE.drive_resistance_ohm * expected_i, 2e-8);
+        assert_near(
+            s.motor.voltage_a,
+            expected_v - BRIDGE.drive_resistance_ohm * expected_i,
+            2e-8,
+        );
     }
     let s = m.observe();
     let magnetic = 0.5 * p.inductance_h * s.motor.current_a.powi(2);
     let loss = capacitor_energy(before, BUS) - capacitor_energy(s, BUS) - magnetic;
-    assert_near(s.energy.switch_loss_j, loss * BRIDGE.drive_resistance_ohm / total_r, 1e-10);
+    assert_near(
+        s.energy.switch_loss_j,
+        loss * BRIDGE.drive_resistance_ohm / total_r,
+        1e-10,
+    );
     assert!(s.energy.switch_loss_j > 0.0);
     check_bus_balance(before, s, BUS);
 }
@@ -83,17 +101,32 @@ fn isolated_bus_drive_matches_underdamped_rlc() {
 fn brake_dissipates_without_bus_current() {
     let p = parameters();
     let mut m = PoweredMotor::new(p, 0.0, BRIDGE, BUS).unwrap();
-    m.step_static(Drive::Forward, Drive::Brake, Load::default(), 0.001).unwrap();
+    m.step_static(Drive::Forward, Drive::Brake, Load::default(), 0.001)
+        .unwrap();
     let before = m.observe();
-    m.step_static(Drive::Brake, Drive::Brake, Load::default(), 0.001).unwrap();
+    m.step_static(Drive::Brake, Drive::Brake, Load::default(), 0.001)
+        .unwrap();
     let after = m.observe();
     let total_r = p.resistance_ohm + BRIDGE.brake_resistance_ohm;
     let expected = before.motor.current_a * (-total_r * 0.001 / p.inductance_h).exp();
     assert_near(after.motor.current_a, expected, 1e-8);
-    assert_near(after.motor.voltage_a, -BRIDGE.brake_resistance_ohm * expected, 1e-8);
-    assert_eq!(after.bus_voltage_v.to_bits(), before.bus_voltage_v.to_bits());
-    assert_eq!(after.energy.bus_drawn_j.to_bits(), before.energy.bus_drawn_j.to_bits());
-    assert_eq!(after.energy.bus_returned_j.to_bits(), before.energy.bus_returned_j.to_bits());
+    assert_near(
+        after.motor.voltage_a,
+        -BRIDGE.brake_resistance_ohm * expected,
+        1e-8,
+    );
+    assert_eq!(
+        after.bus_voltage_v.to_bits(),
+        before.bus_voltage_v.to_bits()
+    );
+    assert_eq!(
+        after.energy.bus_drawn_j.to_bits(),
+        before.energy.bus_drawn_j.to_bits()
+    );
+    assert_eq!(
+        after.energy.bus_returned_j.to_bits(),
+        before.energy.bus_returned_j.to_bits()
+    );
     let released = 0.5 * p.inductance_h * (before.motor.current_a.powi(2) - expected.powi(2));
     assert_near(
         after.energy.switch_loss_j - before.energy.switch_loss_j,
@@ -106,7 +139,8 @@ fn brake_dissipates_without_bus_current() {
 fn diode_regeneration_charges_isolated_capacitor_until_extinction() {
     let p = parameters();
     let mut m = PoweredMotor::new(p, 0.0, BRIDGE, BUS).unwrap();
-    m.step_static(Drive::Forward, Drive::Brake, Load::default(), 0.001).unwrap();
+    m.step_static(Drive::Forward, Drive::Brake, Load::default(), 0.001)
+        .unwrap();
     let before = m.observe();
     let initial = before.motor.current_a;
     let diode_drop = 2.0 * BRIDGE.diodes.forward_drop_v;
@@ -116,22 +150,31 @@ fn diode_regeneration_charges_isolated_capacitor_until_extinction() {
     let sine_coeff = (-alpha * initial - offset_v / p.inductance_h) / wd;
     let extinction = (initial / -sine_coeff).atan() / wd;
     let t = extinction * 0.5;
-    m.step_static(Drive::Coast, Drive::Brake, Load::default(), t).unwrap();
+    m.step_static(Drive::Coast, Drive::Brake, Load::default(), t)
+        .unwrap();
     let (sin, cos) = (wd * t).sin_cos();
     let expected = (-alpha * t).exp() * (initial * cos + sine_coeff * sin);
     assert_near(m.observe().motor.current_a, expected, 1e-8);
-    m.step_static(Drive::Coast, Drive::Brake, Load::default(), t + 100e-6).unwrap();
+    m.step_static(Drive::Coast, Drive::Brake, Load::default(), t + 100e-6)
+        .unwrap();
     let after = m.observe();
     let (sin, cos) = (wd * extinction).sin_cos();
-    let expected_v = -p.inductance_h * (-alpha * extinction).exp() * wd
-        * (-initial * sin + sine_coeff * cos) - diode_drop;
+    let expected_v =
+        -p.inductance_h * (-alpha * extinction).exp() * wd * (-initial * sin + sine_coeff * cos)
+            - diode_drop;
     assert_eq!(after.motor.current_a.to_bits(), 0.0_f64.to_bits());
     assert_near(after.bus_voltage_v, expected_v, 1e-8);
     assert!(after.bus_voltage_v > before.bus_voltage_v);
-    assert_near(after.energy.diode_loss_j - before.energy.diode_loss_j,
-        diode_drop * BUS.capacitance_f * (expected_v - before.bus_voltage_v), 1e-10);
-    assert_near(after.energy.bus_returned_j - before.energy.bus_returned_j,
-        capacitor_energy(after, BUS) - capacitor_energy(before, BUS), 1e-10);
+    assert_near(
+        after.energy.diode_loss_j - before.energy.diode_loss_j,
+        diode_drop * BUS.capacitance_f * (expected_v - before.bus_voltage_v),
+        1e-10,
+    );
+    assert_near(
+        after.energy.bus_returned_j - before.energy.bus_returned_j,
+        capacitor_energy(after, BUS) - capacitor_energy(before, BUS),
+        1e-10,
+    );
     check_bus_balance(before, after, BUS);
 }
 
@@ -150,7 +193,8 @@ fn source_rc_charges_or_absorbs_only_when_allowed() {
         };
         let mut m = PoweredMotor::new(p, 0.0, BRIDGE, bus).unwrap();
         let before = m.observe();
-        m.step_static(Drive::Coast, Drive::Coast, Load::default(), 0.001).unwrap();
+        m.step_static(Drive::Coast, Drive::Coast, Load::default(), 0.001)
+            .unwrap();
         let after = m.observe();
         let expected = if initial > 4.0 && !allow_reverse {
             initial
@@ -171,17 +215,28 @@ fn generator_conduction_uses_actual_bus_voltage() {
     p.electrical_cycles_per_rev = 1;
     p.inertia_kg_m2 = 0.01;
     let mut m = PoweredMotor::new(p, 0.0, BRIDGE, BUS).unwrap();
-    let load = Load { parent_torque_nm: 600.0, gravity_nm: 0.0 };
-    m.step_static(Drive::Coast, Drive::Coast, load, 0.0002).unwrap();
+    let load = Load {
+        parent_torque_nm: 600.0,
+        gravity_nm: 0.0,
+    };
+    m.step_static(Drive::Coast, Drive::Coast, load, 0.0002)
+        .unwrap();
     let open = m.observe();
     assert_eq!(open.motor.current_b.to_bits(), 0.0_f64.to_bits());
-    assert_eq!(open.bus_voltage_v.to_bits(), BUS.initial_voltage_v.to_bits());
-    m.step_static(Drive::Coast, Drive::Coast, load, 0.0008).unwrap();
+    assert_eq!(
+        open.bus_voltage_v.to_bits(),
+        BUS.initial_voltage_v.to_bits()
+    );
+    m.step_static(Drive::Coast, Drive::Coast, load, 0.0008)
+        .unwrap();
     let after = m.observe();
     assert!(after.motor.current_b < 0.0);
     assert!(after.bus_voltage_v > BUS.initial_voltage_v);
-    assert_near(after.motor.voltage_b,
-        after.bus_voltage_v + 2.0 * BRIDGE.diodes.forward_drop_v, 1e-12);
+    assert_near(
+        after.motor.voltage_b,
+        after.bus_voltage_v + 2.0 * BRIDGE.diodes.forward_drop_v,
+        1e-12,
+    );
     check_bus_balance(open, after, BUS);
 }
 
@@ -199,15 +254,26 @@ fn two_phase_pwm_preserves_total_energy_balance() {
     };
     let mut m = PoweredMotor::new(p, 0.0, BRIDGE, bus).unwrap();
     let before = m.observe();
-    m.step_static(Drive::Forward, Drive::Reverse, Load::default(), 0.0002).unwrap();
-    m.step_static(Drive::Reverse, Drive::Coast, Load::default(), 0.0001).unwrap();
+    m.step_static(Drive::Forward, Drive::Reverse, Load::default(), 0.0002)
+        .unwrap();
+    m.step_static(Drive::Reverse, Drive::Coast, Load::default(), 0.0001)
+        .unwrap();
     for _ in 0..100 {
         m.step_period(
-            Excitation::Pwm { direction: Direction::Forward, decay: Decay::Fast, duty: Duty(49151) },
-            Excitation::Pwm { direction: Direction::Reverse, decay: Decay::Slow, duty: Duty(21845) },
+            Excitation::Pwm {
+                direction: Direction::Forward,
+                decay: Decay::Fast,
+                duty: Duty(49151),
+            },
+            Excitation::Pwm {
+                direction: Direction::Reverse,
+                decay: Decay::Slow,
+                duty: Duty(21845),
+            },
             Load::default(),
             50e-6,
-        ).unwrap();
+        )
+        .unwrap();
     }
     let after = m.observe();
     let e = after.energy;
@@ -217,7 +283,11 @@ fn two_phase_pwm_preserves_total_energy_balance() {
     // No parent work, gravity, detent or viscous loss. Ambient cooling is
     // negligible with this explicit fixture; copper heat is stored in T.
     let expected = e.source_work_j - e.source_loss_j - e.switch_loss_j - e.diode_loss_j;
-    assert_near(stored_energy(after, p, bus) - stored_energy(before, p, bus), expected, 1e-8);
+    assert_near(
+        stored_energy(after, p, bus) - stored_energy(before, p, bus),
+        expected,
+        1e-8,
+    );
 }
 
 #[test]
@@ -230,7 +300,11 @@ fn depleted_bus_rolls_back_whole_pwm_period() {
     // the isolated capacitor. The positive-voltage envelope is then left.
     assert_eq!(
         m.step_period(
-            Excitation::Pwm { direction: Direction::Forward, decay: Decay::Slow, duty: Duty(32768) },
+            Excitation::Pwm {
+                direction: Direction::Forward,
+                decay: Decay::Slow,
+                duty: Duty(32768)
+            },
             Excitation::Brake,
             Load::default(),
             0.01,
@@ -246,19 +320,44 @@ fn rejects_invalid_bus_and_bridge_parameters() {
     let p = parameters();
     for capacitance_f in [0.0, -1.0, f64::NAN, 1e-12] {
         assert!(matches!(
-            PoweredMotor::new(p, 0.0, BRIDGE, BusModel { capacitance_f, ..BUS }),
+            PoweredMotor::new(
+                p,
+                0.0,
+                BRIDGE,
+                BusModel {
+                    capacitance_f,
+                    ..BUS
+                }
+            ),
             Err(Error::InvalidParameters)
         ));
     }
     assert!(matches!(
-        PoweredMotor::new(p, 0.0, BridgeModel { drive_resistance_ohm: -0.1, ..BRIDGE }, BUS),
+        PoweredMotor::new(
+            p,
+            0.0,
+            BridgeModel {
+                drive_resistance_ohm: -0.1,
+                ..BRIDGE
+            },
+            BUS
+        ),
         Err(Error::InvalidParameters)
     ));
     assert!(matches!(
-        PoweredMotor::new(p, 0.0, BRIDGE, BusModel {
-            source: Source::Thevenin { voltage_v: 4.0, resistance_ohm: 0.0, allow_reverse: true },
-            ..BUS
-        }),
+        PoweredMotor::new(
+            p,
+            0.0,
+            BRIDGE,
+            BusModel {
+                source: Source::Thevenin {
+                    voltage_v: 4.0,
+                    resistance_ohm: 0.0,
+                    allow_reverse: true
+                },
+                ..BUS
+            }
+        ),
         Err(Error::InvalidParameters)
     ));
 }
