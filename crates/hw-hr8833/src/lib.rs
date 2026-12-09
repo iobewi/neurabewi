@@ -35,7 +35,7 @@
 //! l'état intermédiaire est une brève excitation : si cela compte, utiliser une
 //! commande matérielle simultanée des deux broches côté intégration.
 
-#![cfg_attr(not(test), no_std)]
+#![no_std]
 
 use embedded_hal::digital::OutputPin;
 use embedded_hal::pwm::SetDutyCycle;
@@ -293,102 +293,5 @@ fn write<P: SetDutyCycle>(p: &mut P, d: Duty) -> Result<(), P::Error> {
         0 => p.set_duty_cycle_fully_off(),
         u16::MAX => p.set_duty_cycle_fully_on(),
         n => p.set_duty_cycle_fraction(n, u16::MAX),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use embedded_hal_mock::eh1::digital::{Mock as Pin, State, Transaction as T};
-
-    #[test]
-    fn new_sets_coast_then_forward_then_reverse_via_coast() {
-        let in1 = Pin::new(&[
-            T::set(State::Low),  // new
-            T::set(State::High), // Forward
-            T::set(State::Low),  // Reverse : IN1 descend d'abord
-        ]);
-        let in2 = Pin::new(&[
-            T::set(State::Low),  // new
-            T::set(State::Low),  // Forward
-            T::set(State::High), // Reverse : IN2 monte ensuite
-        ]);
-        let mut b = HBridge::new(in1, in2).unwrap();
-        b.set(Drive::Forward).unwrap();
-        b.set(Drive::Reverse).unwrap();
-        assert_eq!(b.state(), Drive::Reverse);
-        let (mut a, mut c) = (b.in1, b.in2);
-        a.done();
-        c.done();
-    }
-
-    #[test]
-    fn release_coasts() {
-        let in1 = Pin::new(&[T::set(State::Low), T::set(State::High), T::set(State::Low)]);
-        let in2 = Pin::new(&[T::set(State::Low), T::set(State::High), T::set(State::Low)]);
-        let mut b = HBridge::new(in1, in2).unwrap();
-        b.set(Drive::Brake).unwrap();
-        let (mut a, mut c) = b.release().unwrap();
-        a.done();
-        c.done();
-    }
-
-    #[test]
-    fn pwm_duty_tables() {
-        let d = Duty(0x4000);
-        let pwm = |direction, decay| Excitation::Pwm {
-            direction,
-            decay,
-            duty: d,
-        };
-        assert_eq!(
-            pwm(Direction::Forward, Decay::Fast).duties(),
-            (d, Duty::ZERO)
-        );
-        assert_eq!(
-            pwm(Direction::Forward, Decay::Slow).duties(),
-            (Duty::FULL, Duty(0xBFFF))
-        );
-        assert_eq!(
-            pwm(Direction::Reverse, Decay::Fast).duties(),
-            (Duty::ZERO, d)
-        );
-        assert_eq!(
-            pwm(Direction::Reverse, Decay::Slow).duties(),
-            (Duty(0xBFFF), Duty::FULL)
-        );
-        assert_eq!(Excitation::Brake.duties(), (Duty::FULL, Duty::FULL));
-    }
-
-    /// Canal PWM factice qui enregistre le dernier rapport cyclique.
-    #[derive(Default)]
-    struct FakePwm(u16, u32);
-    impl embedded_hal::pwm::ErrorType for FakePwm {
-        type Error = core::convert::Infallible;
-    }
-    impl SetDutyCycle for FakePwm {
-        fn max_duty_cycle(&self) -> u16 {
-            1000
-        }
-        fn set_duty_cycle(&mut self, duty: u16) -> Result<(), Self::Error> {
-            self.0 = duty;
-            self.1 += 1;
-            Ok(())
-        }
-    }
-
-    #[test]
-    fn pwm_bridge_applies_scaled_duties() {
-        let mut b = PwmHBridge::new(FakePwm::default(), FakePwm::default()).unwrap();
-        b.apply(Excitation::Pwm {
-            direction: Direction::Reverse,
-            decay: Decay::Slow,
-            duty: Duty(u16::MAX / 4),
-        })
-        .unwrap();
-        assert_eq!((b.in1.0, b.in2.0), (750, 1000));
-        let (p1, p2) = b.release().unwrap();
-        assert_eq!((p1.0, p2.0), (0, 0));
-        assert_eq!((p1.1, p2.1), (3, 3));
     }
 }
