@@ -1,0 +1,403 @@
+//! SIM-04: static sensor transfer laws and explicit raw conversions.
+//! Scheduling, noise, ADC calibration and thermal contact are not implicit.
+
+use crate::bridge::PoweredState;
+use hw_ads1115::{Channel, Conversion, Ticket};
+use hw_ina240::{Current, CurrentSense};
+use hw_ntc::{NtcTable, RailFault, Temperature};
+use hw_rc_divider::{RcDivider, SensorDivider};
+
+/// Invalid configuration or input outside the representable numerical domain.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SensorError {
+    /// Invalid sensor parameters or incompatible channel.
+    Configuration,
+    /// Nonfinite or unrepresentable physical quantity.
+    Input,
+    /// Absolute input voltage outside the configured operating interval.
+    InputRange,
+}
+
+/// Ideal unipolar SAR converter. Full scale is configurable, not a P4 calibration.
+#[derive(Clone, Copy, Debug)]
+pub struct SarAdc {
+    /// Number of bits (1 through 16).
+    pub bits: u8,
+    /// Upper endpoint of the ideal transfer, in microvolts.
+    pub full_scale_uv: u32,
+}
+
+/// Raw SAR code and reconstructed voltage, with explicit clipping indication.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SarSample {
+    /// Unsigned converter code.
+    pub raw: u16,
+    /// Reconstructed input in microvolts.
+    pub microvolts: u32,
+    /// Code at either endpoint, or input beyond the converter range.
+    pub saturated: bool,
+}
+
+impl SarAdc {
+    /// Ideal endpoint-inclusive quantization, rounded to the nearest code.
+    ///
+    /// # Errors
+    /// Invalid bit count or full scale, or a nonfinite input.
+    pub fn sample(self, uv: f64) -> Result<SarSample, SensorError> {
+        if !(1..=16).contains(&self.bits) || self.full_scale_uv == 0 {
+            return Err(SensorError::Configuration);
+        }
+        if !uv.is_finite() {
+            return Err(SensorError::Input);
+        }
+        let max = (1_u32 << self.bits) - 1;
+        let scaled = (uv / f64::from(self.full_scale_uv) * f64::from(max))
+            .round()
+            .clamp(0.0, f64::from(max));
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let raw = scaled as u16;
+        let reconstructed =
+            (u64::from(raw) * u64::from(self.full_scale_uv) + u64::from(max) / 2)
+                / u64::from(max);
+        Ok(SarSample {
+            raw,
+            microvolts: u32::try_from(reconstructed).map_err(|_| SensorError::Input)?,
+            saturated: raw == 0 || u32::from(raw) == max,
+        })
+    }
+}
+
+/// One INA240 channel, including its actual analog output limits.
+#[derive(Clone, Copy, Debug)]
+pub struct CurrentChannel {
+    /// Shared integer shunt/gain/reference contract.
+    pub sense: CurrentSense,
+    /// Lower useful analog output, in microvolts.
+    pub min_uv: i32,
+    /// Upper useful analog output, in microvolts.
+    pub max_uv: i32,
+    /// Downstream SAR converter.
+    pub adc: SarAdc,
+}
+
+/// Current acquisition before temporal scheduling.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CurrentSample {
+    /// Raw ADC observation.
+    pub adc: SarSample,
+    /// Shared reconstructed current, saturated if either stage clips.
+    pub current: Current,
+}
+
+fn signed_micro(value: f64) -> Result<i32, SensorError> {
+    let v = (value * 1e6).round();
+    if !v.is_finite() || v < f64::from(i32::MIN) || v > f64::from(i32::MAX) {
+        return Err(SensorError::Input);
+    }
+    #[allow(clippy::cast_possible_truncation)]
+    Ok(v as i32)
+}
+
+fn valid_divider(d: RcDivider) -> bool {
+    d.r_high_ohm > 0 && d.r_low_ohm > 0
+}
+
+impl CurrentChannel {
+    /// Convert actual phase current through amplifier, output clipping and SAR.
+    ///
+    /// # Errors
+    /// Invalid output range, ADC configuration or unrepresentable input.
+    pub fn sample(self, amperes: f64) -> Result<CurrentSample, SensorError> {
+        if self.min_uv < 0 || self.max_uv <= self.min_uv {
+            return Err(SensorError::Configuration);
+        }
+        let output = self.sense.output_uv(signed_micro(amperes)?);
+        let clipped = output.clamp(self.min_uv, self.max_uv);
+        let adc = self.adc.sample(f64::from(clipped))?;
+        let uv = i32::try_from(adc.microvolts).map_err(|_| SensorError::Input)?;
+        let mut current = self.sense.measure(uv, self.min_uv, self.max_uv);
+        current.saturated |= adc.saturated || output <= self.min_uv || output >= self.max_uv;
+        Ok(CurrentSample { adc, current })
+    }
+}
+
+/// Stateful first-order RC divider for explicitly held input intervals.
+/// No sampling clock is owned by this component.
+#[derive(Clone, Copy, Debug)]
+pub struct RcNode {
+    divider: RcDivider,
+    output_v: f64,
+}
+
+impl RcNode {
+    /// Initialize a capacitor at an explicit output voltage.
+    ///
+    /// # Errors
+    /// Invalid divider or nonfinite initial voltage.
+    pub fn new(divider: RcDivider, initial_output_v: f64) -> Result<Self, SensorError> {
+        if !valid_divider(divider) {
+            return Err(SensorError::Configuration);
+        }
+        if !initial_output_v.is_finite() {
+            return Err(SensorError::Input);
+        }
+        Ok(Self {
+            divider,
+            output_v: initial_output_v,
+        })
+    }
+
+    /// Present capacitor voltage, in volts.
+    #[must_use]
+    pub fn output_v(self) -> f64 {
+        self.output_v
+    }
+
+    /// Advance under a constant terminal voltage; exact exponential response.
+    /// A zero capacitance gives instantaneous resistive division.
+    ///
+    /// # Errors
+    /// Nonfinite voltage, invalid duration or unrepresentable result.
+    pub fn advance(&mut self, input_v: f64, dt_s: f64) -> Result<(), SensorError> {
+        if !input_v.is_finite() || !dt_s.is_finite() || dt_s <= 0.0 {
+            return Err(SensorError::Input);
+        }
+        let high = f64::from(self.divider.r_high_ohm);
+        let low = f64::from(self.divider.r_low_ohm);
+        let target = input_v * (low / (high + low));
+        let tau = high * low / (high + low) * f64::from(self.divider.c_pf) * 1e-12;
+        let next = if tau == 0.0 {
+            target
+        } else {
+            self.output_v + (target - self.output_v) * -(-dt_s / tau).exp_m1()
+        };
+        if !next.is_finite() {
+            return Err(SensorError::Input);
+        }
+        self.output_v = next;
+        Ok(())
+    }
+}
+
+/// Matched nominal divider reconstruction for an ADS1115 phase channel.
+#[derive(Clone, Copy, Debug)]
+pub struct PhaseVoltage {
+    /// Nominal divider used by the firmware for reconstruction.
+    pub divider: RcDivider,
+    /// Configured lower valid input voltage, in microvolts (per pin).
+    pub pin_min_uv: i32,
+    /// Configured upper valid input voltage, in microvolts (per pin).
+    pub pin_max_uv: i32,
+}
+
+/// Signed differential converter result and reconstructed phase voltage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PhaseSample {
+    /// Original channel, sequence and PGA remain attached to the raw code.
+    pub conversion: Conversion,
+    /// Reconstructed differential motor voltage, in microvolts.
+    pub phase_uv: i32,
+}
+
+impl PhaseVoltage {
+    /// Convert two already conditioned pin voltages, not the motor truth.
+    /// Each pin is validated independently before differential conversion.
+    ///
+    /// # Errors
+    /// Invalid configuration, nonfinite inputs or pin-range violation.
+    pub fn sample_pins(
+        self,
+        positive_v: f64,
+        negative_v: f64,
+        ticket: Ticket,
+    ) -> Result<PhaseSample, SensorError> {
+        if !valid_divider(self.divider)
+            || self.pin_min_uv >= self.pin_max_uv
+            || !matches!(ticket.channel, Channel::Diff01 | Channel::Diff23)
+        {
+            return Err(SensorError::Configuration);
+        }
+        for pin in [positive_v, negative_v] {
+            if !pin.is_finite() {
+                return Err(SensorError::Input);
+            }
+            let uv = pin * 1e6;
+            if uv < f64::from(self.pin_min_uv) || uv > f64::from(self.pin_max_uv) {
+                return Err(SensorError::InputRange);
+            }
+        }
+        self.convert((positive_v - negative_v) * 1e6, ticket)
+    }
+
+    /// Convert a differential terminal voltage using matched, settled dividers.
+    /// This path cannot establish pin common-mode validity. No RC transient or
+    /// ADS conversion-window averaging is implied.
+    ///
+    /// # Errors
+    /// Invalid divider/channel or unrepresentable voltage.
+    pub fn sample_differential(
+        self,
+        volts: f64,
+        ticket: Ticket,
+    ) -> Result<PhaseSample, SensorError> {
+        if !valid_divider(self.divider)
+            || !matches!(ticket.channel, Channel::Diff01 | Channel::Diff23)
+        {
+            return Err(SensorError::Configuration);
+        }
+        let divided = self.divider.divided_uv(signed_micro(volts)?);
+        self.convert(f64::from(divided), ticket)
+    }
+
+    fn convert(self, uv: f64, ticket: Ticket) -> Result<PhaseSample, SensorError> {
+        if !uv.is_finite() {
+            return Err(SensorError::Input);
+        }
+        let code = (uv / f64::from(ticket.pga.full_scale_uv()) * 32768.0)
+            .round()
+            .clamp(-32768.0, 32767.0);
+        #[allow(clippy::cast_possible_truncation)]
+        let raw = code as i16;
+        let conversion = Conversion { ticket, raw };
+        Ok(PhaseSample {
+            conversion,
+            phase_uv: self.divider.input_uv(conversion.microvolts()),
+        })
+    }
+}
+
+/// Bus divider and SAR conversion. The actual bus, not the nominal supply,
+/// is passed by the powered plant adapter.
+#[derive(Clone, Copy, Debug)]
+pub struct BusChannel {
+    /// Voltage divider.
+    pub divider: RcDivider,
+    /// SAR converter.
+    pub adc: SarAdc,
+}
+
+/// Bus voltage sample after quantization.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BusSample {
+    /// Raw ADC observation and clipping flag.
+    pub adc: SarSample,
+    /// Reconstructed bus voltage in microvolts.
+    pub bus_uv: i32,
+}
+
+impl BusChannel {
+    /// Sample the actual dynamic bus of the powered motor (settled divider).
+    ///
+    /// # Errors
+    /// Invalid divider, ADC or unrepresentable input.
+    pub fn sample(self, state: &PoweredState) -> Result<BusSample, SensorError> {
+        if !valid_divider(self.divider) {
+            return Err(SensorError::Configuration);
+        }
+        let uv = self.divider.divided_uv(signed_micro(state.bus_voltage_v)?);
+        let adc = self.adc.sample(f64::from(uv))?;
+        let reconstructed = i32::try_from(adc.microvolts).map_err(|_| SensorError::Input)?;
+        Ok(BusSample {
+            adc,
+            bus_uv: self.divider.input_uv(reconstructed),
+        })
+    }
+}
+
+/// Physical NTC beta law, separate from the firmware calibration table.
+#[derive(Clone, Copy, Debug)]
+pub struct NtcModel {
+    /// Resistance at 25 °C.
+    pub r25_ohm: u32,
+    /// Beta coefficient in kelvin.
+    pub beta_k: u32,
+}
+
+impl NtcModel {
+    /// Convert a supplied surface temperature, not winding temperature.
+    ///
+    /// # Errors
+    /// Invalid coefficients or temperature/resistance outside numerical range.
+    pub fn resistance(self, surface_c: f64) -> Result<u32, SensorError> {
+        if self.r25_ohm == 0 || self.beta_k == 0 {
+            return Err(SensorError::Configuration);
+        }
+        let kelvin = surface_c + 273.15;
+        if !kelvin.is_finite() || kelvin <= 0.0 {
+            return Err(SensorError::Input);
+        }
+        let ohm = (f64::from(self.r25_ohm)
+            * (f64::from(self.beta_k) * (1.0 / kelvin - 1.0 / 298.15)).exp())
+        .round();
+        if !ohm.is_finite() || ohm < 1.0 || ohm > f64::from(u32::MAX) {
+            return Err(SensorError::Input);
+        }
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        Ok(ohm as u32)
+    }
+}
+
+/// NTC bridge and ADC. The caller supplies the physical sensor temperature
+/// (or a resistance for fault injection); contact/lag is not assumed.
+#[derive(Clone, Copy, Debug)]
+pub struct TemperatureChannel<'a> {
+    /// Physical thermistor.
+    pub model: NtcModel,
+    /// Shared resistive bridge.
+    pub divider: SensorDivider,
+    /// SAR converter.
+    pub adc: SarAdc,
+    /// Firmware reconstruction table.
+    pub table: NtcTable<'a>,
+}
+
+/// Temperature reading with explicit rail fault and table range result.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TemperatureSample {
+    /// Raw ADC reading.
+    pub adc: SarSample,
+    /// Reconstructed temperature or rail fault.
+    pub temperature: Result<Temperature, RailFault>,
+}
+
+impl TemperatureChannel<'_> {
+    /// Sample physical surface temperature through the complete static chain.
+    ///
+    /// # Errors
+    /// Invalid physical NTC, divider, ADC or temperature.
+    pub fn sample(self, surface_c: f64) -> Result<TemperatureSample, SensorError> {
+        self.sample_resistance(self.model.resistance(surface_c)?)
+    }
+
+    /// Sample a resistance directly, including zero and the open-circuit limit.
+    ///
+    /// # Errors
+    /// Invalid divider or ADC configuration.
+    pub fn sample_resistance(self, ohm: u32) -> Result<TemperatureSample, SensorError> {
+        if self.divider.fixed_ohm == 0 || self.divider.supply_uv == 0 {
+            return Err(SensorError::Configuration);
+        }
+        let adc = self.adc.sample(f64::from(self.divider.output_uv(ohm)))?;
+        let temperature = if adc.saturated {
+            Err(RailFault)
+        } else {
+            hw_ntc::temperature_from_output(&self.divider, &self.table, adc.microvolts)
+        };
+        Ok(TemperatureSample { adc, temperature })
+    }
+}
+
+/// Parent-only ideal raw encoder reading from an angle in radians.
+/// Mounting zero and orientation must be supplied by the caller if needed.
+///
+/// # Errors
+/// Nonfinite angle.
+pub fn parent_raw_angle(angle_rad: f64) -> Result<u16, SensorError> {
+    if !angle_rad.is_finite() {
+        return Err(SensorError::Input);
+    }
+    let fraction = angle_rad.rem_euclid(std::f64::consts::TAU) / std::f64::consts::TAU;
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss)]
+    let raw = (fraction * hw_as5600::CODES_PER_REV as f64).floor() as u16;
+    Ok(raw & 0x0fff)
+}

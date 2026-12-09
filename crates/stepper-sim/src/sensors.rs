@@ -1,6 +1,9 @@
 //! Candidate ideal quantization boundary. No privileged angle or velocity.
 use crate::State;
 
+/// Physical sensor transfer laws and raw acquisition building blocks.
+pub mod physical;
+
 /// Q15 perceptions available to the child, each relative to its full scale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Perception {
