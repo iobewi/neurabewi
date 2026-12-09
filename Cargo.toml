@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+rust-version = "1.85"
+
+[workspace.dependencies]
+embedded-hal = "1.0.0"
+embedded-hal-mock = { version = "0.11", default-features = false, features = ["eh1"] }
+as5600 = "0.8.0"
+libm = "0.2"
+hw-rc-divider = { path = "crates/hw-rc-divider" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"

@@ -1,0 +1,17 @@
+[package]
+name = "hw-hr8833"
+description = "Commande d'un pont en H HR8833 à deux entrées (IN1/IN2), en logique ou en PWM, via embedded-hal 1.0."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+embedded-hal.workspace = true
+
+[dev-dependencies]
+embedded-hal-mock.workspace = true
+
+[lints]
+workspace = true

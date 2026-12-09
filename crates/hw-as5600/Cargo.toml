@@ -1,0 +1,18 @@
+[package]
+name = "hw-as5600"
+description = "Capteur angulaire AS5600 : lecture, suivi multi-tours, sans accès OTP."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+embedded-hal.workspace = true
+as5600.workspace = true
+
+[dev-dependencies]
+embedded-hal-mock.workspace = true
+
+[lints]
+workspace = true

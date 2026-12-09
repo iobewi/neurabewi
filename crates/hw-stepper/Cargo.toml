@@ -1,0 +1,11 @@
+[package]
+name = "hw-stepper"
+description = "Description générique d'un moteur pas à pas (bobinages, pas, couple, gabarit) et grandeurs dérivées, en unités entières."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
