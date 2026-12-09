@@ -363,7 +363,7 @@ impl<'a> Bench<'a> {
     /// Abandon an outstanding ADS conversion/read at the current cycle boundary.
     /// Its old observation becomes invalid now. A physical completion still
     /// occurs if the converter was busy, and cannot be assigned to a new ticket.
-    /// For this invalid fault record, t_ready denotes fault detection, not a
+    /// For this invalid fault record, `t_ready` denotes fault detection, not a
     /// successful physical conversion completion.
     ///
     /// # Errors

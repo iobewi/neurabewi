@@ -518,13 +518,13 @@ impl PoweredMotor {
         brake_rail: BrakeRail,
         floating_common_v: [Option<f64>; 2],
     ) -> Result<Vec<TerminalSegment>, Error> {
-        let model = self.model;
+        let plant = self.model;
         let mut segments = Vec::new();
-        let state = model.step_segments(self.state, modes, load, dt_s, &mut |a, b, paths, duration| {
+        let state = plant.step_segments(self.state, modes, load, dt_s, &mut |a, b, paths, duration| {
             segments.push(TerminalSegment {
                 duration,
-                start: terminal_pairs(model, a, paths, brake_rail, floating_common_v),
-                end: terminal_pairs(model, b, paths, brake_rail, floating_common_v),
+                start: terminal_pairs(plant, a, paths, brake_rail, floating_common_v),
+                end: terminal_pairs(plant, b, paths, brake_rail, floating_common_v),
             });
         })?;
         self.state = state;
