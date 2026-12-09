@@ -34,9 +34,18 @@ const ADS: Config = Config {
     rate: DataRate::Sps860,
 };
 const POINTS: [Point; 3] = [
-    Point { ohm: 33_621, centi_c: 0 },
-    Point { ohm: 10_000, centi_c: 2500 },
-    Point { ohm: 3588, centi_c: 5000 },
+    Point {
+        ohm: 33_621,
+        centi_c: 0,
+    },
+    Point {
+        ohm: 10_000,
+        centi_c: 2500,
+    },
+    Point {
+        ohm: 3588,
+        centi_c: 5000,
+    },
 ];
 
 fn plant(angle: f64) -> PoweredMotor {
@@ -48,7 +57,9 @@ fn plant(angle: f64) -> PoweredMotor {
         BridgeModel {
             drive_resistance_ohm: 0.2,
             brake_resistance_ohm: 0.15,
-            diodes: Diodes { forward_drop_v: 0.5 },
+            diodes: Diodes {
+                forward_drop_v: 0.5,
+            },
         },
         BusModel {
             capacitance_f: 0.002,
@@ -59,7 +70,8 @@ fn plant(angle: f64) -> PoweredMotor {
                 allow_reverse: true,
             },
         },
-    ).unwrap()
+    )
+    .unwrap()
 }
 
 fn ads() -> AdsTiming {
@@ -70,7 +82,10 @@ fn schedule(offset_ns: u64, every_cycles: u32) -> Schedule {
     Schedule {
         offset_ns,
         every_cycles,
-        timing: PointTiming { conversion_ns: 1_000, publication_ns: 2_000 },
+        timing: PointTiming {
+            conversion_ns: 1_000,
+            publication_ns: 2_000,
+        },
         max_age_ns: PERIOD,
     }
 }
@@ -87,10 +102,16 @@ fn config() -> BenchConfig<'static> {
             adc: ADC,
         }; 2],
         current_schedule: [schedule(5_000, 1), schedule(15_000, 1)],
-        bus: BusChannel { divider: DIVIDER, adc: ADC },
+        bus: BusChannel {
+            divider: DIVIDER,
+            adc: ADC,
+        },
         bus_schedule: schedule(25_000, 2),
         temperature: TemperatureChannel {
-            model: NtcModel { r25_ohm: 10_000, beta_k: 3950 },
+            model: NtcModel {
+                r25_ohm: 10_000,
+                beta_k: 3950,
+            },
             divider: SensorDivider {
                 sensor_arm: Arm::Low,
                 fixed_ohm: 10_000,
@@ -134,12 +155,17 @@ fn environment() -> Environment {
 
 fn run(bench: &mut Bench<'_>, count: u32) {
     for _ in 0..count {
-        bench.run_cycle(command(), Load::default(), environment()).unwrap();
+        bench
+            .run_cycle(command(), Load::default(), environment())
+            .unwrap();
     }
 }
 
 fn near(actual: f64, expected: f64, tolerance: f64) {
-    assert!((actual - expected).abs() <= tolerance, "{actual:e} vs {expected:e}");
+    assert!(
+        (actual - expected).abs() <= tolerance,
+        "{actual:e} vs {expected:e}"
+    );
 }
 
 #[test]
@@ -147,17 +173,34 @@ fn terminal_pairs_preserve_conducting_path_voltage_and_open_is_explicit() {
     let mut motor = plant(0.0);
     let initial = motor.terminal_voltages([Drive::Coast, Drive::Brake], BrakeRail::Low, [None; 2]);
     assert!(initial[0].is_none());
-    assert_eq!(initial[1].unwrap().map(f64::to_bits), [0.0_f64.to_bits(); 2]);
-    let supplied = motor.terminal_voltages([Drive::Coast, Drive::Brake], BrakeRail::High, [Some(1.0), None]);
-    assert_eq!(supplied[0].unwrap().map(f64::to_bits), [1.0_f64.to_bits(); 2]);
-    motor.step_static(Drive::Forward, Drive::Brake, Load::default(), 0.001).unwrap();
+    assert_eq!(
+        initial[1].unwrap().map(f64::to_bits),
+        [0.0_f64.to_bits(); 2]
+    );
+    let supplied = motor.terminal_voltages(
+        [Drive::Coast, Drive::Brake],
+        BrakeRail::High,
+        [Some(1.0), None],
+    );
+    assert_eq!(
+        supplied[0].unwrap().map(f64::to_bits),
+        [1.0_f64.to_bits(); 2]
+    );
+    motor
+        .step_static(Drive::Forward, Drive::Brake, Load::default(), 0.001)
+        .unwrap();
     let state = motor.observe();
     let pins = motor.terminal_voltages([Drive::Forward, Drive::Brake], BrakeRail::Low, [None; 2]);
     let [a, b] = pins[0].unwrap();
     near(a - b, state.motor.voltage_a, 1e-12);
-    let reversed = motor.terminal_voltages([Drive::Reverse, Drive::Brake], BrakeRail::Low, [None; 2]);
+    let reversed =
+        motor.terminal_voltages([Drive::Reverse, Drive::Brake], BrakeRail::Low, [None; 2]);
     let [a, b] = reversed[0].unwrap();
-    near(a - b, -state.bus_voltage_v - 0.2 * state.motor.current_a, 1e-12);
+    near(
+        a - b,
+        -state.bus_voltage_v - 0.2 * state.motor.current_a,
+        1e-12,
+    );
     let coast = motor.terminal_voltages([Drive::Coast, Drive::Brake], BrakeRail::Low, [None; 2]);
     let [a, b] = coast[0].unwrap();
     near(a, -0.5, 1e-15);
@@ -171,7 +214,9 @@ fn bench_matches_static_plant_and_publishes_separate_point_apertures() {
     assert_eq!(b.child_frame().current[0].quality, Quality::Missing);
     run(&mut b, 24);
     for _ in 0..24 {
-        reference.step_static(Drive::Forward, Drive::Brake, Load::default(), 50e-6).unwrap();
+        reference
+            .step_static(Drive::Forward, Drive::Brake, Load::default(), 50e-6)
+            .unwrap();
     }
     let s = b.observe();
     let expected = reference.observe();
@@ -191,7 +236,15 @@ fn bench_matches_static_plant_and_publishes_separate_point_apertures() {
     assert!(a.value.unwrap().current.ua > 0);
     assert_eq!(child.voltage[0].quality, Quality::Fresh);
     assert_eq!(child.voltage[1].quality, Quality::Missing);
-    assert!(child.voltage[0].observation.unwrap().value.unwrap().phase_uv > 0);
+    assert!(
+        child.voltage[0]
+            .observation
+            .unwrap()
+            .value
+            .unwrap()
+            .phase_uv
+            > 0
+    );
     assert_eq!(b.parent_frame().angle.quality, Quality::Fresh);
 }
 
@@ -240,7 +293,10 @@ fn abandoned_conversion_has_physical_late_alert_without_relabeling() {
     run(&mut b, 1);
     let old = b.abandon_ads().unwrap();
     assert_eq!(b.child_frame().voltage[0].quality, Quality::Invalid);
-    assert!(matches!(b.resync_ads(), Err(BenchError::Timing(TimingError::Early))));
+    assert!(matches!(
+        b.resync_ads(),
+        Err(BenchError::Timing(TimingError::Early))
+    ));
     run(&mut b, 22);
     assert_eq!(b.diagnostics().discarded_alerts, 0);
     run(&mut b, 1);
@@ -250,7 +306,10 @@ fn abandoned_conversion_has_physical_late_alert_without_relabeling() {
     run(&mut b, 24);
     let next = b.child_frame().voltage[1].observation.unwrap();
     assert_eq!(next.sequence, old.seq + 1);
-    assert_eq!(next.value.unwrap().conversion.ticket.channel, Channel::Diff23);
+    assert_eq!(
+        next.value.unwrap().conversion.ticket.channel,
+        Channel::Diff23
+    );
     assert_eq!(b.child_frame().voltage[0].quality, Quality::Invalid);
     assert_eq!(b.diagnostics().discarded_alerts, 1);
 }
@@ -258,29 +317,50 @@ fn abandoned_conversion_has_physical_late_alert_without_relabeling() {
 #[test]
 fn unknown_surface_and_floating_pins_are_not_substituted() {
     let mut b = bench(0.0);
-    let cmd = ChildCommand { a: Excitation::Coast, b: Excitation::Brake };
+    let cmd = ChildCommand {
+        a: Excitation::Coast,
+        b: Excitation::Brake,
+    };
     for _ in 0..48 {
-        b.run_cycle(cmd, Load::default(), Environment::default()).unwrap();
+        b.run_cycle(cmd, Load::default(), Environment::default())
+            .unwrap();
     }
     let child = b.child_frame();
     assert_eq!(child.temperature.quality, Quality::Invalid);
-    assert_eq!(child.temperature.observation.unwrap().value, Err(TimingError::Unavailable));
+    assert_eq!(
+        child.temperature.observation.unwrap().value,
+        Err(TimingError::Unavailable)
+    );
     assert_eq!(child.voltage[0].quality, Quality::Invalid);
-    assert_eq!(child.voltage[0].observation.unwrap().value, Err(TimingError::Unavailable));
+    assert_eq!(
+        child.voltage[0].observation.unwrap().value,
+        Err(TimingError::Unavailable)
+    );
     assert_eq!(child.voltage[1].quality, Quality::Fresh);
-    assert_eq!(child.voltage[1].observation.unwrap().value.unwrap().conversion.raw, 0);
+    assert_eq!(
+        child.voltage[1]
+            .observation
+            .unwrap()
+            .value
+            .unwrap()
+            .conversion
+            .raw,
+        0
+    );
 }
 
 #[test]
 fn unknown_rc_history_requires_explicit_reinitialization() {
     let mut a = ads();
     let first = a.start(Channel::Diff01, ADS).unwrap();
-    a.advance_optional(1_163_000, [None, Some([0.0; 2])]).unwrap();
+    a.advance_optional(1_163_000, [None, Some([0.0; 2])])
+        .unwrap();
     assert_eq!(a.read(first).unwrap().value, Err(TimingError::Unavailable));
     let second = a.start(Channel::Diff01, ADS).unwrap();
     a.advance_to(2_326_000, [0.0; 4]).unwrap();
     assert_eq!(a.read(second).unwrap().value, Err(TimingError::Unavailable));
-    a.reset_phase(Channel::Diff01, [RcNode::new(DIVIDER, 0.0).unwrap(); 2]).unwrap();
+    a.reset_phase(Channel::Diff01, [RcNode::new(DIVIDER, 0.0).unwrap(); 2])
+        .unwrap();
     let third = a.start(Channel::Diff01, ADS).unwrap();
     a.advance_to(3_489_000, [0.0; 4]).unwrap();
     assert_eq!(a.read(third).unwrap().value.unwrap().conversion.raw, 0);
@@ -293,7 +373,10 @@ fn electrically_equivalent_rotor_positions_do_not_leak_into_child_frame() {
     run(&mut a, 48);
     run(&mut b, 48);
     assert_eq!(a.child_frame(), b.child_frame());
-    assert_ne!(a.parent_frame().angle.observation.unwrap().value, b.parent_frame().angle.observation.unwrap().value);
+    assert_ne!(
+        a.parent_frame().angle.observation.unwrap().value,
+        b.parent_frame().angle.observation.unwrap().value
+    );
 }
 
 #[test]
@@ -302,30 +385,51 @@ fn failed_cycle_rolls_back_plant_clock_and_acquisition_state() {
     let mut reference = b.clone();
     let before = b.child_frame();
     let state = b.observe();
-    let cmd = ChildCommand { a: Excitation::Coast, b: Excitation::Brake };
-    let bad = Environment { floating_common_v: [Some(f64::NAN), None], ..environment() };
+    let cmd = ChildCommand {
+        a: Excitation::Coast,
+        b: Excitation::Brake,
+    };
+    let bad = Environment {
+        floating_common_v: [Some(f64::NAN), None],
+        ..environment()
+    };
     assert!(b.run_cycle(cmd, Load::default(), bad).is_err());
     assert_eq!(b.child_frame(), before);
-    assert_eq!(b.observe().motor.time_s.to_bits(), state.motor.time_s.to_bits());
-    assert_eq!(b.observe().bus_voltage_v.to_bits(), state.bus_voltage_v.to_bits());
+    assert_eq!(
+        b.observe().motor.time_s.to_bits(),
+        state.motor.time_s.to_bits()
+    );
+    assert_eq!(
+        b.observe().bus_voltage_v.to_bits(),
+        state.bus_voltage_v.to_bits()
+    );
     run(&mut b, 48);
     run(&mut reference, 48);
     assert_eq!(b.child_frame(), reference.child_frame());
     assert_eq!(b.parent_frame(), reference.parent_frame());
-    assert_eq!(b.observe().motor.current_a.to_bits(), reference.observe().motor.current_a.to_bits());
+    assert_eq!(
+        b.observe().motor.current_a.to_bits(),
+        reference.observe().motor.current_a.to_bits()
+    );
 }
 
 #[test]
 fn shared_sar_rejects_overlapping_apertures_and_guard_fault_is_visible() {
     let mut cfg = config();
     cfg.current_schedule[1].offset_ns = 5_500;
-    assert!(matches!(Bench::new(plant(0.0), ads(), cfg), Err(BenchError::Configuration)));
+    assert!(matches!(
+        Bench::new(plant(0.0), ads(), cfg),
+        Err(BenchError::Configuration)
+    ));
     let mut cfg = config();
     cfg.current_schedule[0].offset_ns = 0;
     let mut b = Bench::new(plant(0.0), ads(), cfg).unwrap();
     run(&mut b, 1);
     assert_eq!(b.child_frame().current[0].quality, Quality::Invalid);
-    assert_eq!(b.child_frame().current[0].observation.unwrap().value, Err(TimingError::Configuration));
+    assert_eq!(
+        b.child_frame().current[0].observation.unwrap().value,
+        Err(TimingError::Configuration)
+    );
     assert_eq!(b.child_frame().current[1].quality, Quality::Fresh);
 }
 
@@ -377,12 +481,17 @@ fn queued_filter_reset_does_not_require_idle_cycle_boundary() {
     let mut cfg = config();
     cfg.ads_read_ns = 40_000;
     let mut b = Bench::new(plant(0.0), ads(), cfg).unwrap();
-    let cmd = ChildCommand { a: Excitation::Coast, b: Excitation::Brake };
+    let cmd = ChildCommand {
+        a: Excitation::Coast,
+        b: Excitation::Brake,
+    };
     for _ in 0..25 {
-        b.run_cycle(cmd, Load::default(), Environment::default()).unwrap();
+        b.run_cycle(cmd, Load::default(), Environment::default())
+            .unwrap();
     }
     assert_eq!(b.child_frame().voltage[0].quality, Quality::Invalid);
-    b.reset_voltage_filters(Channel::Diff01, [RcNode::new(DIVIDER, 0.0).unwrap(); 2]).unwrap();
+    b.reset_voltage_filters(Channel::Diff01, [RcNode::new(DIVIDER, 0.0).unwrap(); 2])
+        .unwrap();
     assert!(matches!(
         b.reset_voltage_filters(Channel::Diff01, [RcNode::new(DIVIDER, 0.0).unwrap(); 2]),
         Err(BenchError::Timing(TimingError::Busy))

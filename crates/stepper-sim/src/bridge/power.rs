@@ -520,13 +520,19 @@ impl PoweredMotor {
     ) -> Result<Vec<TerminalSegment>, Error> {
         let plant = self.model;
         let mut segments = Vec::new();
-        let state = plant.step_segments(self.state, modes, load, dt_s, &mut |a, b, paths, duration| {
-            segments.push(TerminalSegment {
-                duration,
-                start: terminal_pairs(plant, a, paths, brake_rail, floating_common_v),
-                end: terminal_pairs(plant, b, paths, brake_rail, floating_common_v),
-            });
-        })?;
+        let state = plant.step_segments(
+            self.state,
+            modes,
+            load,
+            dt_s,
+            &mut |a, b, paths, duration| {
+                segments.push(TerminalSegment {
+                    duration,
+                    start: terminal_pairs(plant, a, paths, brake_rail, floating_common_v),
+                    end: terminal_pairs(plant, b, paths, brake_rail, floating_common_v),
+                });
+            },
+        )?;
         self.state = state;
         Ok(segments)
     }
@@ -581,24 +587,24 @@ fn terminal_pairs(
     brake_rail: BrakeRail,
     floating_common_v: [Option<f64>; 2],
 ) -> [Option<[f64; 2]>; 2] {
-        let bus = s.bus_voltage_v;
-        let bridge = model.bridge;
-        let diode = bridge.diodes.forward_drop_v;
-        std::array::from_fn(|i| {
-            let (current, emf) = phase(s, i);
-            let half_drive = 0.5 * bridge.drive_resistance_ohm * current;
-            let half_brake = 0.5 * bridge.brake_resistance_ohm * current;
-            let rail = match brake_rail {
-                BrakeRail::Low => 0.0,
-                BrakeRail::High => bus,
-            };
-            match paths[i] {
-                Path::Forward => Some([bus - half_drive, half_drive]),
-                Path::Reverse => Some([-half_drive, bus + half_drive]),
-                Path::Brake => Some([rail - half_brake, rail + half_brake]),
-                Path::Positive => Some([-diode, bus + diode]),
-                Path::Negative => Some([bus + diode, -diode]),
-                Path::Open => floating_common_v[i].map(|cm| [cm + emf * 0.5, cm - emf * 0.5]),
-            }
-        })
+    let bus = s.bus_voltage_v;
+    let bridge = model.bridge;
+    let diode = bridge.diodes.forward_drop_v;
+    std::array::from_fn(|i| {
+        let (current, emf) = phase(s, i);
+        let half_drive = 0.5 * bridge.drive_resistance_ohm * current;
+        let half_brake = 0.5 * bridge.brake_resistance_ohm * current;
+        let rail = match brake_rail {
+            BrakeRail::Low => 0.0,
+            BrakeRail::High => bus,
+        };
+        match paths[i] {
+            Path::Forward => Some([bus - half_drive, half_drive]),
+            Path::Reverse => Some([-half_drive, bus + half_drive]),
+            Path::Brake => Some([rail - half_brake, rail + half_brake]),
+            Path::Positive => Some([-diode, bus + diode]),
+            Path::Negative => Some([bus + diode, -diode]),
+            Path::Open => floating_common_v[i].map(|cm| [cm + emf * 0.5, cm - emf * 0.5]),
+        }
+    })
 }

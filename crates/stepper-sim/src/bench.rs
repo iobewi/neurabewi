@@ -4,8 +4,8 @@
 
 use crate::bridge::{BrakeRail, PoweredMotor, PoweredState};
 use crate::sensors::physical::{
-    BusChannel, BusSample, CurrentChannel, CurrentSample, PhaseSample, RcNode,
-    TemperatureChannel, TemperatureSample, parent_raw_angle,
+    BusChannel, BusSample, CurrentChannel, CurrentSample, PhaseSample, RcNode, TemperatureChannel,
+    TemperatureSample, parent_raw_angle,
 };
 use crate::sensors::timing::{
     AdsTiming, Clock, Latest, Observation, PointTiming, PwmCycle, Time, TimingError,
@@ -56,7 +56,10 @@ impl Schedule {
     fn valid(self, period: Time) -> bool {
         self.every_cycles != 0
             && self.offset_ns < period
-            && self.timing.conversion_ns.checked_add(self.timing.publication_ns)
+            && self
+                .timing
+                .conversion_ns
+                .checked_add(self.timing.publication_ns)
                 .is_some_and(|delay| delay <= period - self.offset_ns)
     }
 
@@ -189,7 +192,10 @@ fn reading<T: Copy>(
             _ => Quality::Invalid,
         },
     };
-    Reading { observation, quality }
+    Reading {
+        observation,
+        quality,
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -201,7 +207,11 @@ struct Point<T> {
 
 impl<T: Copy> Default for Point<T> {
     fn default() -> Self {
-        Self { sequence: 0, latest: Latest::default(), pending: None }
+        Self {
+            sequence: 0,
+            latest: Latest::default(),
+            pending: None,
+        }
     }
 }
 
@@ -296,23 +306,42 @@ impl<'a> Bench<'a> {
             return Err(BenchError::Configuration);
         }
         let mut sar = [
-            config.current_schedule[0], config.current_schedule[1],
-            config.bus_schedule, config.temperature_schedule,
+            config.current_schedule[0],
+            config.current_schedule[1],
+            config.bus_schedule,
+            config.temperature_schedule,
         ];
-        if !sar.iter().chain([&config.parent_schedule]).all(|s| s.valid(config.period_ns)) {
+        if !sar
+            .iter()
+            .chain([&config.parent_schedule])
+            .all(|s| s.valid(config.period_ns))
+        {
             return Err(BenchError::Configuration);
         }
         sar.sort_unstable_by_key(|s| s.offset_ns);
-        if sar.windows(2).any(|s| s[0].offset_ns == s[1].offset_ns || s[0].end_conversion() > s[1].offset_ns) {
+        if sar
+            .windows(2)
+            .any(|s| s[0].offset_ns == s[1].offset_ns || s[0].end_conversion() > s[1].offset_ns)
+        {
             return Err(BenchError::Configuration);
         }
         Ok(Self {
-            motor, ads, config, clock: Clock::default(), cycles: 0,
-            current: [Point::default(); 2], bus: Point::default(),
-            temperature: Point::default(), parent: Point::default(),
+            motor,
+            ads,
+            config,
+            clock: Clock::default(),
+            cycles: 0,
+            current: [Point::default(); 2],
+            bus: Point::default(),
+            temperature: Point::default(),
+            parent: Point::default(),
             tracker: AngleTracker::new(config.parent_max_delta),
-            voltage: [Latest::default(); 2], pending_reset: [None; 2], ads_job: None,
-            next_channel: Channel::Diff01, abandoned: None, blocked: false,
+            voltage: [Latest::default(); 2],
+            pending_reset: [None; 2],
+            ads_job: None,
+            next_channel: Channel::Diff01,
+            abandoned: None,
+            blocked: false,
             diagnostics: Diagnostics::default(),
         })
     }
@@ -335,17 +364,31 @@ impl<'a> Bench<'a> {
         let now = self.clock.now();
         ChildFrame {
             now,
-            current: std::array::from_fn(|i| reading(
-                &self.current[i].latest, now, self.config.current_schedule[i].max_age_ns,
-                |s| !s.current.saturated,
-            )),
-            voltage: std::array::from_fn(|i| reading(
-                &self.voltage[i], now, self.config.ads_max_age_ns,
-                |s| !s.conversion.saturated(),
-            )),
-            bus: reading(&self.bus.latest, now, self.config.bus_schedule.max_age_ns, |s| !s.adc.saturated),
-            temperature: reading(&self.temperature.latest, now, self.config.temperature_schedule.max_age_ns,
-                |s| matches!(s.temperature, Ok(Temperature::Centi(_)))),
+            current: std::array::from_fn(|i| {
+                reading(
+                    &self.current[i].latest,
+                    now,
+                    self.config.current_schedule[i].max_age_ns,
+                    |s| !s.current.saturated,
+                )
+            }),
+            voltage: std::array::from_fn(|i| {
+                reading(&self.voltage[i], now, self.config.ads_max_age_ns, |s| {
+                    !s.conversion.saturated()
+                })
+            }),
+            bus: reading(
+                &self.bus.latest,
+                now,
+                self.config.bus_schedule.max_age_ns,
+                |s| !s.adc.saturated,
+            ),
+            temperature: reading(
+                &self.temperature.latest,
+                now,
+                self.config.temperature_schedule.max_age_ns,
+                |s| matches!(s.temperature, Ok(Temperature::Centi(_))),
+            ),
         }
     }
 
@@ -355,8 +398,12 @@ impl<'a> Bench<'a> {
         let now = self.clock.now();
         ParentFrame {
             now,
-            angle: reading(&self.parent.latest, now, self.config.parent_schedule.max_age_ns,
-                |s| s.plausible && s.position.is_some()),
+            angle: reading(
+                &self.parent.latest,
+                now,
+                self.config.parent_schedule.max_age_ns,
+                |s| s.plausible && s.position.is_some(),
+            ),
         }
     }
 
@@ -401,7 +448,11 @@ impl<'a> Bench<'a> {
     ///
     /// # Errors
     /// Unsupported channel or an already queued reset for that phase.
-    pub fn reset_voltage_filters(&mut self, channel: Channel, nodes: [RcNode; 2]) -> Result<(), BenchError> {
+    pub fn reset_voltage_filters(
+        &mut self,
+        channel: Channel,
+        nodes: [RcNode; 2],
+    ) -> Result<(), BenchError> {
         if !matches!(channel, Channel::Diff01 | Channel::Diff23) {
             return Err(TimingError::Configuration.into());
         }
@@ -444,19 +495,38 @@ impl<'a> Bench<'a> {
             let start = self.clock.now();
             let ticket = self.ads.start(self.next_channel, self.config.ads)?;
             let ready = self.ads.ready_at().ok_or(TimingError::Idle)?;
-            let read_at = ready.checked_add(self.config.ads_read_ns).ok_or(TimingError::Time)?;
-            self.ads_job = Some(AdsJob { ticket, start, ready, read_at });
-            self.next_channel = if ticket.channel == Channel::Diff01 { Channel::Diff23 } else { Channel::Diff01 };
+            let read_at = ready
+                .checked_add(self.config.ads_read_ns)
+                .ok_or(TimingError::Time)?;
+            self.ads_job = Some(AdsJob {
+                ticket,
+                start,
+                ready,
+                read_at,
+            });
+            self.next_channel = if ticket.channel == Channel::Diff01 {
+                Channel::Diff23
+            } else {
+                Channel::Diff01
+            };
         }
         Ok(())
     }
 
-    fn run(&mut self, command: ChildCommand, load: Load, environment: Environment) -> Result<(), BenchError> {
+    fn run(
+        &mut self,
+        command: ChildCommand,
+        load: Load,
+        environment: Environment,
+    ) -> Result<(), BenchError> {
         let origin = self.clock.now();
         let cycle = PwmCycle::new(origin, self.config.period_ns, command.a, command.b)?;
         let schedules = [
-            self.config.current_schedule[0], self.config.current_schedule[1],
-            self.config.bus_schedule, self.config.temperature_schedule, self.config.parent_schedule,
+            self.config.current_schedule[0],
+            self.config.current_schedule[1],
+            self.config.bus_schedule,
+            self.config.temperature_schedule,
+            self.config.parent_schedule,
         ];
         let apertures = schedules.map(|s| s.due(self.cycles).then_some(origin + s.offset_ns));
         self.start_ads()?;
@@ -481,19 +551,28 @@ impl<'a> Bench<'a> {
         let hold = now.saturating_add(self.config.max_hold_ns);
         let mut next = cycle.next_edge(now).ok_or(TimingError::Time)?.min(hold);
         let publications = [
-            self.current[0].available(), self.current[1].available(),
-            self.bus.available(), self.temperature.available(), self.parent.available(),
+            self.current[0].available(),
+            self.current[1].available(),
+            self.bus.available(),
+            self.temperature.available(),
+            self.parent.available(),
         ];
         for tick in apertures.into_iter().chain(publications).flatten() {
-            if tick > now { next = next.min(tick); }
+            if tick > now {
+                next = next.min(tick);
+            }
         }
         if let Some(job) = self.ads_job {
             for tick in [job.ready, job.read_at] {
-                if tick > now { next = next.min(tick); }
+                if tick > now {
+                    next = next.min(tick);
+                }
             }
         }
         if let Some((_, tick)) = self.abandoned {
-            if tick > now { next = next.min(tick); }
+            if tick > now {
+                next = next.min(tick);
+            }
         }
         Ok(next)
     }
@@ -510,17 +589,28 @@ impl<'a> Bench<'a> {
         #[allow(clippy::cast_precision_loss)]
         let dt = (next - now) as f64 * 1e-9;
         let segments = self.motor.step_observed(
-            modes, load, dt, self.config.brake_rail, environment.floating_common_v,
+            modes,
+            load,
+            dt,
+            self.config.brake_rail,
+            environment.floating_common_v,
         )?;
         let alert = self.ads.advance_segments(next, &segments)?;
         if let Some((ticket, time)) = alert {
-            if !self.ads_job.is_some_and(|job| job.ticket == ticket && job.ready == time) {
+            if !self
+                .ads_job
+                .is_some_and(|job| job.ticket == ticket && job.ready == time)
+            {
                 return Err(TimingError::Ticket.into());
             }
         }
         self.clock.advance_to(next)?;
         if let Some((ticket, time)) = self.abandoned.filter(|(_, time)| *time == next) {
-            self.diagnostics.discarded_alerts = self.diagnostics.discarded_alerts.checked_add(1).ok_or(TimingError::Time)?;
+            self.diagnostics.discarded_alerts = self
+                .diagnostics
+                .discarded_alerts
+                .checked_add(1)
+                .ok_or(TimingError::Time)?;
             self.diagnostics.last_discarded = Some((ticket, time));
             self.abandoned = None;
         }
@@ -528,7 +618,9 @@ impl<'a> Bench<'a> {
     }
 
     fn publish(&mut self, now: Time) -> Result<(), BenchError> {
-        for channel in &mut self.current { channel.publish(now); }
+        for channel in &mut self.current {
+            channel.publish(now);
+        }
         self.bus.publish(now);
         self.temperature.publish(now);
         self.parent.publish(now);
@@ -552,23 +644,40 @@ impl<'a> Bench<'a> {
         for i in 0..2 {
             if apertures[i] == Some(now) {
                 let schedule = self.config.current_schedule[i];
-                let value = cycle.aperture(schedule.offset_ns, self.config.current_guard_ns)
-                    .and_then(|_| self.config.current[i].sample(currents[i]).map_err(Into::into));
+                let value = cycle
+                    .aperture(schedule.offset_ns, self.config.current_guard_ns)
+                    .and_then(|_| {
+                        self.config.current[i]
+                            .sample(currents[i])
+                            .map_err(Into::into)
+                    });
                 self.current[i].capture(schedule, now, value)?;
             }
         }
         if apertures[2] == Some(now) {
-            self.bus.capture(self.config.bus_schedule, now,
-                self.config.bus.sample(truth.bus_voltage_v).map_err(Into::into))?;
+            self.bus.capture(
+                self.config.bus_schedule,
+                now,
+                self.config
+                    .bus
+                    .sample(truth.bus_voltage_v)
+                    .map_err(Into::into),
+            )?;
         }
         if apertures[3] == Some(now) {
-            let value = environment.surface_c.ok_or(TimingError::Unavailable)
+            let value = environment
+                .surface_c
+                .ok_or(TimingError::Unavailable)
                 .and_then(|t| self.config.temperature.sample(t).map_err(Into::into));
-            self.temperature.capture(self.config.temperature_schedule, now, value)?;
+            self.temperature
+                .capture(self.config.temperature_schedule, now, value)?;
         }
         if apertures[4] == Some(now) {
-            let value = parent_raw_angle(truth.motor.angle_rad).map(|raw| self.tracker.update(raw)).map_err(Into::into);
-            self.parent.capture(self.config.parent_schedule, now, value)?;
+            let value = parent_raw_angle(truth.motor.angle_rad)
+                .map(|raw| self.tracker.update(raw))
+                .map_err(Into::into);
+            self.parent
+                .capture(self.config.parent_schedule, now, value)?;
         }
         Ok(())
     }

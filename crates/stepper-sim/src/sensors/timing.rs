@@ -362,10 +362,13 @@ impl AdsTiming {
         end: Time,
         terminal_v: [f64; 4],
     ) -> Result<Option<(Ticket, Time)>, TimingError> {
-        self.advance_optional(end, [
-            Some([terminal_v[0], terminal_v[1]]),
-            Some([terminal_v[2], terminal_v[3]]),
-        ])
+        self.advance_optional(
+            end,
+            [
+                Some([terminal_v[0], terminal_v[1]]),
+                Some([terminal_v[2], terminal_v[3]]),
+            ],
+        )
     }
 
     /// Advance with explicitly optional terminal voltages. An unknown phase
@@ -406,7 +409,8 @@ impl AdsTiming {
         end: Time,
         segments: &[crate::bridge::TerminalSegment],
     ) -> Result<Option<(Ticket, Time)>, TimingError> {
-        if end <= self.now || segments.is_empty()
+        if end <= self.now
+            || segments.is_empty()
             || matches!(self.slot, Slot::Converting(w) if w.ready < end)
         {
             return Err(TimingError::Time);
@@ -420,9 +424,9 @@ impl AdsTiming {
         for segment in segments {
             // Midpoint hold on each continuous path, never across a jump.
             let pins = std::array::from_fn(|i| {
-                segment.start[i].zip(segment.end[i]).map(|(a, b)| {
-                    [f64::midpoint(a[0], b[0]), f64::midpoint(a[1], b[1])]
-                })
+                segment.start[i]
+                    .zip(segment.end[i])
+                    .map(|(a, b)| [f64::midpoint(a[0], b[0]), f64::midpoint(a[1], b[1])])
             });
             pending.integrate_pins(pins, segment.duration * (total / sum))?;
         }
@@ -439,51 +443,52 @@ impl AdsTiming {
         let nodes = &mut self.nodes;
         let known = &mut self.known;
         let slot = self.slot;
-            let initial = nodes.map(RcNode::output_v);
-            let mut means = [0.0; 4];
-            for (phase, pins) in terminal_v.into_iter().enumerate() {
-                if let Some(pins) = pins {
-                    if !pins.iter().all(|v| v.is_finite()) {
-                        return Err(TimingError::Sensor(SensorError::Input));
-                    }
-                    if known[phase] {
-                        for (i, pin) in pins.into_iter().enumerate() {
-                            let index = 2 * phase + i;
-                            means[index] = nodes[index].advance_mean(pin, dt_s)?;
-                        }
-                    }
-                } else {
-                    known[phase] = false;
+        let initial = nodes.map(RcNode::output_v);
+        let mut means = [0.0; 4];
+        for (phase, pins) in terminal_v.into_iter().enumerate() {
+            if let Some(pins) = pins {
+                if !pins.iter().all(|v| v.is_finite()) {
+                    return Err(TimingError::Sensor(SensorError::Input));
                 }
+                if known[phase] {
+                    for (i, pin) in pins.into_iter().enumerate() {
+                        let index = 2 * phase + i;
+                        means[index] = nodes[index].advance_mean(pin, dt_s)?;
+                    }
+                }
+            } else {
+                known[phase] = false;
             }
-            if let Slot::Converting(mut w) = slot {
-                let phase = phase_index(w.ticket.channel)?;
-                let first = phase * 2;
-                let channel = self.channels[phase];
-                // RC trajectories are monotone on each held interval, so
-                // checking both endpoints also bounds every pin in between.
-                if !known[phase] {
-                    w.invalid = Some(TimingError::Unavailable);
-                } else if let Err(e) = channel.sample_pins(initial[first], initial[first + 1], w.ticket) {
+        }
+        if let Slot::Converting(mut w) = slot {
+            let phase = phase_index(w.ticket.channel)?;
+            let first = phase * 2;
+            let channel = self.channels[phase];
+            // RC trajectories are monotone on each held interval, so
+            // checking both endpoints also bounds every pin in between.
+            if !known[phase] {
+                w.invalid = Some(TimingError::Unavailable);
+            } else if let Err(e) = channel.sample_pins(initial[first], initial[first + 1], w.ticket)
+            {
+                w.invalid = Some(e.into());
+            }
+            let weight = dt_s / seconds(w.ready - w.start);
+            for i in 0..2 {
+                w.mean_pins[i] += means[first + i] * weight;
+            }
+            // Validate endpoint pin range, but ignore PGA saturation
+            // of intermediate values: only the conversion mean is coded.
+            if known[phase] {
+                if let Err(e) = channel.sample_pins(
+                    nodes[first].output_v(),
+                    nodes[first + 1].output_v(),
+                    w.ticket,
+                ) {
                     w.invalid = Some(e.into());
                 }
-                let weight = dt_s / seconds(w.ready - w.start);
-                for i in 0..2 {
-                    w.mean_pins[i] += means[first + i] * weight;
-                }
-                // Validate endpoint pin range, but ignore PGA saturation
-                // of intermediate values: only the conversion mean is coded.
-                if known[phase] {
-                    if let Err(e) = channel.sample_pins(
-                        nodes[first].output_v(),
-                        nodes[first + 1].output_v(),
-                        w.ticket,
-                    ) {
-                        w.invalid = Some(e.into());
-                    }
-                }
-                self.slot = Slot::Converting(w);
             }
+            self.slot = Slot::Converting(w);
+        }
         Ok(())
     }
 
