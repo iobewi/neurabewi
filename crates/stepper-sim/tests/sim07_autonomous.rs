@@ -1,5 +1,5 @@
 //! SIM-07B autonomous high-impedance sensing and coupled thermal model.
-use hw_ads1115::{Channel, Config, DataRate, Pga};
+use hw_ads1115::{Config, DataRate, Pga};
 use hw_hr8833::{Decay, Direction, Drive, Duty, Excitation};
 use hw_ina240::{CurrentSense, Gain};
 use hw_ntc::{Arm, NtcTable, Point, SensorDivider};
