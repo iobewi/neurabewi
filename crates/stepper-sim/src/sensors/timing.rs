@@ -306,7 +306,8 @@ impl AdsTiming {
     /// # Errors
     /// Unknown capacitor history, zero capacitance or non-idle converter.
     pub fn with_floating_dividers(mut self) -> Result<Self, TimingError> {
-        if !self.is_idle() || !self.known.iter().all(|v| *v)
+        if !self.is_idle()
+            || !self.known.iter().all(|v| *v)
             || self.nodes.iter().any(|n| n.divider().c_pf == 0)
         {
             return Err(TimingError::Configuration);
@@ -446,7 +447,11 @@ impl AdsTiming {
                     .zip(segment.end[i])
                     .map(|(a, b)| [f64::midpoint(a[0], b[0]), f64::midpoint(a[1], b[1])])
             });
-            let floating = if pending.autonomous_floating { segment.floating_emf } else { [None; 2] };
+            let floating = if pending.autonomous_floating {
+                segment.floating_emf
+            } else {
+                [None; 2]
+            };
             pending.integrate_pins(pins, floating, segment.duration * (total / sum))?;
         }
         let alert = pending.finish_interval(end);

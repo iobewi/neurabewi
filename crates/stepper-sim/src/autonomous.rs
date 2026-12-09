@@ -19,7 +19,10 @@ impl CaseThermal {
         let cc = self.capacity_j_k;
         let rc = self.resistance_k_w;
         let rates = [1.0 / (cw * rw), 1.0 / (cc * rw), 1.0 / (cc * rc)];
-        cc.is_finite() && cc > 0.0 && rc.is_finite() && rc > 0.0
+        cc.is_finite()
+            && cc > 0.0
+            && rc.is_finite()
+            && rc > 0.0
             && [cw * rw, cc * rw, cc * rc].iter().all(|v| v.is_normal())
             && (rates.iter().sum::<f64>() * p.max_substep_s).is_finite()
             && rates.iter().sum::<f64>() * p.max_substep_s <= 0.1
@@ -28,13 +31,19 @@ impl CaseThermal {
     /// Copper heat exchange correction and carcass temperature derivative.
     /// The correction replaces the legacy copper-to-ambient heat loss
     /// with copper-to-case heat exchange; copper Joule heating is unchanged.
-    pub(crate) fn derivatives(self, p: Parameters, copper: f64, case: f64) -> Result<(f64, f64), Error> {
+    pub(crate) fn derivatives(
+        self,
+        p: Parameters,
+        copper: f64,
+        case: f64,
+    ) -> Result<(f64, f64), Error> {
         if !case.is_finite() || case <= -273.15 || copper <= -273.15 {
             return Err(Error::NumericalFailure);
         }
         let correction = (case - p.ambient_c) / p.thermal_resistance_k_w / p.thermal_capacity_j_k;
         let case_rate = ((copper - case) / p.thermal_resistance_k_w
-            - (case - p.ambient_c) / self.resistance_k_w) / self.capacity_j_k;
+            - (case - p.ambient_c) / self.resistance_k_w)
+            / self.capacity_j_k;
         if !correction.is_finite() || !case_rate.is_finite() {
             return Err(Error::NumericalFailure);
         }

@@ -4,17 +4,15 @@ use hw_hr8833::{Decay, Direction, Drive, Duty, Excitation};
 use hw_ina240::{CurrentSense, Gain};
 use hw_ntc::{Arm, NtcTable, Point, SensorDivider};
 use hw_rc_divider::RcDivider;
-use stepper_sim::bench::{
-    Bench, BenchConfig, ChildCommand, Environment, Quality, Schedule,
-};
+use stepper_sim::autonomous::{CaseThermal, nominal_nema17};
+use stepper_sim::bench::{Bench, BenchConfig, ChildCommand, Environment, Quality, Schedule};
 use stepper_sim::bridge::{BrakeRail, BridgeModel, BusModel, Diodes, PoweredMotor, Source};
 use stepper_sim::sensors::physical::{
     BusChannel, CurrentChannel, NtcModel, PhaseVoltage, RcNode, SarAdc, TemperatureChannel,
 };
+use stepper_sim::sensors::physical::{advance_floating, floating_terminals};
 use stepper_sim::sensors::timing::{AdsTiming, PointTiming};
 use stepper_sim::{Load, Parameters};
-use stepper_sim::autonomous::{CaseThermal, nominal_nema17};
-use stepper_sim::sensors::physical::{advance_floating, floating_terminals};
 
 const PERIOD: u64 = 50_000;
 const DIVIDER: RcDivider = RcDivider {
@@ -151,7 +149,6 @@ fn near(actual: f64, expected: f64, tolerance: f64) {
     );
 }
 
-
 #[test]
 fn nominal_profile_preserves_legacy_fixture() {
     let p = nominal_nema17();
@@ -163,18 +160,31 @@ fn nominal_profile_preserves_legacy_fixture() {
 
 #[test]
 fn floating_terminals_satisfy_kcl_with_unequal_resistors() {
-    let d = RcDivider { r_high_ohm: 51_000, ..DIVIDER };
-    let nodes = [RcNode::new(DIVIDER, 0.3).unwrap(), RcNode::new(d, 0.7).unwrap()];
+    let d = RcDivider {
+        r_high_ohm: 51_000,
+        ..DIVIDER
+    };
+    let nodes = [
+        RcNode::new(DIVIDER, 0.3).unwrap(),
+        RcNode::new(d, 0.7).unwrap(),
+    ];
     for emf in [-2.0, 0.0, 2.0] {
         let v = floating_terminals(nodes, emf).unwrap();
         near(v[0] - v[1], emf, 1e-14);
-        near((v[0] - 0.3) / 47_000.0 + (v[1] - 0.7) / 51_000.0, 0.0, 1e-19);
+        near(
+            (v[0] - 0.3) / 47_000.0 + (v[1] - 0.7) / 51_000.0,
+            0.0,
+            1e-19,
+        );
     }
 }
 
 #[test]
 fn matched_floating_rc_matches_independent_common_and_differential_modes() {
-    let mut nodes = [RcNode::new(DIVIDER, 0.5).unwrap(), RcNode::new(DIVIDER, 0.3).unwrap()];
+    let mut nodes = [
+        RcNode::new(DIVIDER, 0.5).unwrap(),
+        RcNode::new(DIVIDER, 0.3).unwrap(),
+    ];
     let h = 5e-6;
     let tau_cm = 10_000.0 * 100e-9;
     let tau_diff = 47_000.0 * 10_000.0 / 57_000.0 * 100e-9;
@@ -182,7 +192,9 @@ fn matched_floating_rc_matches_independent_common_and_differential_modes() {
     let mut integral = [0.0; 2];
     for _ in 0..200 {
         let mean = advance_floating(&mut nodes, 2.0, h).unwrap();
-        for i in 0..2 { integral[i] += mean[i] / 200.0; }
+        for i in 0..2 {
+            integral[i] += mean[i] / 200.0;
+        }
     }
     let duration = h * 200.0;
     let cm = 0.4 * (-duration / tau_cm).exp();
@@ -190,7 +202,8 @@ fn matched_floating_rc_matches_independent_common_and_differential_modes() {
     near(nodes[0].output_v(), cm + diff * 0.5, 1e-10);
     near(nodes[1].output_v(), cm - diff * 0.5, 1e-10);
     let cm_mean = 0.4 * tau_cm / duration * (1.0 - (-duration / tau_cm).exp());
-    let diff_mean = steady + (0.2 - steady) * tau_diff / duration * (1.0 - (-duration / tau_diff).exp());
+    let diff_mean =
+        steady + (0.2 - steady) * tau_diff / duration * (1.0 - (-duration / tau_diff).exp());
     near(integral[0], cm_mean + diff_mean * 0.5, 1e-10);
     near(integral[1], cm_mean - diff_mean * 0.5, 1e-10);
 }
@@ -206,18 +219,25 @@ fn floating_filter_rejects_invalid_step_transactionally() {
 
 #[test]
 fn thermal_case_heats_and_cools_without_external_temperature() {
-    let mut motor = plant(0.0).with_case_thermal(CaseThermal {
-        capacity_j_k: 0.1, resistance_k_w: 2.0,
-    }).unwrap();
+    let mut motor = plant(0.0)
+        .with_case_thermal(CaseThermal {
+            capacity_j_k: 0.1,
+            resistance_k_w: 2.0,
+        })
+        .unwrap();
     // Fixed electrical equilibrium of the selected phase at angle zero.
     for _ in 0..100 {
-        motor.step_static(Drive::Forward, Drive::Brake, Load::default(), 0.01).unwrap();
+        motor
+            .step_static(Drive::Forward, Drive::Brake, Load::default(), 0.01)
+            .unwrap();
     }
     let hot = motor.observe();
     let case = hot.case_temperature_c.unwrap();
     assert!(hot.motor.temperature_c > case && case > 25.0);
     for _ in 0..100 {
-        motor.step_static(Drive::Coast, Drive::Coast, Load::default(), 0.01).unwrap();
+        motor
+            .step_static(Drive::Coast, Drive::Coast, Load::default(), 0.01)
+            .unwrap();
     }
     let cool = motor.observe();
     assert!(cool.motor.temperature_c < hot.motor.temperature_c);
@@ -228,24 +248,37 @@ fn thermal_case_heats_and_cools_without_external_temperature() {
 #[test]
 fn invalid_thermal_configuration_is_rejected() {
     for capacity in [0.0, -1.0, f64::NAN, 1e-20] {
-        assert!(plant(0.0).with_case_thermal(CaseThermal {
-            capacity_j_k: capacity, resistance_k_w: 2.0,
-        }).is_err());
+        assert!(
+            plant(0.0)
+                .with_case_thermal(CaseThermal {
+                    capacity_j_k: capacity,
+                    resistance_k_w: 2.0,
+                })
+                .is_err()
+        );
     }
 }
 
 #[test]
 fn autonomous_bench_produces_all_channels_without_external_measurements() {
-    let motor = plant(0.0).with_case_thermal(CaseThermal {
-        capacity_j_k: 10.0, resistance_k_w: 4.0,
-    }).unwrap();
+    let motor = plant(0.0)
+        .with_case_thermal(CaseThermal {
+            capacity_j_k: 10.0,
+            resistance_k_w: 4.0,
+        })
+        .unwrap();
     let mut b = Bench::new(motor, ads().with_floating_dividers().unwrap(), config()).unwrap();
     let mut copy = b.clone();
-    let coast = ChildCommand { a: Excitation::Coast, b: Excitation::Coast };
+    let coast = ChildCommand {
+        a: Excitation::Coast,
+        b: Excitation::Coast,
+    };
     for i in 0..120 {
         let cmd = if i < 48 { command() } else { coast };
         for bench in [&mut b, &mut copy] {
-            bench.run_cycle(cmd, Load::default(), Environment::default()).unwrap();
+            bench
+                .run_cycle(cmd, Load::default(), Environment::default())
+                .unwrap();
         }
         assert_eq!(b.child_frame(), copy.child_frame());
         assert_eq!(b.parent_frame(), copy.parent_frame());

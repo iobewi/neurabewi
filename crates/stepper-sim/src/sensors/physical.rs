@@ -455,8 +455,11 @@ pub fn advance_floating(
     let cb = f64::from(b.c_pf) * 1e-12;
     let g = 1.0 / (ra + rb);
     let rate = ((2.0 * g + ga) / ca).max((2.0 * g + gb) / cb);
-    if !emf_v.is_finite() || !dt_s.is_finite() || dt_s <= 0.0
-        || !rate.is_finite() || dt_s * rate > 0.1
+    if !emf_v.is_finite()
+        || !dt_s.is_finite()
+        || dt_s <= 0.0
+        || !rate.is_finite()
+        || dt_s * rate > 0.1
     {
         return Err(SensorError::Input);
     }
@@ -476,7 +479,8 @@ pub fn advance_floating(
         } else {
             Err(crate::Error::NumericalFailure)
         }
-    }).map_err(|_| SensorError::Input)?;
+    })
+    .map_err(|_| SensorError::Input)?;
     nodes[0].output_v = result[0];
     nodes[1].output_v = result[1];
     Ok([result[2], result[3]])

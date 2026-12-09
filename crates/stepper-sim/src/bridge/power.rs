@@ -304,7 +304,10 @@ impl Model {
             electrical.copy_from_slice(&result[..12]);
             (electrical, Some(result[12]))
         } else {
-            (integration::rk4(pack(s), h, |x| self.derivative(x, load, paths, h))?, None)
+            (
+                integration::rk4(pack(s), h, |x| self.derivative(x, load, paths, h))?,
+                None,
+            )
         };
         let [
             ia,
@@ -513,7 +516,10 @@ impl PoweredMotor {
     ///
     /// # Errors
     /// Invalid thermal configuration or a plant that has already advanced.
-    pub fn with_case_thermal(mut self, case: crate::autonomous::CaseThermal) -> Result<Self, Error> {
+    pub fn with_case_thermal(
+        mut self,
+        case: crate::autonomous::CaseThermal,
+    ) -> Result<Self, Error> {
         if self.state.motor.time_s.to_bits() != 0.0_f64.to_bits()
             || self.model.motor.ambient_c <= -273.15
             || !case.valid(self.model.motor)
