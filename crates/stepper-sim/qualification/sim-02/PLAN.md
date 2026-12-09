@@ -19,14 +19,29 @@ truth table, exact rail symmetry, piecewise analytic RL, PWM endpoints,
 two-phase edge ordering and rollback. Run fmt, clippy and Debug/Release
 with --locked. No claim of execution yet.
 
-## SIM-02b — remaining work
+## SIM-02b — candidate
 
-Coast and fast decay require diode conduction with opposing terminal voltage,
-zero-current events and a floating winding (including generator conduction
-if back EMF exceeds the bus clamp). Do not approximate these as Brake or
-reset a nonzero current at a switching edge. Preserve current continuity,
-verify return of energy to an ideal absorbing bus and distinguish that
-assumption from real bus capacitance. Explicitly parameterize diode drops
-and on-resistance before claiming physical fidelity. Internal current
+The explicit diode API takes a constant nonnegative drop per body diode.
+For coast with nonzero current the terminal voltage is opposite its sign,
+with magnitude VM + 2 Vd. At zero current the winding floats with terminal
+voltage equal to its back EMF until the clamp is exceeded. RK4 uses the
+same coupled plant and holds the conduction path fixed within each segment.
+Half/end samples bracket events and bisection locates the first crossing;
+only a bracketed diode event projects current to zero. This does not
+guarantee detection of an unbracketed grazing excursion. The bounded event
+loop fails transactionally if it cannot complete. The original APIs keep
+their rejection contract so SIM-02a tests and legacy behavior are preserved.
+
+Seven external tests cover analytical decay and extinction at three steps,
+continuity/polarity, fast PWM, generator onset, energy balance including
+ideal bus return and diode loss, invalid diode parameters, and open rest.
+Re-run the 41 previous tests and compare the 63 historical CSVs.
+No tests have been executed by the implementation author.
+
+## SIM-02c — remaining work
+
+The ideal absorbing bus and constant diode drops are not calibrated.
+Add measured on-resistance, supply dynamics and loss/energy accounting
+as required for the experimental hardware. Internal current
 chopping, protection, dead time, losses and supply dynamics are not yet
 implemented. No automatic commutation or controller.
