@@ -232,11 +232,11 @@ fn dynamic_bus_sample_follows_regeneration_not_nominal_supply() {
     m.step_static(Drive::Forward, Drive::Brake, Load::default(), 0.001)
         .unwrap();
     let before = m.observe();
-    let b = channel.sample(&before).unwrap();
+    let b = channel.sample(before.bus_voltage_v).unwrap();
     m.step_static(Drive::Coast, Drive::Brake, Load::default(), 0.001)
         .unwrap();
     let after = m.observe();
-    let a = channel.sample(&after).unwrap();
+    let a = channel.sample(after.bus_voltage_v).unwrap();
     assert!(a.bus_uv > b.bus_uv);
     assert!(a.bus_uv < 4_100_000);
     for (s, v) in [(b, before.bus_voltage_v), (a, after.bus_voltage_v)] {

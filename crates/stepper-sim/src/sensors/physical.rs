@@ -1,7 +1,6 @@
 //! SIM-04: static sensor transfer laws and explicit raw conversions.
 //! Scheduling, noise, ADC calibration and thermal contact are not implicit.
 
-use crate::bridge::PoweredState;
 use hw_ads1115::{Channel, Conversion, Ticket};
 use hw_ina240::{Current, CurrentSense};
 use hw_ntc::{NtcTable, RailFault, Temperature};
@@ -289,11 +288,11 @@ impl BusChannel {
     ///
     /// # Errors
     /// Invalid divider, ADC or unrepresentable input.
-    pub fn sample(self, state: &PoweredState) -> Result<BusSample, SensorError> {
+    pub fn sample(self, bus_voltage_v: f64) -> Result<BusSample, SensorError> {
         if !valid_divider(self.divider) {
             return Err(SensorError::Configuration);
         }
-        let uv = self.divider.divided_uv(signed_micro(state.bus_voltage_v)?);
+        let uv = self.divider.divided_uv(signed_micro(bus_voltage_v)?);
         let adc = self.adc.sample(f64::from(uv))?;
         let reconstructed = i32::try_from(adc.microvolts).map_err(|_| SensorError::Input)?;
         Ok(BusSample {

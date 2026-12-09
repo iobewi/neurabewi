@@ -18,7 +18,8 @@ boundary are raw codes, reconstructed integers and validity information.
   shortcut has no common-mode guarantee.
 - RC: exact held-input first-order response, independent state per pin.
   Mismatch is permitted. No automatic integration of plant PWM edges yet.
-- Bus: actual PoweredState voltage through divider and SAR.
+- Bus: actual bus voltage supplied as a scalar through divider and SAR.
+  The measurement component never receives the privileged plant state.
 - NTC: independent beta forward law using supplied surface temperature;
   shared divider and table reconstruct integer centidegrees. Rail and
   table-range faults remain explicit. No assumed copper-to-surface mapping.
@@ -43,4 +44,7 @@ them, particularly during floating coast. The NTC measures motor surface,
 not copper: contact and thermal lag remain to be characterized. Noise,
 offset, bandwidth, shunt loading, divider loading, ADC nonlinearity,
 encoder magnetic status and physical calibration are not claimed.
+The four-point NTC table used for the tests is deliberately sparse and is
+not a production calibration table. The measured interpolation error in
+that fixture is about 4.5 K, distinct from ADC quantization error.
 No safety or controller logic is introduced.
