@@ -15,15 +15,13 @@ fn plant(h: f64) -> Motor {
 }
 
 fn step(m: &mut Motor, mode: Drive, dt: f64) {
-    bridge::step_static_with_diodes(m, mode, Drive::Brake, Load::default(), dt, DIODES)
-        .unwrap();
+    bridge::step_static_with_diodes(m, mode, Drive::Brake, Load::default(), dt, DIODES).unwrap();
 }
 
 fn expected_decay(initial: f64, p: Parameters, t: f64) -> f64 {
     let clamp = p.supply_v + 2.0 * DIODES.forward_drop_v;
     let offset = clamp / p.resistance_ohm;
-    ((initial + offset) * (-p.resistance_ohm * t / p.inductance_h).exp() - offset)
-        .max(0.0)
+    ((initial + offset) * (-p.resistance_ohm * t / p.inductance_h).exp() - offset).max(0.0)
 }
 
 #[test]
@@ -34,8 +32,8 @@ fn diode_decay_matches_rl_and_stops_at_zero() {
         let initial = m.observe().current_a;
         let p = m.parameters();
         let clamp = p.supply_v + 2.0 * DIODES.forward_drop_v;
-        let extinction = p.inductance_h / p.resistance_ohm
-            * (initial * p.resistance_ohm / clamp).ln_1p();
+        let extinction =
+            p.inductance_h / p.resistance_ohm * (initial * p.resistance_ohm / clamp).ln_1p();
         let dt = extinction / 7.3;
         for sample in 1..=12 {
             step(&mut m, Drive::Coast, dt);
@@ -117,8 +115,7 @@ fn open_winding_regenerates_only_above_clamp() {
         gravity_nm: 0.0,
     };
     let coast = |m: &mut Motor, dt| {
-        bridge::step_static_with_diodes(m, Drive::Coast, Drive::Coast, load, dt, DIODES)
-            .unwrap();
+        bridge::step_static_with_diodes(m, Drive::Coast, Drive::Coast, load, dt, DIODES).unwrap();
     };
     coast(&mut m, 0.0002);
     let open = m.observe();

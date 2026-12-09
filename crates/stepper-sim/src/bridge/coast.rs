@@ -157,7 +157,12 @@ fn substep(
     let mut remaining = h;
     // Bounded work and fail-closed if repeated switching prevents progress.
     for _ in 0..16 {
-        let segment = Segment { p, load, paths, clamp };
+        let segment = Segment {
+            p,
+            load,
+            paths,
+            clamp,
+        };
         let half = remaining * 0.5;
         let middle = segment.advance(s, half)?;
         let end = segment.advance(s, remaining)?;

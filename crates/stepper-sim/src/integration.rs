@@ -172,9 +172,15 @@ pub(crate) fn advance_boundaries(
     (s.back_emf_a_v, s.back_emf_b_v) = electrical::back_emf(p.torque_constant, omega, phi);
     s.voltage_a = boundaries[0].voltage(s.back_emf_a_v);
     s.voltage_b = boundaries[1].voltage(s.back_emf_b_v);
-    if ![s.torque_nm, s.back_emf_a_v, s.back_emf_b_v, s.voltage_a, s.voltage_b]
-        .iter()
-        .all(|v| v.is_finite())
+    if ![
+        s.torque_nm,
+        s.back_emf_a_v,
+        s.back_emf_b_v,
+        s.voltage_a,
+        s.voltage_b,
+    ]
+    .iter()
+    .all(|v| v.is_finite())
     {
         return Err(Error::NumericalFailure);
     }
