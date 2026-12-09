@@ -1,0 +1,13 @@
+profile,case,h_us,substeps,ns_per_substep
+release,nema17-annonce,10,20000,826.6
+release,nema17-annonce,5,40000,805.9
+release,nema17-annonce,2.5,80000,800.1
+release,basse-impedance,10,20000,760.5
+release,basse-impedance,5,40000,784.0
+release,basse-impedance,2.5,80000,840.7
+release,haute-impedance,10,20000,838.3
+release,haute-impedance,5,40000,834.6
+release,haute-impedance,2.5,80000,816.7
+release,tau-court,10,20000,783.8
+release,tau-court,5,40000,818.8
+release,tau-court,2.5,80000,834.0
