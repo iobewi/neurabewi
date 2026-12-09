@@ -16,8 +16,8 @@ pour vérifier les calculs contre les tableaux de la documentation.
 | `hw-ads1115` | ADS1115 | `ads1x1x` 0.3.0 (eh 1.0) | Maison : fin de conversion sur ALERT/RDY, sans polling I²C (que fait `ads1x1x`) |
 | `hw-as5600` | AS5600 | `as5600` 0.8.0 (eh 1.0, async optionnel) | **Réutilisée** ; façade sans accès OTP (`persist_*`), suivi multi-tours, conversions en pas |
 | `hw-ina240` | INA240 + shunt | aucune (composant analogique) | Conversion Vout ↔ courant, saturation |
-| `hw-rc-divider` | Diviseur R/R + C | aucune (passif) | Reconstruction de tension, Thévenin, τ, coupure |
-| `hw-ntc` | Thermistance NTC en pont | aucune crate `no_std` adaptée | Pont → résistance → température par table ; génération Beta derrière la feature `beta` |
+| `hw-rc-divider` | Diviseur R/R + C | aucune (passif) | Reconstruction de tension, Thévenin, τ, coupure ; `SensorDivider` : capteur résistif sur un bras (résistance inconnue) |
+| `hw-ntc` | Thermistance NTC en pont | aucune crate `no_std` adaptée | Pont via `hw-rc-divider::SensorDivider`, puis résistance → température par table ; génération Beta derrière la feature `beta` |
 | `hw-stepper` | Moteur pas à pas (générique) | sans objet | Description (bobinages, phases, pas, couple, gabarit) et grandeurs dérivées |
 
 Hors périmètre : la configuration du banc (valeurs retenues, à placer dans une crate d'intégration),

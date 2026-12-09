@@ -4,19 +4,26 @@
 //! calculent le modèle Beta en flottant avec `libm`). Cette crate fait la
 //! chaîne en **entier** :
 //!
-//! 1. [`Bridge::ntc_ohm`] : tension de sortie du pont (µV) → résistance NTC ;
+//! 1. tension de sortie du pont (µV) → résistance NTC, par le
+//!    [`SensorDivider`] de `hw-rc-divider` (la NTC est un bras du diviseur) ;
 //! 2. [`NtcTable::temperature`] : résistance → température en centièmes de °C,
 //!    par interpolation linéaire sur une table.
 //!
+//! [`temperature_from_output`] enchaîne les deux. [`SensorDivider::at`] donne
+//! le diviseur au point de fonctionnement : la constante de temps d'un
+//! condensateur de filtrage varie avec la température.
+//!
 //! Aucune thermistance ni montage n'est codé : la courbe (table relevée ou
-//! issue de la fiche) et le pont (position, polarisation, alimentation) sont
-//! fournis par l'intégration. Avec la fonctionnalité `beta`,
+//! issue de la fiche) et le pont (bras de la NTC, polarisation, alimentation,
+//! condensateur) sont fournis par l'intégration. Avec la fonctionnalité `beta`,
 //! [`beta::fill_table`] génère une table à partir de R25 et B.
 //!
 //! Une lecture hors plage (circuit ouvert, court-circuit, hors table) est
 //! signalée : c'est à l'appelant de la traiter comme un défaut.
 
 #![cfg_attr(not(test), no_std)]
+
+pub use hw_rc_divider::{Arm, RcDivider, SensorDivider};
 
 /// Point d'une courbe résistance → température.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -93,62 +100,25 @@ impl<'a> NtcTable<'a> {
     }
 }
 
-/// Position de la NTC dans le pont.
+/// La sortie du pont est aux rails : NTC ouverte ou en court-circuit (ou
+/// câblage défaillant). Aucune température n'est déductible.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Placement {
-    /// NTC entre la sortie et la masse, polarisation vers l'alimentation :
-    /// la tension baisse quand la température monte.
-    NtcToGround,
-    /// NTC entre l'alimentation et la sortie, polarisation vers la masse :
-    /// la tension monte avec la température.
-    NtcToSupply,
-}
+pub struct RailFault;
 
-/// Pont diviseur NTC + résistance de polarisation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Bridge {
-    /// Montage.
-    pub placement: Placement,
-    /// Résistance de polarisation, en Ω.
-    pub bias_ohm: u32,
-    /// Tension d'alimentation du pont, en µV (idéalement celle de référence
-    /// de l'ADC, pour une mesure ratiométrique).
-    pub supply_uv: u32,
-}
-
-impl Bridge {
-    /// Résistance NTC pour une tension de sortie `vout_uv` ; `None` si la
-    /// tension est aux rails (ouvert ou court-circuit).
-    #[must_use]
-    #[allow(clippy::cast_possible_truncation)] // vérifié <= u32::MAX
-    pub const fn ntc_ohm(&self, vout_uv: u32) -> Option<u32> {
-        if vout_uv == 0 || vout_uv >= self.supply_uv {
-            return None;
-        }
-        let (v, rest) = (vout_uv as u64, (self.supply_uv - vout_uv) as u64);
-        let rb = self.bias_ohm as u64;
-        let r = match self.placement {
-            Placement::NtcToGround => (rb * v + rest / 2) / rest,
-            Placement::NtcToSupply => (rb * rest + v / 2) / v,
-        };
-        if r > u32::MAX as u64 {
-            None
-        } else {
-            Some(r as u32)
-        }
-    }
-
-    /// Tension de sortie idéale (µV) pour une résistance NTC.
-    #[must_use]
-    #[allow(clippy::cast_possible_truncation)] // <= supply_uv
-    pub const fn vout_uv(&self, ntc_ohm: u32) -> u32 {
-        let total = self.bias_ohm as u64 + ntc_ohm as u64;
-        let num = match self.placement {
-            Placement::NtcToGround => ntc_ohm as u64,
-            Placement::NtcToSupply => self.bias_ohm as u64,
-        };
-        ((self.supply_uv as u64 * num + total / 2) / total) as u32
-    }
+/// Température correspondant à la tension de sortie `output_uv` du pont.
+///
+/// # Errors
+///
+/// [`RailFault`] si la sortie est aux rails.
+pub fn temperature_from_output(
+    bridge: &SensorDivider,
+    table: &NtcTable<'_>,
+    output_uv: u32,
+) -> Result<Temperature, RailFault> {
+    bridge
+        .sensor_ohm(output_uv)
+        .map(|ohm| table.temperature(ohm))
+        .ok_or(RailFault)
 }
 
 /// Génération de tables à partir du modèle Beta (flottants, `libm`).
@@ -337,11 +307,13 @@ mod tests {
         Some(t) => t,
         None => panic!("table invalide"),
     };
-    /// Données de test : NTC côté masse, 10 kΩ de polarisation, 3,3 V.
-    const BRIDGE: Bridge = Bridge {
-        placement: Placement::NtcToGround,
-        bias_ohm: 10_000,
+    /// Données de test : NTC côté masse, 10 kΩ de polarisation, 3,3 V,
+    /// 100 nF de filtrage.
+    const BRIDGE: SensorDivider = SensorDivider {
+        sensor_arm: Arm::Low,
+        fixed_ohm: 10_000,
         supply_uv: 3_300_000,
+        c_pf: 100_000,
     };
 
     #[test]
@@ -369,27 +341,37 @@ mod tests {
     }
 
     #[test]
-    fn bridge_roundtrip() {
-        let b = BRIDGE;
-        assert_eq!(b.vout_uv(10_000), 1_650_000);
-        assert_eq!(b.ntc_ohm(1_650_000), Some(10_000));
-        assert_eq!(b.ntc_ohm(0), None);
-        assert_eq!(b.ntc_ohm(3_300_000), None);
-        let s = Bridge {
-            placement: Placement::NtcToSupply,
-            ..b
-        };
-        assert_eq!(s.ntc_ohm(s.vout_uv(4_348)), Some(4_348));
+    fn end_to_end_both_arms() {
+        for bridge in [
+            BRIDGE,
+            SensorDivider {
+                sensor_arm: Arm::High,
+                ..BRIDGE
+            },
+        ] {
+            let v = bridge.output_uv(4_348);
+            assert_eq!(
+                temperature_from_output(&bridge, &T, v),
+                Ok(Temperature::Centi(4_500))
+            );
+        }
     }
 
     #[test]
-    fn end_to_end_at_45c() {
-        let b = BRIDGE;
-        let v = b.vout_uv(4_348);
+    fn rail_fault() {
+        assert_eq!(temperature_from_output(&BRIDGE, &T, 0), Err(RailFault));
         assert_eq!(
-            T.temperature(b.ntc_ohm(v).unwrap()),
-            Temperature::Centi(4_500)
+            temperature_from_output(&BRIDGE, &T, 3_300_000),
+            Err(RailFault)
         );
+    }
+
+    #[test]
+    fn filter_slows_down_when_cold() {
+        // τ = (Rfixe ∥ Rntc) × C : plus lent à froid (NTC plus résistive).
+        let cold = BRIDGE.at(33_621).time_constant_ns(); // 0 °C
+        let hot = BRIDGE.at(1_760).time_constant_ns(); // 70 °C
+        assert!(cold > 2 * hot, "{cold} vs {hot}");
     }
 
     #[cfg(feature = "beta")]

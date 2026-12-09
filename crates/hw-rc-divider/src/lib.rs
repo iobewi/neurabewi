@@ -13,6 +13,10 @@
 //! Pour une mesure différentielle entre deux diviseurs identiques, la même
 //! reconstruction s'applique à la différence. Elle suppose des bras appairés et
 //! néglige la charge d'entrée de l'ADC ; le filtre **retarde** le signal.
+//!
+//! [`SensorDivider`] traite le problème inverse : un bras est un capteur
+//! résistif (thermistance, photorésistance, jauge…) dont on cherche la
+//! résistance à partir de la tension de sortie et de l'alimentation.
 
 #![cfg_attr(not(test), no_std)]
 
@@ -73,6 +77,83 @@ impl RcDivider {
     }
 }
 
+/// Bras d'un diviseur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Arm {
+    /// Entre l'alimentation et la sortie.
+    High,
+    /// Entre la sortie et la masse (côté condensateur de filtrage).
+    Low,
+}
+
+/// Diviseur dont un bras est un capteur résistif et l'autre une résistance
+/// fixe, alimenté sous une tension connue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SensorDivider {
+    /// Bras occupé par le capteur.
+    pub sensor_arm: Arm,
+    /// Résistance fixe de l'autre bras, en Ω.
+    pub fixed_ohm: u32,
+    /// Tension d'alimentation du diviseur, en µV (idéalement la référence de
+    /// l'ADC, pour une mesure ratiométrique).
+    pub supply_uv: u32,
+    /// Condensateur en parallèle sur le bras bas, en pF (0 si absent).
+    pub c_pf: u32,
+}
+
+impl SensorDivider {
+    /// Résistance du capteur pour une tension de sortie `output_uv` ; `None`
+    /// si la sortie est aux rails (capteur ouvert ou en court-circuit) ou si
+    /// le résultat dépasse `u32`.
+    #[must_use]
+    #[allow(clippy::cast_possible_truncation)] // vérifié <= u32::MAX
+    pub const fn sensor_ohm(&self, output_uv: u32) -> Option<u32> {
+        if output_uv == 0 || output_uv >= self.supply_uv {
+            return None;
+        }
+        // Vout / Vs = Rl / (Rh + Rl)  →  Rl = Rh·Vout / (Vs − Vout),
+        //                                 Rh = Rl·(Vs − Vout) / Vout.
+        let (v, rest) = (output_uv as u64, (self.supply_uv - output_uv) as u64);
+        let rf = self.fixed_ohm as u64;
+        let r = match self.sensor_arm {
+            Arm::Low => (rf * v + rest / 2) / rest,
+            Arm::High => (rf * rest + v / 2) / v,
+        };
+        if r > u32::MAX as u64 {
+            None
+        } else {
+            Some(r as u32)
+        }
+    }
+
+    /// Diviseur complet pour une résistance de capteur donnée (Thévenin,
+    /// constante de temps et coupure au point de fonctionnement).
+    #[must_use]
+    pub const fn at(&self, sensor_ohm: u32) -> RcDivider {
+        let (r_high_ohm, r_low_ohm) = match self.sensor_arm {
+            Arm::High => (sensor_ohm, self.fixed_ohm),
+            Arm::Low => (self.fixed_ohm, sensor_ohm),
+        };
+        RcDivider {
+            r_high_ohm,
+            r_low_ohm,
+            c_pf: self.c_pf,
+        }
+    }
+
+    /// Tension de sortie idéale (µV) pour une résistance de capteur.
+    #[must_use]
+    #[allow(clippy::cast_possible_truncation)] // <= supply_uv
+    pub const fn output_uv(&self, sensor_ohm: u32) -> u32 {
+        let d = self.at(sensor_ohm);
+        let total = d.r_high_ohm as u64 + d.r_low_ohm as u64;
+        if total == 0 {
+            return 0;
+        }
+        ((self.supply_uv as u64 * d.r_low_ohm as u64 + total / 2) / total) as u32
+    }
+}
+
 const fn div_round(num: i64, den: i64) -> i64 {
     if (num < 0) == (den < 0) {
         (num + den / 2) / den
@@ -121,6 +202,39 @@ mod tests {
     fn lsb_at_pga_1024() {
         // ±1,024 V / 32768 = 31,25 µV → 178,1 µV côté moteur.
         assert_eq!(D.input_uv(31), 177);
+    }
+
+    #[test]
+    fn sensor_divider_both_arms() {
+        let low = SensorDivider {
+            sensor_arm: Arm::Low,
+            fixed_ohm: 10_000,
+            supply_uv: 3_300_000,
+            c_pf: 0,
+        };
+        assert_eq!(low.output_uv(10_000), 1_650_000);
+        assert_eq!(low.sensor_ohm(1_650_000), Some(10_000));
+        assert_eq!(low.sensor_ohm(low.output_uv(4_348)), Some(4_348));
+        assert_eq!(low.sensor_ohm(0), None);
+        assert_eq!(low.sensor_ohm(3_300_000), None);
+        let high = SensorDivider {
+            sensor_arm: Arm::High,
+            ..low
+        };
+        assert_eq!(high.sensor_ohm(high.output_uv(4_348)), Some(4_348));
+        assert_eq!(high.at(4_348).r_high_ohm, 4_348);
+    }
+
+    #[test]
+    fn sensor_divider_matches_rc_divider() {
+        let s = SensorDivider {
+            sensor_arm: Arm::Low,
+            fixed_ohm: 47_000,
+            supply_uv: 5_000_000,
+            c_pf: 100_000,
+        };
+        assert_eq!(s.at(10_000), D);
+        assert_eq!(s.output_uv(10_000), 877_193);
     }
 
     #[test]

@@ -14,6 +14,7 @@ embedded-hal = "1.0.0"
 embedded-hal-mock = { version = "0.11", default-features = false, features = ["eh1"] }
 as5600 = "0.8.0"
 libm = "0.2"
+hw-rc-divider = { path = "crates/hw-rc-divider" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

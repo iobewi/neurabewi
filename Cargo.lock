@@ -78,6 +78,7 @@ version = "0.1.0"
 name = "hw-ntc"
 version = "0.1.0"
 dependencies = [
+ "hw-rc-divider",
  "libm",
 ]
 
