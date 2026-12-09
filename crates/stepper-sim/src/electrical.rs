@@ -6,39 +6,19 @@ pub(crate) fn voltage(command: i16, supply: f64) -> f64 {
     f64::from(command) / 32768.0 * supply
 }
 
-/// Exact RL update for constant resistance, terminal voltage and EMF over h.
-pub(crate) fn advance(
-    current: f64,
-    voltage: f64,
-    emf: f64,
-    resistance: f64,
-    inductance: f64,
-    h: f64,
-) -> f64 {
-    let fraction = -(-h * resistance / inductance).exp_m1();
-    current + fraction * ((voltage - emf) / resistance - current)
+/// Phase current derivative from the terminal voltage equation.
+pub(crate) fn derivative(current: f64, voltage: f64, emf: f64, resistance: f64, inductance: f64) -> f64 {
+    (voltage - resistance * current - emf) / inductance
 }
 
-/// Both phase currents of the two-phase machine, in ampere.
+/// Both phase currents, in ampere.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Currents {
     pub(crate) a: f64,
     pub(crate) b: f64,
 }
 
-/// Conditions held constant over one substep.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Substep {
-    pub(crate) voltage_a: f64,
-    pub(crate) voltage_b: f64,
-    pub(crate) resistance: f64,
-    pub(crate) inductance: f64,
-    pub(crate) torque_constant: f64,
-    /// Mechanical speed, rad/s.
-    pub(crate) omega: f64,
-    /// Electrical speed `p * omega`, rad/s.
-    pub(crate) omega_e: f64,
-    /// Electrical angle at the start of the substep, rad.
+/// Electrical angle at the start of the substep, rad.
     pub(crate) phi: f64,
     /// Substep duration, s.
     pub(crate) h: f64,

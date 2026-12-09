@@ -5,6 +5,7 @@
 
 mod electrical;
 pub mod hardware;
+mod integration;
 mod mechanical;
 pub mod sensors;
 mod thermal;
@@ -82,6 +83,7 @@ impl Parameters {
             && self.ambient_c.is_finite()
             && self.electrical_cycles_per_rev > 0
             && self.max_substep_s <= 0.1 * self.inductance_h / self.resistance_ohm
+            && integration::static_envelope(&self)
     }
 }
 
@@ -143,7 +145,9 @@ pub enum Error {
     InvalidStep,
     /// The bridge excitation is not representable by the averaged model.
     UnsupportedBridgeMode,
-    /// Integration produced a non-finite state; the previous state is kept.
+    /// A substep exceeds the supported local numerical envelope.
+    UnstableStep,
+    /// Integration produced an invalid state; the previous state is kept.
     NumericalFailure,
 }
 
@@ -164,7 +168,7 @@ impl Motor {
         if !params.valid() {
             return Err(Error::InvalidParameters);
         }
-        if !initial_angle_rad.is_finite() {
+        if !initial_angle_rad.is_finite() || initial_angle_rad.abs() > integration::MAX_ANGLE_RAD {
             return Err(Error::InvalidInitialAngle);
         }
         Ok(Self {
@@ -204,7 +208,8 @@ impl Motor {
     ///
     /// [`Error::InvalidStep`] for a non-finite or non-positive `dt_s`, an
     /// invalid load, or more than 100 000 substeps; [`Error::NumericalFailure`]
-    /// if the integration leaves the finite domain.
+    /// if the integration leaves the finite domain; [`Error::UnstableStep`]
+    /// if a stage exceeds the supported local numerical envelope.
     pub fn step(&mut self, drive: Drive, load: Load, dt_s: f64) -> Result<(), Error> {
         if !dt_s.is_finite()
             || dt_s <= 0.0
@@ -226,81 +231,14 @@ impl Motor {
         let mut s = self.state;
         s.voltage_a = electrical::voltage(drive.a, p.supply_v);
         s.voltage_b = electrical::voltage(drive.b, p.supply_v);
-        let cycles = p.electrical_cycles_per_rev;
         for _ in 0..count {
-            let resistance = thermal::resistance(&p, s.temperature_c);
-            if !resistance.is_finite() || resistance <= 0.0 {
-                return Err(Error::NumericalFailure);
-            }
-            let phi = electrical::angle(s.angle_rad, cycles);
-            let start = electrical::Currents {
-                a: s.current_a,
-                b: s.current_b,
-            };
-            let torque = electrical::torque(p.torque_constant, start, phi);
-            let heat = resistance * (s.current_a * s.current_a + s.current_b * s.current_b);
-            // Kick-drift-kick (velocity Verlet). One speed, `omega`, is held
-            // over the whole substep: the back EMF is integrated along
-            // phi + p * omega * t and the rotor drifts along the same path, so
-            // current, torque and position stay time-consistent (SIM-01 R1).
-            let omega = s.velocity_rad_s
-                + 0.5
-                    * h
-                    * mechanical::acceleration(
-                        &p,
-                        s.angle_rad,
-                        s.velocity_rad_s,
-                        load,
-                        torque,
-                        phi,
-                    );
-            let currents = electrical::advance_rotating(
-                start,
-                &electrical::Substep {
-                    voltage_a: s.voltage_a,
-                    voltage_b: s.voltage_b,
-                    resistance,
-                    inductance: p.inductance_h,
-                    torque_constant: p.torque_constant,
-                    omega,
-                    omega_e: omega * f64::from(cycles),
-                    phi,
-                    h,
-                },
-            );
-            let angle = s.angle_rad + h * omega;
-            let phi_end = electrical::angle(angle, cycles);
-            let torque_end = electrical::torque(p.torque_constant, currents, phi_end);
-            let velocity = omega
-                + 0.5 * h * mechanical::acceleration(&p, angle, omega, load, torque_end, phi_end);
-            let (emf_a, emf_b) = electrical::back_emf(p.torque_constant, velocity, phi_end);
-            let temperature = thermal::advance(&p, s.temperature_c, heat, h);
-            s.angle_rad = angle;
-            s.velocity_rad_s = velocity;
-            s.current_a = currents.a;
-            s.current_b = currents.b;
-            s.torque_nm = torque_end;
-            s.back_emf_a_v = emf_a;
-            s.back_emf_b_v = emf_b;
-            s.temperature_c = temperature;
-            s.time_s += h;
-            if ![
-                s.angle_rad,
-                velocity,
-                currents.a,
-                currents.b,
-                torque_end,
-                emf_a,
-                emf_b,
-                temperature,
-                s.time_s,
-            ]
-            .iter()
-            .all(|v| v.is_finite())
-            {
-                return Err(Error::NumericalFailure);
-            }
+            s = integration::advance(&p, s, load, h)?;
         }
+        let end_time = self.state.time_s + dt_s;
+        if !end_time.is_finite() || end_time <= self.state.time_s {
+            return Err(Error::NumericalFailure);
+        }
+        s.time_s = end_time;
         self.state = s;
         Ok(())
     }
