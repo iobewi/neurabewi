@@ -227,30 +227,28 @@ impl Motor {
             if !resistance.is_finite() || resistance <= 0.0 {
                 return Err(Error::NumericalFailure);
             }
-            // FCEM évaluée à l'angle du milieu du sous-pas : la geler à l'angle
-            // initial déphase le courant de ωe·h/2 (erreur d'ordre 1, SIM-01/MOT-06).
-            let phi_mid = phi + 0.5 * h * s.velocity_rad_s * f64::from(p.electrical_cycles_per_rev);
-            let (sin_mid, cos_mid) = phi_mid.sin_cos();
-            let emf_a = -p.torque_constant * s.velocity_rad_s * sin_mid;
-            let emf_b = p.torque_constant * s.velocity_rad_s * cos_mid;
             let torque = p.torque_constant * (-s.current_a * sin + s.current_b * cos);
             let heat = resistance * (s.current_a * s.current_a + s.current_b * s.current_b);
-            let ia = electrical::advance(
-                s.current_a,
-                s.voltage_a,
-                emf_a,
-                resistance,
-                p.inductance_h,
-                h,
+            // Back EMF integrated exactly along phi + p * omega * t over the
+            // substep, speed and voltages held constant (SIM-01 review R1).
+            let currents = electrical::advance_rotating(
+                electrical::Currents {
+                    a: s.current_a,
+                    b: s.current_b,
+                },
+                &electrical::Substep {
+                    voltage_a: s.voltage_a,
+                    voltage_b: s.voltage_b,
+                    resistance,
+                    inductance: p.inductance_h,
+                    torque_constant: p.torque_constant,
+                    omega: s.velocity_rad_s,
+                    omega_e: s.velocity_rad_s * f64::from(p.electrical_cycles_per_rev),
+                    phi,
+                    h,
+                },
             );
-            let ib = electrical::advance(
-                s.current_b,
-                s.voltage_b,
-                emf_b,
-                resistance,
-                p.inductance_h,
-                h,
-            );
+            let (ia, ib) = (currents.a, currents.b);
             let velocity = mechanical::advance(&p, &s, load, torque, phi, h);
             let temperature = thermal::advance(&p, s.temperature_c, heat, h);
             s.angle_rad += h * velocity;
