@@ -72,34 +72,71 @@ fn commutation_preserves_current_and_reverse_symmetry() {
 
 #[test]
 fn fast_pwm_matches_piecewise_analytic_response() {
-    let mut m = plant(10e-6);
-    let p = m.parameters();
-    let period = 50e-6;
-    let duty = 16384;
-    let on = period * f64::from(duty) / f64::from(u16::MAX);
-    let off = period - on;
-    let mut expected = 0.0;
-    for _ in 0..100 {
-        bridge::step_period_with_diodes(
-            &mut m,
-            Excitation::Pwm {
-                direction: Direction::Forward,
-                decay: Decay::Fast,
-                duty: Duty(duty),
-            },
-            Excitation::Coast,
-            Load::default(),
-            period,
-            DIODES,
-        )
-        .unwrap();
-        expected = p.supply_v / p.resistance_ohm
-            + (expected - p.supply_v / p.resistance_ohm)
-                * (-p.resistance_ohm * on / p.inductance_h).exp();
-        expected = expected_decay(expected, p, off);
-        assert!((m.observe().current_a - expected).abs() < 1e-8);
+    // Exercise both discontinuous and continuous conduction. In the latter
+    // case the end-of-period current must be nonzero, not merely zero vs zero.
+    for duty in [16384, 49151, 58982, 62258] {
+        let mut m = plant(10e-6);
+        let p = m.parameters();
+        let period = 50e-6;
+        let on = period * f64::from(duty) / f64::from(u16::MAX);
+        let off = period - on;
+        let mut expected = 0.0;
+        for _ in 0..400 {
+            bridge::step_period_with_diodes(
+                &mut m,
+                Excitation::Pwm {
+                    direction: Direction::Forward,
+                    decay: Decay::Fast,
+                    duty: Duty(duty),
+                },
+                Excitation::Coast,
+                Load::default(),
+                period,
+                DIODES,
+            )
+            .unwrap();
+            expected = p.supply_v / p.resistance_ohm
+                + (expected - p.supply_v / p.resistance_ohm)
+                    * (-p.resistance_ohm * on / p.inductance_h).exp();
+            expected = expected_decay(expected, p, off);
+            assert!((m.observe().current_a - expected).abs() < 1e-8);
+        }
+        if duty == 16384 {
+            assert_eq!(m.observe().current_a.to_bits(), 0.0_f64.to_bits());
+        } else {
+            assert!(expected > 0.5);
+            assert!(m.observe().current_a > 0.5);
+        }
+        assert!((m.observe().time_s - 400.0 * period).abs() < 1e-12);
     }
-    assert!((m.observe().time_s - 100.0 * period).abs() < 1e-12);
+}
+
+#[test]
+fn diode_decay_converges_at_fourth_order_before_extinction() {
+    // Compare the same physical time on nested substep grids, before the
+    // zero-current event. Start from the observed initial current so the
+    // excitation transient does not contaminate the decay error.
+    let mut errors = [0.0; 3];
+    for (index, h) in [10e-6, 5e-6, 2.5e-6].into_iter().enumerate() {
+        let mut m = plant(h);
+        step(&mut m, Drive::Forward, 0.001);
+        let initial = m.observe().current_a;
+        let p = m.parameters();
+        for sample in 1..=4 {
+            step(&mut m, Drive::Coast, 100e-6);
+            let expected = expected_decay(initial, p, f64::from(sample) * 100e-6);
+            assert!(expected > 0.0);
+            let error = (m.observe().current_a - expected).abs();
+            errors[index] = f64::max(errors[index], error);
+        }
+    }
+    // A band around 16 accommodates finite precision and the asymptotic
+    // truncation error; both refinements must exhibit fourth-order behavior.
+    for pair in errors.windows(2) {
+        assert!(pair[1] > 0.0);
+        let ratio = pair[0] / pair[1];
+        assert!((12.0..=20.0).contains(&ratio), "{errors:?}");
+    }
 }
 
 #[test]
