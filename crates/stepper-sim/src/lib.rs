@@ -3,6 +3,7 @@
 //! No commutation policy, position controller, reward or learning is provided.
 //! Ground truth is reserved for the parent and experimental observer.
 
+pub mod bridge;
 mod electrical;
 pub mod hardware;
 mod integration;
@@ -211,6 +212,15 @@ impl Motor {
     /// if the integration leaves the finite domain; [`Error::UnstableStep`]
     /// if a stage exceeds the supported local numerical envelope.
     pub fn step(&mut self, drive: Drive, load: Load, dt_s: f64) -> Result<(), Error> {
+        self.step_voltages(
+            electrical::voltage(drive.a, self.params.supply_v),
+            electrical::voltage(drive.b, self.params.supply_v),
+            load,
+            dt_s,
+        )
+    }
+
+    fn step_voltages(&mut self, va: f64, vb: f64, load: Load, dt_s: f64) -> Result<(), Error> {
         if !dt_s.is_finite()
             || dt_s <= 0.0
             || !load.parent_torque_nm.is_finite()
@@ -229,8 +239,8 @@ impl Motor {
         let h = dt_s / f64::from(count);
         let p = self.params;
         let mut s = self.state;
-        s.voltage_a = electrical::voltage(drive.a, p.supply_v);
-        s.voltage_b = electrical::voltage(drive.b, p.supply_v);
+        s.voltage_a = va;
+        s.voltage_b = vb;
         for _ in 0..count {
             s = integration::advance(&p, s, load, h)?;
         }
