@@ -177,8 +177,12 @@ impl Motor {
             if !resistance.is_finite() || resistance <= 0.0 {
                 return Err(Error::NumericalFailure);
             }
-            let emf_a = -p.torque_constant * s.velocity_rad_s * sin;
-            let emf_b = p.torque_constant * s.velocity_rad_s * cos;
+            // FCEM évaluée à l'angle du milieu du sous-pas : la geler à l'angle
+            // initial déphase le courant de ωe·h/2 (erreur d'ordre 1, SIM-01/MOT-06).
+            let phi_mid = phi + 0.5 * h * s.velocity_rad_s * f64::from(p.electrical_cycles_per_rev);
+            let (sin_mid, cos_mid) = phi_mid.sin_cos();
+            let emf_a = -p.torque_constant * s.velocity_rad_s * sin_mid;
+            let emf_b = p.torque_constant * s.velocity_rad_s * cos_mid;
             let torque = p.torque_constant * (-s.current_a * sin + s.current_b * cos);
             let heat = resistance * (s.current_a * s.current_a + s.current_b * s.current_b);
             let ia = electrical::advance(
