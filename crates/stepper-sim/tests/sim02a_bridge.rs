@@ -28,13 +28,11 @@ fn truth_table_matches_hardware() {
 fn driven_rails_are_symmetric() {
     let mut a = plant();
     let mut b = plant();
-    bridge::step_static(&mut a, Drive::Forward, Drive::Brake, Load::default(), 0.001)
-        .unwrap();
-    bridge::step_static(&mut b, Drive::Reverse, Drive::Brake, Load::default(), 0.001)
-        .unwrap();
+    bridge::step_static(&mut a, Drive::Forward, Drive::Brake, Load::default(), 0.001).unwrap();
+    bridge::step_static(&mut b, Drive::Reverse, Drive::Brake, Load::default(), 0.001).unwrap();
     let p = a.parameters();
-    let expected = p.supply_v / p.resistance_ohm
-        * (1.0 - (-0.001 * p.resistance_ohm / p.inductance_h).exp());
+    let expected =
+        p.supply_v / p.resistance_ohm * (1.0 - (-0.001 * p.resistance_ohm / p.inductance_h).exp());
     assert!((a.observe().current_a - expected).abs() < 1e-8);
     assert!((b.observe().current_a + expected).abs() < 1e-8);
     assert_eq!(a.observe().voltage_a.to_bits(), p.supply_v.to_bits());
@@ -70,7 +68,10 @@ fn slow_pwm_matches_piecewise_rl() {
 
 #[test]
 fn full_and_zero_duty_match_static_modes() {
-    for (direction, mode) in [(Direction::Forward, Drive::Forward), (Direction::Reverse, Drive::Reverse)] {
+    for (direction, mode) in [
+        (Direction::Forward, Drive::Forward),
+        (Direction::Reverse, Drive::Reverse),
+    ] {
         for (duty, expected) in [(0, Drive::Brake), (u16::MAX, mode)] {
             let mut a = plant();
             let mut b = plant();
@@ -82,10 +83,15 @@ fn full_and_zero_duty_match_static_modes() {
                 50e-6,
             )
             .unwrap();
-            bridge::step_static(&mut b, expected, Drive::Brake, Load::default(), 50e-6)
-                .unwrap();
-            assert_eq!(a.observe().current_a.to_bits(), b.observe().current_a.to_bits());
-            assert_eq!(a.observe().voltage_a.to_bits(), b.observe().voltage_a.to_bits());
+            bridge::step_static(&mut b, expected, Drive::Brake, Load::default(), 50e-6).unwrap();
+            assert_eq!(
+                a.observe().current_a.to_bits(),
+                b.observe().current_a.to_bits()
+            );
+            assert_eq!(
+                a.observe().voltage_a.to_bits(),
+                b.observe().voltage_a.to_bits()
+            );
         }
     }
 }
@@ -106,7 +112,10 @@ fn fast_pwm_failure_rolls_back_active_interval() {
     );
     assert_eq!(m.observe().time_s.to_bits(), before.time_s.to_bits());
     assert_eq!(m.observe().current_a.to_bits(), before.current_a.to_bits());
-    assert_eq!(m.observe().temperature_c.to_bits(), before.temperature_c.to_bits());
+    assert_eq!(
+        m.observe().temperature_c.to_bits(),
+        before.temperature_c.to_bits()
+    );
 }
 
 #[test]
