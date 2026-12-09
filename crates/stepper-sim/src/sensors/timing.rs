@@ -1,0 +1,460 @@
+//! SIM-05 acquisition primitives. Integer time is authoritative.
+//! External orchestration supplies held terminal voltages and scalar samples.
+//! No privileged motor state, wall-clock time, or controller is used here.
+
+use super::physical::{PhaseSample, PhaseVoltage, RcNode, SensorError};
+use hw_ads1115::{Channel, Config, Ticket};
+use hw_hr8833::{Drive, Excitation};
+
+/// Virtual nanoseconds on one monotonic time axis.
+pub type Time = u64;
+
+/// Acquisition or virtual-time contract error.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimingError {
+    /// Time went backwards, an interval was empty, or arithmetic overflowed.
+    Time,
+    /// Invalid acquisition configuration.
+    Configuration,
+    /// A single-shot conversion or unread result is already outstanding.
+    Busy,
+    /// No outstanding conversion/result.
+    Idle,
+    /// Result is not ready or the requested publication time is premature.
+    Early,
+    /// The ticket does not identify the outstanding conversion.
+    Ticket,
+    /// The conversion must be abandoned and resynchronized.
+    ResyncRequired,
+    /// Explicit analog conversion error.
+    Sensor(SensorError),
+}
+
+impl From<SensorError> for TimingError {
+    fn from(value: SensorError) -> Self {
+        Self::Sensor(value)
+    }
+}
+
+/// Monotonic virtual clock. Callers advance physical components to the same tick.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Clock {
+    now: Time,
+}
+
+impl Clock {
+    /// Current virtual time.
+    #[must_use]
+    pub const fn now(self) -> Time {
+        self.now
+    }
+
+    /// Advance to a nondecreasing absolute time.
+    ///
+    /// # Errors
+    /// Requested time precedes the current time.
+    pub fn advance_to(&mut self, time: Time) -> Result<(), TimingError> {
+        if time < self.now {
+            return Err(TimingError::Time);
+        }
+        self.now = time;
+        Ok(())
+    }
+}
+
+/// Immutable metadata for one published observation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Observation<T> {
+    /// Per-channel sequence, or hardware conversion ticket sequence.
+    pub sequence: u32,
+    /// Start of the acquisition aperture/window.
+    pub t_start: Time,
+    /// End of conversion.
+    pub t_ready: Time,
+    /// Actual publication time.
+    pub t_available: Time,
+    /// Quantized measurement or explicit acquisition failure.
+    pub value: Result<T, TimingError>,
+}
+
+impl<T> Observation<T> {
+    /// Age since conversion completion, only after publication.
+    #[must_use]
+    pub fn age(&self, now: Time) -> Option<Time> {
+        if now < self.t_available {
+            None
+        } else {
+            now.checked_sub(self.t_ready)
+        }
+    }
+
+    /// Publication latency, distinct from age and the measurement window.
+    #[must_use]
+    pub fn publication_latency(&self) -> Time {
+        self.t_available.saturating_sub(self.t_ready)
+    }
+}
+
+/// One held latest observation. Re-reading does not change timestamps or sequence.
+#[derive(Clone, Copy, Debug)]
+pub struct Latest<T> {
+    sample: Option<Observation<T>>,
+}
+
+impl<T: Copy> Default for Latest<T> {
+    fn default() -> Self {
+        Self { sample: None }
+    }
+}
+
+impl<T: Copy> Latest<T> {
+    /// Replace the previous observation, including invalid observations.
+    pub fn publish(&mut self, sample: Observation<T>) {
+        self.sample = Some(sample);
+    }
+
+    /// Return the unchanged observation only after its publication time.
+    #[must_use]
+    pub fn at(&self, now: Time) -> Option<Observation<T>> {
+        self.sample.filter(|sample| sample.age(now).is_some())
+    }
+}
+
+/// Explicit latency of a point-sampled SAR or other instantaneous channel.
+/// Each call represents a distinct acquisition, not an inference tick.
+#[derive(Clone, Copy, Debug)]
+pub struct PointTiming {
+    /// Time from sampling aperture to conversion completion.
+    pub conversion_ns: Time,
+    /// Minimum additional publication delay.
+    pub publication_ns: Time,
+}
+
+impl PointTiming {
+    /// Schedule an already sampled integer observation without exposing it early.
+    ///
+    /// # Errors
+    /// Timestamp arithmetic overflow.
+    pub fn capture<T>(
+        self,
+        sequence: u32,
+        at: Time,
+        value: Result<T, TimingError>,
+    ) -> Result<Observation<T>, TimingError> {
+        let t_ready = at.checked_add(self.conversion_ns).ok_or(TimingError::Time)?;
+        let t_available = t_ready
+            .checked_add(self.publication_ns)
+            .ok_or(TimingError::Time)?;
+        Ok(Observation {
+            sequence,
+            t_start: at,
+            t_ready,
+            t_available,
+            value,
+        })
+    }
+}
+
+/// One edge-aligned PWM cycle with integer-nanosecond edge rounding.
+/// This scheduler is for acquisition orchestration; legacy plant PWM APIs
+/// retain their continuous-time duty fractions.
+#[derive(Clone, Copy, Debug)]
+pub struct PwmCycle {
+    origin: Time,
+    period: Time,
+    edges: [Time; 4],
+}
+
+impl PwmCycle {
+    /// Derive four pin edges from the shared hardware duty contract.
+    ///
+    /// # Errors
+    /// Zero period or time overflow.
+    pub fn new(
+        origin: Time,
+        period: Time,
+        a: Excitation,
+        b: Excitation,
+    ) -> Result<Self, TimingError> {
+        if period == 0 || origin.checked_add(period).is_none() {
+            return Err(TimingError::Time);
+        }
+        let (a1, a2) = a.duties();
+        let (b1, b2) = b.duties();
+        let edge = |duty: u16| {
+            let ns = (u128::from(period) * u128::from(duty) + 32_767) / 65_535;
+            u64::try_from(ns).map(|ns| origin + ns).map_err(|_| TimingError::Time)
+        };
+        Ok(Self {
+            origin,
+            period,
+            edges: [edge(a1.0)?, edge(a2.0)?, edge(b1.0)?, edge(b2.0)?],
+        })
+    }
+
+    /// Time of cycle completion.
+    #[must_use]
+    pub fn end(self) -> Time {
+        self.origin + self.period
+    }
+
+    /// Logical drive at a tick within this cycle, using right-limit pin states.
+    ///
+    /// # Errors
+    /// Time outside the half-open cycle.
+    pub fn drives(self, at: Time) -> Result<[Drive; 2], TimingError> {
+        if at < self.origin || at >= self.end() {
+            return Err(TimingError::Time);
+        }
+        Ok([
+            crate::bridge::decode(at < self.edges[0], at < self.edges[1]),
+            crate::bridge::decode(at < self.edges[2], at < self.edges[3]),
+        ])
+    }
+
+    /// Next distinct edge or cycle end after the given tick.
+    #[must_use]
+    pub fn next_edge(self, at: Time) -> Option<Time> {
+        if at < self.origin || at >= self.end() {
+            return None;
+        }
+        self.edges
+            .into_iter()
+            .chain(std::iter::once(self.end()))
+            .filter(|edge| *edge > at)
+            .min()
+    }
+
+    /// Acquire at an explicit offset; reject apertures too close to a switching edge.
+    /// The origin/end are conservatively considered edges even if pins do not change.
+    ///
+    /// # Errors
+    /// Invalid offset or insufficient distance from any edge.
+    pub fn aperture(self, offset: Time, guard: Time) -> Result<Time, TimingError> {
+        if offset >= self.period {
+            return Err(TimingError::Configuration);
+        }
+        let at = self.origin + offset;
+        if self.edges.into_iter().chain([self.origin, self.end()]).any(|edge| edge.abs_diff(at) < guard) {
+            return Err(TimingError::Configuration);
+        }
+        Ok(at)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Window {
+    ticket: Ticket,
+    start: Time,
+    ready: Time,
+    mean_pins: [f64; 2],
+    invalid: Option<TimingError>,
+}
+
+#[derive(Clone, Copy)]
+enum Slot {
+    Idle,
+    Converting(Window),
+    Ready(Observation<PhaseSample>, Ticket),
+    Desynchronized { until: Time },
+}
+
+/// Single-shot ADS1115 acquisition model with four independent RC nodes.
+/// The conversion aperture is a rectangular average of the conditioned pins,
+/// NOT a calibrated delta-sigma digital-filter transfer function.
+pub struct AdsTiming {
+    now: Time,
+    nodes: [RcNode; 4],
+    channels: [PhaseVoltage; 2],
+    next_seq: u32,
+    slot: Slot,
+}
+
+impl AdsTiming {
+    /// Create an idle converter at an explicit virtual time.
+    #[must_use]
+    pub fn new(now: Time, nodes: [RcNode; 4], channels: [PhaseVoltage; 2]) -> Self {
+        Self { now, nodes, channels, next_seq: 0, slot: Slot::Idle }
+    }
+
+    /// Current acquisition time.
+    #[must_use]
+    pub fn now(&self) -> Time {
+        self.now
+    }
+
+    /// Start one conversion on a motor phase. No automatic channel alternation.
+    ///
+    /// # Errors
+    /// Unsupported channel, outstanding conversion, resynchronization
+    /// required or timestamp/sequence overflow.
+    pub fn start(&mut self, channel: Channel, config: Config) -> Result<Ticket, TimingError> {
+        phase_index(channel)?;
+        match self.slot {
+            Slot::Idle => {}
+            Slot::Desynchronized { .. } => return Err(TimingError::ResyncRequired),
+            _ => return Err(TimingError::Busy),
+        }
+        let duration = u64::from(config.rate.nominal_conversion_us()) * 1_000;
+        let ready = self.now.checked_add(duration).ok_or(TimingError::Time)?;
+        let seq = self.next_seq.checked_add(1).ok_or(TimingError::Time)?;
+        let ticket = Ticket { channel, seq, pga: config.pga };
+        self.next_seq = seq;
+        self.slot = Slot::Converting(Window {
+            ticket, start: self.now, ready, mean_pins: [0.0; 2], invalid: None,
+        });
+        Ok(ticket)
+    }
+
+    /// Scheduled completion tick while converting; also retained for unread results.
+    #[must_use]
+    pub fn ready_at(&self) -> Option<Time> {
+        match self.slot {
+            Slot::Converting(w) => Some(w.ready),
+            Slot::Ready(s, _) => Some(s.t_ready),
+            _ => None,
+        }
+    }
+
+    /// Advance all four filters over a held terminal interval, splitting at
+    /// conversion completion. Returns the ALERT/RDY ticket once, at its
+    /// recorded completion tick (which may precede the requested end).
+    ///
+    /// # Errors
+    /// Non-increasing time, an invalid held voltage or numerical filter failure.
+    /// The entire update is transactional.
+    pub fn advance_to(
+        &mut self,
+        end: Time,
+        terminal_v: [f64; 4],
+    ) -> Result<Option<(Ticket, Time)>, TimingError> {
+        if end <= self.now {
+            return Err(TimingError::Time);
+        }
+        let mut nodes = self.nodes;
+        let mut slot = self.slot;
+        let mut now = self.now;
+        let mut alert = None;
+        while now < end {
+            let stop = match slot {
+                Slot::Converting(w) => end.min(w.ready),
+                _ => end,
+            };
+            let dt = stop - now;
+            let initial = nodes.map(RcNode::output_v);
+            let mut means = [0.0; 4];
+            for i in 0..4 {
+                means[i] = nodes[i].advance_mean(terminal_v[i], seconds(dt))?;
+            }
+            if let Slot::Converting(mut w) = slot {
+                let phase = phase_index(w.ticket.channel)?;
+                let first = phase * 2;
+                let channel = self.channels[phase];
+                // RC trajectories are monotone on each held interval, so
+                // checking both endpoints also bounds every pin in between.
+                if let Err(e) = channel.sample_pins(initial[first], initial[first + 1], w.ticket) {
+                    w.invalid = Some(e.into());
+                }
+                let weight = seconds(dt) / seconds(w.ready - w.start);
+                for i in 0..2 {
+                    w.mean_pins[i] += means[first + i] * weight;
+                }
+                // Validate endpoint pin range, but ignore PGA saturation
+                // of intermediate values: only the conversion mean is coded.
+                if let Err(e) = channel.sample_pins(nodes[first].output_v(), nodes[first + 1].output_v(), w.ticket) {
+                    w.invalid = Some(e.into());
+                }
+                if stop == w.ready {
+                    let value = match w.invalid {
+                        Some(e) => Err(e),
+                        None => channel.sample_pins(w.mean_pins[0], w.mean_pins[1], w.ticket).map_err(Into::into),
+                    };
+                    slot = Slot::Ready(Observation {
+                        sequence: w.ticket.seq,
+                        t_start: w.start,
+                        t_ready: w.ready,
+                        t_available: w.ready,
+                        value,
+                    }, w.ticket);
+                    alert = Some((w.ticket, w.ready));
+                } else {
+                    slot = Slot::Converting(w);
+                }
+            }
+            now = stop;
+        }
+        self.nodes = nodes;
+        self.slot = slot;
+        self.now = now;
+        Ok(alert)
+    }
+
+    /// Read and publish the completed conversion at the current virtual time.
+    ///
+    /// # Errors
+    /// Wrong ticket, conversion not ready, no conversion, or resync required.
+    pub fn read(&mut self, ticket: Ticket) -> Result<Observation<PhaseSample>, TimingError> {
+        match self.slot {
+            Slot::Ready(mut sample, expected) => {
+                if ticket != expected {
+                    return Err(TimingError::Ticket);
+                }
+                sample.t_available = self.now;
+                self.slot = Slot::Idle;
+                Ok(sample)
+            }
+            Slot::Converting(w) => {
+                if ticket == w.ticket { Err(TimingError::Early) } else { Err(TimingError::Ticket) }
+            }
+            Slot::Idle => Err(TimingError::Idle),
+            Slot::Desynchronized { .. } => Err(TimingError::ResyncRequired),
+        }
+    }
+
+    /// Abandon a conversion or unread result after a missed alert/read failure.
+    /// Returns the invalidated ticket; the caller must invalidate its channel.
+    /// Resynchronization is explicit even after the physical converter is idle.
+    ///
+    /// # Errors
+    /// No outstanding conversion or resync already required.
+    pub fn abandon(&mut self) -> Result<Ticket, TimingError> {
+        let (ticket, until) = match self.slot {
+            Slot::Converting(w) => (w.ticket, w.ready),
+            Slot::Ready(s, t) => (t, s.t_ready),
+            Slot::Idle => return Err(TimingError::Idle),
+            Slot::Desynchronized { .. } => return Err(TimingError::ResyncRequired),
+        };
+        self.slot = Slot::Desynchronized { until };
+        Ok(ticket)
+    }
+
+    /// Confirm the physical converter is no longer busy after abandonment.
+    ///
+    /// # Errors
+    /// Converter still busy or no resynchronization pending.
+    pub fn resync(&mut self) -> Result<(), TimingError> {
+        match self.slot {
+            Slot::Desynchronized { until } if self.now >= until => {
+                self.slot = Slot::Idle;
+                Ok(())
+            }
+            Slot::Desynchronized { .. } => Err(TimingError::Early),
+            _ => Err(TimingError::Configuration),
+        }
+    }
+}
+
+fn phase_index(channel: Channel) -> Result<usize, TimingError> {
+    match channel {
+        Channel::Diff01 => Ok(0),
+        Channel::Diff23 => Ok(1),
+        _ => Err(TimingError::Configuration),
+    }
+}
+
+// Time-to-f64 conversion is local to the physical integration interval;
+// absolute timestamps never enter floating-point arithmetic.
+#[allow(clippy::cast_precision_loss)]
+fn seconds(ns: Time) -> f64 {
+    ns as f64 * 1e-9
+}

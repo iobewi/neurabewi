@@ -4,6 +4,9 @@ use crate::State;
 /// Physical sensor transfer laws and raw acquisition building blocks.
 pub mod physical;
 
+/// Virtual time, conversion windows and publication contracts.
+pub mod timing;
+
 /// Q15 perceptions available to the child, each relative to its full scale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Perception {

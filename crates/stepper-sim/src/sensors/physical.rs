@@ -157,6 +157,14 @@ impl RcNode {
     /// # Errors
     /// Nonfinite voltage, invalid duration or unrepresentable result.
     pub fn advance(&mut self, input_v: f64, dt_s: f64) -> Result<(), SensorError> {
+        self.advance_mean(input_v, dt_s).map(|_| ())
+    }
+
+    /// Advance the RC node and return its exact mean output over the held interval.
+    ///
+    /// # Errors
+    /// Nonfinite voltage, invalid duration or unrepresentable result.
+    pub fn advance_mean(&mut self, input_v: f64, dt_s: f64) -> Result<f64, SensorError> {
         if !input_v.is_finite() || !dt_s.is_finite() || dt_s <= 0.0 {
             return Err(SensorError::Input);
         }
@@ -169,11 +177,24 @@ impl RcNode {
         } else {
             self.output_v + (target - self.output_v) * -(-dt_s / tau).exp_m1()
         };
-        if !next.is_finite() {
+        // Mean of the same exponential. The series avoids cancellation
+        // in 1 - (1 - exp(-x))/x for very short intervals.
+        let mean = if tau == 0.0 {
+            target
+        } else {
+            let x = dt_s / tau;
+            let fraction = if x < 1e-3 {
+                x * (0.5 + x * (-1.0 / 6.0 + x * (1.0 / 24.0 - x / 120.0)))
+            } else {
+                1.0 + (-x).exp_m1() / x
+            };
+            self.output_v + (target - self.output_v) * fraction
+        };
+        if !next.is_finite() || !mean.is_finite() {
             return Err(SensorError::Input);
         }
         self.output_v = next;
-        Ok(())
+        Ok(mean)
     }
 }
 
