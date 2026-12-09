@@ -1,8 +1,10 @@
 # 4.5.2 Diviseurs RC
 
-La tension aux bornes d'un bobinage change rapidement lorsque le pont commute. Le diviseur résistif réduit l'amplitude du signal et le condensateur atténue les variations rapides. La différence entre les deux tensions ainsi conditionnées fournit une observation filtrée de la tension de phase.
+Les diviseurs RC ramènent les tensions du moteur dans la plage des convertisseurs. Quatre voies mesurent les bornes des bobinages pour reconstruire les tensions de phase. Une cinquième voie mesure VM, la tension réellement disponible à l'alimentation des ponts.
 
-## Présentation
+## Tensions de phase
+
+### Présentation
 
 Quatre réseaux passifs identiques, un par borne de phase, ramènent la tension de chaque borne dans la plage du convertisseur et filtrent le PWM :
 
@@ -14,7 +16,7 @@ Borne phase ── 47 kΩ ──┬── AINx
 
 Les deux bornes d'une même phase alimentent une paire différentielle de l'[ADS1115](../06-conversion/02-ads1115.md) : AIN0 − AIN1 pour la phase A, AIN2 − AIN3 pour la phase B.
 
-## Mise en œuvre
+### Mise en œuvre
 
 Le rapport de division définit l'amplitude mesurable ; le condensateur définit la rapidité avec laquelle le signal conditionné suit les variations de tension. Ces deux choix répondent à des besoins différents et doivent être évalués ensemble avec le convertisseur.
 
@@ -30,3 +32,32 @@ Le rapport de division définit l'amplitude mesurable ; le condensateur définit
 **Appairage.** Résistances 0,1 % et condensateurs appairés recommandés, non exigés à ce stade.
 
 À vérifier en HW-06 : rapport, signe, réponse RC, saturation, transitoires, effets de charge d'entrée, désappairage, bruit et latence.
+
+## Tension du bus VM
+
+On prélève VM sur le rail local qui alimente les deux HR8833, par rapport à la masse analogique au point commun du banc. L'enfant peut ainsi observer la baisse de tension lorsque l'alimentation passe en limitation de courant. La voie de protection peut également surveiller le niveau du bus. Cette mesure utilise une entrée dédiée de l'[ADC interne de l'ESP32-P4](../06-conversion/01-adc-esp32-p4.md).
+
+### Diviseur candidat
+
+```mermaid
+flowchart TD
+  VM["Bus VM local"] -->|"47 kΩ"| N["Nœud de mesure"]
+  N --> ADC["Entrée ADC ESP32-P4"]
+  N -->|"10 kΩ"| GND["Masse analogique"]
+  N -->|"100 nF, près de l’ADC"| GND
+```
+
+Le rapport nominal vaut 10/57. Pour reconstruire VM, on convertit le code ADC en tension calibrée, puis on applique le facteur nominal 5,7 ou le gain mesuré sur le banc.
+
+| VM au point de mesure | Tension nominale à l'ADC |
+|---:|---:|
+| 3,3 V | 0,579 V |
+| 3,8 V | 0,667 V |
+| 5,0 V | 0,877 V |
+| 12,0 V (point de calcul) | 2,105 V |
+
+Le filtre de 100 nF en parallèle sur les 10 kΩ donne une coupure d'environ 193 Hz et atteint 99 % d'un échelon en 3,8 ms. Le pont consomme environ 88 µA à 5 V. L'atténuation ADC doit couvrir la plage utile et la marge retenue pour les surtensions. La résistance de Thévenin de 8,25 kΩ et la cadence de conversion sont à vérifier ensemble sur la voie réelle.
+
+### Validation sur le banc
+
+L'essai [HW-07](../../05-qualification/02-plan-materiel.md) doit confirmer la broche, l'atténuation et l'étalonnage face à un multimètre, puis vérifier à l'oscilloscope les chutes en limitation de courant et les pointes lors du freinage. Le filtre atténue les pointes brèves. La protection contre les surtensions du bus et la protection de l'entrée ADC restent à dimensionner, y compris lorsque VM est présent et que le P4 est hors tension. Voir [alimentations et masses](../08-alimentations.md#bus-moteur-vm).
