@@ -328,3 +328,65 @@ fn shared_sar_rejects_overlapping_apertures_and_guard_fault_is_visible() {
     assert_eq!(b.child_frame().current[0].observation.unwrap().value, Err(TimingError::Configuration));
     assert_eq!(b.child_frame().current[1].quality, Quality::Fresh);
 }
+
+#[test]
+fn discontinuous_fast_decay_ads_converges_without_smearing_extinction() {
+    fn trace(hold: u64) -> Vec<i16> {
+        let mut cfg = config();
+        cfg.max_hold_ns = hold;
+        let mut b = Bench::new(plant(0.0), ads(), cfg).unwrap();
+        let cmd = ChildCommand {
+            a: Excitation::Pwm {
+                direction: Direction::Forward,
+                decay: Decay::Fast,
+                duty: Duty(13_107),
+            },
+            b: Excitation::Brake,
+        };
+        let env = Environment {
+            floating_common_v: [Some(2.05), None],
+            ..environment()
+        };
+        let mut codes = Vec::new();
+        let mut seq = 0;
+        for _ in 0..600 {
+            b.run_cycle(cmd, Load::default(), env).unwrap();
+            let reading = b.child_frame().voltage[0];
+            if let Some(s) = reading.observation {
+                if s.sequence != seq {
+                    seq = s.sequence;
+                    codes.push(s.value.unwrap().conversion.raw);
+                }
+            }
+        }
+        assert!(codes.len() >= 12);
+        assert!(b.observe().energy.bus_returned_j > 0.0);
+        assert_eq!(b.observe().motor.current_a.to_bits(), 0.0_f64.to_bits());
+        codes
+    }
+    let coarse = trace(5_000);
+    let fine = trace(312);
+    assert_eq!(coarse.len(), fine.len());
+    for (a, b) in coarse.into_iter().zip(fine) {
+        assert!((i32::from(a) - i32::from(b)).abs() <= 5, "{a} vs {b}");
+    }
+}
+
+#[test]
+fn queued_filter_reset_does_not_require_idle_cycle_boundary() {
+    let mut cfg = config();
+    cfg.ads_read_ns = 40_000;
+    let mut b = Bench::new(plant(0.0), ads(), cfg).unwrap();
+    let cmd = ChildCommand { a: Excitation::Coast, b: Excitation::Brake };
+    for _ in 0..25 {
+        b.run_cycle(cmd, Load::default(), Environment::default()).unwrap();
+    }
+    assert_eq!(b.child_frame().voltage[0].quality, Quality::Invalid);
+    b.reset_voltage_filters(Channel::Diff01, [RcNode::new(DIVIDER, 0.0).unwrap(); 2]).unwrap();
+    assert!(matches!(
+        b.reset_voltage_filters(Channel::Diff01, [RcNode::new(DIVIDER, 0.0).unwrap(); 2]),
+        Err(BenchError::Timing(TimingError::Busy))
+    ));
+    run(&mut b, 75);
+    assert_eq!(b.child_frame().voltage[0].quality, Quality::Fresh);
+}

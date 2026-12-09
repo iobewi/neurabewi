@@ -265,6 +265,7 @@ pub struct Bench<'a> {
     parent: Point<Sample>,
     tracker: AngleTracker,
     voltage: [Latest<PhaseSample>; 2],
+    pending_reset: [Option<[RcNode; 2]>; 2],
     ads_job: Option<AdsJob>,
     next_channel: Channel,
     abandoned: Option<(Ticket, Time)>,
@@ -310,7 +311,7 @@ impl<'a> Bench<'a> {
             current: [Point::default(); 2], bus: Point::default(),
             temperature: Point::default(), parent: Point::default(),
             tracker: AngleTracker::new(config.parent_max_delta),
-            voltage: [Latest::default(); 2], ads_job: None,
+            voltage: [Latest::default(); 2], pending_reset: [None; 2], ads_job: None,
             next_channel: Channel::Diff01, abandoned: None, blocked: false,
             diagnostics: Diagnostics::default(),
         })
@@ -362,6 +363,8 @@ impl<'a> Bench<'a> {
     /// Abandon an outstanding ADS conversion/read at the current cycle boundary.
     /// Its old observation becomes invalid now. A physical completion still
     /// occurs if the converter was busy, and cannot be assigned to a new ticket.
+    /// For this invalid fault record, t_ready denotes fault detection, not a
+    /// successful physical conversion completion.
     ///
     /// # Errors
     /// No outstanding conversion or protocol inconsistency.
@@ -392,13 +395,25 @@ impl<'a> Bench<'a> {
         Ok(())
     }
 
-    /// Reestablish known capacitor states after an unmodelled interval.
-    /// Caller supplies the physical initial conditions; no silent reset.
+    /// Request explicit filter reinitialization at the next idle instant.
+    /// The caller supplies capacitor conditions applicable at that instant;
+    /// no silent reset. An outstanding request for the same phase is rejected.
     ///
     /// # Errors
-    /// Converter not idle or unsupported channel.
+    /// Unsupported channel or an already queued reset for that phase.
     pub fn reset_voltage_filters(&mut self, channel: Channel, nodes: [RcNode; 2]) -> Result<(), BenchError> {
-        self.ads.reset_phase(channel, nodes)?;
+        if !matches!(channel, Channel::Diff01 | Channel::Diff23) {
+            return Err(TimingError::Configuration.into());
+        }
+        let i = channel_index(channel);
+        if self.pending_reset[i].is_some() {
+            return Err(TimingError::Busy.into());
+        }
+        if self.ads.is_idle() {
+            self.ads.reset_phase(channel, nodes)?;
+        } else {
+            self.pending_reset[i] = Some(nodes);
+        }
         Ok(())
     }
 
@@ -421,6 +436,11 @@ impl<'a> Bench<'a> {
 
     fn start_ads(&mut self) -> Result<(), BenchError> {
         if !self.blocked && self.ads_job.is_none() {
+            for (i, channel) in [Channel::Diff01, Channel::Diff23].into_iter().enumerate() {
+                if let Some(nodes) = self.pending_reset[i].take() {
+                    self.ads.reset_phase(channel, nodes)?;
+                }
+            }
             let start = self.clock.now();
             let ticket = self.ads.start(self.next_channel, self.config.ads)?;
             let ready = self.ads.ready_at().ok_or(TimingError::Idle)?;

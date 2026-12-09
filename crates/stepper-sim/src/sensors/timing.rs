@@ -467,7 +467,7 @@ impl AdsTiming {
                 } else if let Err(e) = channel.sample_pins(initial[first], initial[first + 1], w.ticket) {
                     w.invalid = Some(e.into());
                 }
-                let weight = seconds(dt) / seconds(w.ready - w.start);
+                let weight = dt_s / seconds(w.ready - w.start);
                 for i in 0..2 {
                     w.mean_pins[i] += means[first + i] * weight;
                 }
@@ -489,8 +489,8 @@ impl AdsTiming {
 
     fn finish_interval(&mut self, stop: Time) -> Option<(Ticket, Time)> {
         self.now = stop;
-        if let Slot::Converting(w) = self.slot {
-            if stop == w.ready {
+        match self.slot {
+            Slot::Converting(w) if stop == w.ready => {
                 let channel = self.channels[usize::from(w.ticket.channel == Channel::Diff23)];
                 let value = match w.invalid {
                     Some(e) => Err(e),
@@ -508,10 +508,10 @@ impl AdsTiming {
                     },
                     w.ticket,
                 );
-                return Some((w.ticket, w.ready));
+                Some((w.ticket, w.ready))
             }
+            _ => None,
         }
-        None
     }
 
     /// Reinitialize one phase's filter history using externally established

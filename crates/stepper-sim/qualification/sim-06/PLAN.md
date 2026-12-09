@@ -40,9 +40,12 @@ winding common mode is an explicit optional experimental input. If
 unknown, the corresponding RC history becomes unavailable until the
 caller reestablishes capacitor initial conditions; do not silently
 assume a potential or a reset. The other phase remains operational.
-The held terminal approximation is first-order in the analog interval
-and does not locate internal diode events exactly for the sensor; refine
-max_hold_ns and qualify convergence. The plant integrator itself is
+R1 records accepted fixed-path integration segments, including the
+localized diode extinction/onset boundaries. Both endpoints use the
+same path (left limit at a transition). Sensor integration uses their
+midpoint voltage as a held input, with fractional-nanosecond local
+durations and no rounding of internal events. Smooth-path approximation
+remains and must be qualified by refining max_hold_ns. The plant integrator itself is
 unchanged. The integer clock is authoritative; plant time_s remains a
 floating accumulated diagnostic.
 
@@ -65,3 +68,19 @@ Because timing.rs changes, rerun SIM-05 and SIM-04 in addition to
 SIM-06; run full Debug/Release and historical CSVs once before final
 integration. No generated evidence committed. No hardware calibration
 or physical safety guarantee. No SIM-07/08 work in this change.
+
+## R1 differential acceptance
+
+The initial campaign found about 966 LSB mean error in discontinuous
+fast decay at 5 us. This is not accepted. The new regression requires
+at most 5 LSB per phase-A result versus 312 ns in its explicit 20%
+fast-decay fixture, with actual regeneration and extinction. Repeat the
+original three diagnostic scenarios and report max/mean errors and
+runtime. Verify accepted plant trajectories are unchanged at equal
+partitions. Re-run SIM-02c, SIM-04, SIM-05 and SIM-06 plus historical
+CSV comparison, since the accepted-segment instrumentation changes
+power.rs. Two added tests: 12 SIM-06, 92 total expected. For arbitrary
+read latency, filter reset requests are serviced at the next idle
+instant before starting a new conversion; the provided capacitor state
+must be applicable then. Abandonment fault records use t_ready as the
+fault detection timestamp, not physical completion (invalid value).
