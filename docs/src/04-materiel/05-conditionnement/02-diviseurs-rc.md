@@ -22,8 +22,8 @@ Le rapport de division définit l'amplitude mesurable ; le condensateur définit
 
 **Pourquoi 47 kΩ / 10 kΩ.** Le rapport k = 10/57 = 0,1754 (facteur de reconstruction 5,7) satisfait les critères des [tensions de phase](../05-conditionnement.md#tensions-de-phase) avec l'ADS1115 alimenté en 3,3 V :
 
-- *plage absolue* (−0,3 V à 3,6 V par entrée) : −0,123 V au pire transitoire de −0,7 V, et 2,25 V au maximum absolu de 12,8 V de l'étage de puissance (HR8833) ;
-- *pleine échelle différentielle* : avec le PGA ±1,024 V, VM jusqu'à 5,84 V (0,877 V divisés à 5 V), ce qui couvre la plage envisagée de 3,3 à 5 V ; le PGA ±2,048 V double cette marge ;
+- *plage absolue* (−0,3 V à 3,6 V par entrée) : −0,123 V au pire transitoire de −0,7 V, et 2,37 V pour une borne estimée à VM + 0,7 V avec VM à la limite du HR8833 (12,8 V) ;
+- *pleine échelle différentielle* : avec le PGA ±1,024 V, VM jusqu'à 5,84 V (0,877 V divisés à 5 V), ce qui couvre la plage envisagée de 3,3 à 5 V. Le PGA ±2,048 V couvre VM jusqu'à 11,67 V en excitation franche. Pour mesurer jusqu'à 12 V en excitation franche, le PGA ±4,096 V est un réglage candidat à qualifier en HW-06 ;
 - *résolution* : pas de 178,1 µV ramené côté moteur avec ±1,024 V ;
 - *impédance* : Thévenin de 8,25 kΩ, faible devant l'impédance d'entrée de l'ADS1115 (de l'ordre du MΩ selon le PGA, à confirmer) ; environ 88 µA prélevés par borne à 5 V.
 
@@ -36,6 +36,12 @@ Le rapport de division définit l'amplitude mesurable ; le condensateur définit
 ## Tension du bus VM
 
 On prélève VM sur le rail local qui alimente les deux HR8833, par rapport à la masse analogique au point commun du banc. L'enfant peut ainsi observer la baisse de tension lorsque l'alimentation passe en limitation de courant. La voie de protection peut également surveiller le niveau du bus. Cette mesure utilise une entrée dédiée de l'[ADC interne de l'ESP32-P4](../06-conversion/01-adc-esp32-p4.md).
+
+### Plage de tension
+
+Les 3,8 V sont une consigne de [mise en service](../08-alimentations.md#bus-moteur-vm). Sur un moteur pas à pas, augmenter VM accélère la montée du courant dans les bobinages. Cette évolution du banc nécessite une maîtrise du courant par phase et une protection individuelle qualifiée. Les modules actuels ne donnent pas accès aux broches ISEN. L'énergie renvoyée par le moteur peut également faire monter le bus au-dessus de la consigne.
+
+La [fiche du HR8833](https://datasheet.lcsc.com/lcsc/2504101957_Jiaxing-Heroic-Elec-Tech-HR8833MTE_C128666.pdf#page=4) recommande 2,7 à 12 V en application pas à pas et donne 12,8 V comme limite du composant. La tension retenue pour le banc doit garder une marge pour les pointes mesurées aux ponts.
 
 ### Diviseur candidat
 
@@ -54,7 +60,8 @@ Le rapport nominal vaut 10/57. Pour reconstruire VM, on convertit le code ADC en
 | 3,3 V | 0,579 V |
 | 3,8 V | 0,667 V |
 | 5,0 V | 0,877 V |
-| 12,0 V (point de calcul) | 2,105 V |
+| 12,0 V (haut de la plage recommandée du HR8833) | 2,105 V |
+| 12,8 V (limite du HR8833) | 2,246 V |
 
 Le filtre de 100 nF en parallèle sur les 10 kΩ donne une coupure d'environ 193 Hz et atteint 99 % d'un échelon en 3,8 ms. Le pont consomme environ 88 µA à 5 V. L'atténuation ADC doit couvrir la plage utile et la marge retenue pour les surtensions. La résistance de Thévenin de 8,25 kΩ et la cadence de conversion sont à vérifier ensemble sur la voie réelle.
 
