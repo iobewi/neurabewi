@@ -181,7 +181,7 @@ fn invalid_monitor_configuration_is_rejected() {
 
 // Fixed integer generator, independent of platform RNG and wall clock.
 fn next(seed: &mut u64) -> u64 {
-    *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+    *seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
     *seed
 }
 
