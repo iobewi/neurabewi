@@ -59,6 +59,40 @@ fn invalid_position_stays_invalid_until_new_reference() {
     assert_eq!(t.update(50).position, Some(50));
 }
 
+/// Contre-revue PR #8, P1 : un demi-tour exact est ambigu, même avec un seuil
+/// de 2048 ; `0 → 2048 → 0` ne doit pas créer un tour fantôme valide.
+#[test]
+fn exact_half_turn_is_never_plausible() {
+    let mut t = AngleTracker::new(2048);
+    t.update(0);
+    let s = t.update(2048);
+    assert_eq!((s.delta, s.plausible, s.position), (2048, false, None));
+    let s = t.update(0);
+    assert!(!s.plausible);
+    assert_eq!(t.position(), None);
+    // Juste sous le demi-tour : plausible avec ce seuil.
+    let mut t = AngleTracker::new(2048);
+    t.update(0);
+    assert_eq!(t.update(2047).position, Some(2047));
+}
+
+/// Contre-revue PR #8, P2 : un dépassement de l'accumulateur invalide la
+/// position au lieu de paniquer ou de boucler.
+#[test]
+fn accumulator_overflow_invalidates() {
+    let mut t = AngleTracker::new(100);
+    t.set_reference(4095, i64::MAX);
+    let s = t.update(0);
+    assert!(s.plausible);
+    assert_eq!(s.position, None);
+    let mut t = AngleTracker::new(100);
+    t.set_reference(0, i64::MIN);
+    assert_eq!(t.update(4095).position, None);
+    let mut t = AngleTracker::new(100);
+    t.set_reference(0, i64::MAX - 1);
+    assert_eq!(t.update(1).position, Some(i64::MAX));
+}
+
 #[test]
 fn conversions() {
     assert_eq!(codes_to_mdeg(4096), 360_000);

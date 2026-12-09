@@ -118,7 +118,10 @@ pub struct Sample {
 /// Suivi multi-tours par chemin le plus court entre deux lectures.
 ///
 /// Valide tant que le rotor parcourt moins d'un demi-tour entre deux
-/// échantillons. Dès qu'une variation dépasse `max_plausible_delta`, le nombre
+/// échantillons. Une variation d'exactement un demi-tour (±2048 codes) est
+/// ambiguë et toujours non plausible, quel que soit le seuil ; un dépassement
+/// de capacité de l'accumulateur invalide aussi la position. Dès qu'une
+/// variation dépasse `max_plausible_delta`, le nombre
 /// de tours peut être faux : la position devient **invalide** (`None`) et le
 /// reste, même si les variations suivantes redeviennent plausibles, jusqu'à
 /// une nouvelle référence ([`Self::set_reference`] ou [`Self::reset`]).
@@ -163,10 +166,15 @@ impl AngleTracker {
         if delta > 2048 {
             delta -= 4096;
         }
-        let plausible = delta.unsigned_abs() <= self.max_plausible_delta;
+        // Un demi-tour exact est ambigu : sens indéterminable.
+        let plausible =
+            delta.unsigned_abs() < 2048 && delta.unsigned_abs() <= self.max_plausible_delta;
         self.valid &= plausible;
         self.last = Some(raw);
-        self.position += i64::from(delta);
+        match self.position.checked_add(i64::from(delta)) {
+            Some(p) => self.position = p,
+            None => self.valid = false,
+        }
         Sample {
             position: self.position(),
             delta,

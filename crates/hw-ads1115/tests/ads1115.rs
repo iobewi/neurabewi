@@ -18,10 +18,12 @@ fn default_is_power_on_value() {
     d.release().done();
 }
 
-fn init_tx() -> [T; 2] {
+fn init_tx() -> [T; 3] {
     [
         T::write(A, vec![0x02, 0x00, 0x00]),
         T::write(A, vec![0x03, 0x80, 0x00]),
+        // resync() initial : bit OS = 1, puce au repos.
+        T::write_read(A, vec![0x01], vec![0x85, 0x83]),
     ]
 }
 
@@ -46,6 +48,7 @@ fn start_read_sequence_alternating_channels() {
     ]);
     let mut d = Ads1115::new(Mock::new(&tx), Address::Gnd, CFG);
     d.init().unwrap();
+    assert_eq!(d.resync(), Ok(true));
 
     let ta = d.start(Channel::Diff01).unwrap();
     assert_eq!(ta.seq, 0);
@@ -67,8 +70,10 @@ fn refuses_without_init_and_when_busy() {
     tx.push(T::write(A, vec![0x01, 0x87, 0xE0]));
     let mut d = Ads1115::new(Mock::new(&tx), Address::Gnd, CFG);
     assert_eq!(d.start(Channel::Diff01), Err(Error::NotInitialized));
-    assert_eq!(d.read(), Err(Error::NothingPending));
+    assert_eq!(d.read(), Err(Error::ResyncRequired));
     d.init().unwrap();
+    assert_eq!(d.resync(), Ok(true));
+    assert_eq!(d.read(), Err(Error::NothingPending));
     let t = d.start(Channel::Diff01).unwrap();
     assert_eq!(d.start(Channel::Diff23), Err(Error::Busy(t)));
     assert_eq!(d.abandon(), Some(t));
@@ -121,6 +126,7 @@ fn uncertain_start_requires_abandon_then_resync() {
     ]);
     let mut d = Ads1115::new(Mock::new(&tx), Address::Gnd, CFG);
     d.init().unwrap();
+    assert_eq!(d.resync(), Ok(true));
 
     assert!(matches!(d.start(Channel::Diff01), Err(Error::I2c(_))));
     let a = d.unsynchronized().unwrap();
@@ -165,10 +171,34 @@ fn abandoned_pending_conversion_requires_resync() {
     ]);
     let mut d = Ads1115::new(Mock::new(&tx), Address::Gnd, CFG);
     d.init().unwrap();
+    assert_eq!(d.resync(), Ok(true));
     let t = d.start(Channel::Diff01).unwrap();
     assert_eq!(d.abandon(), Some(t));
     assert_eq!(d.start(Channel::Diff01), Err(Error::ResyncRequired));
     assert_eq!(d.resync(), Ok(true));
     assert_eq!(d.start(Channel::Diff01).unwrap().seq, 1);
+    d.release().done();
+}
+
+/// Contre-revue PR #8, P1 : driver recréé pendant une conversion. Le premier
+/// déclenchement doit attendre que la puce soit au repos.
+#[test]
+fn first_start_waits_for_idle_device() {
+    let tx = [
+        T::write(A, vec![0x02, 0x00, 0x00]),
+        T::write(A, vec![0x03, 0x80, 0x00]),
+        // Conversion A d'une instance précédente encore en cours (OS = 0).
+        T::write_read(A, vec![0x01], vec![0x05, 0x83]),
+        T::write_read(A, vec![0x01], vec![0x85, 0x83]),
+        T::write(A, vec![0x01, 0xB7, 0xE0]),
+    ];
+    let mut d = Ads1115::new(Mock::new(&tx), Address::Gnd, CFG);
+    assert!(d.resync_required());
+    d.init().unwrap();
+    assert_eq!(d.start(Channel::Diff23), Err(Error::ResyncRequired));
+    assert_eq!(d.resync(), Ok(false));
+    assert_eq!(d.start(Channel::Diff23), Err(Error::ResyncRequired));
+    assert_eq!(d.resync(), Ok(true));
+    assert_eq!(d.start(Channel::Diff23).unwrap().seq, 0);
     d.release().done();
 }

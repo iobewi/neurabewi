@@ -34,6 +34,11 @@
 //! Entre les deux, [`Ads1115::start`] et [`Ads1115::read`] répondent
 //! [`Error::ResyncRequired`] : l'ordre des appels ne peut pas être inversé.
 //!
+//! **Démarrage.** À la création du driver, l'état de la puce est inconnu
+//! (driver recréé, redémarrage du MCU pendant une conversion) : le driver
+//! démarre en attente de resynchronisation, et le premier déclenchement exige
+//! lui aussi un [`Ads1115::resync`] qui confirme la puce au repos.
+//!
 //! Canaux, pleine échelle et cadence sont choisis par l'intégration ;
 //! [`Config::default`] reprend les valeurs de mise sous tension de la puce.
 
@@ -302,14 +307,15 @@ pub struct Ads1115<I2C> {
 }
 
 impl<I2C: I2c> Ads1115<I2C> {
-    /// Crée le driver, sans accès au bus.
+    /// Crée le driver, sans accès au bus. L'état de la puce étant inconnu,
+    /// le premier déclenchement exige un [`Self::resync`] réussi.
     pub const fn new(i2c: I2C, address: Address, config: Config) -> Self {
         Self {
             i2c,
             address: address as u8,
             config,
             initialized: false,
-            slot: Slot::Idle,
+            slot: Slot::Resync,
             next_seq: 0,
         }
     }
@@ -442,8 +448,8 @@ impl<I2C: I2c> Ads1115<I2C> {
     }
 
     /// Lit une fois le bit OS du registre de configuration et rend `true` si
-    /// la puce ne convertit pas. Après un [`Self::abandon`], une réponse
-    /// `true` rouvre les déclenchements ; sinon, réessayer plus tard (au
+    /// la puce ne convertit pas. Après la création du driver ou un
+    /// [`Self::abandon`], une réponse `true` rouvre les déclenchements ; sinon, réessayer plus tard (au
     /// moins une [`DataRate::nominal_conversion_us`] avec marge). Réservé à
     /// la reprise après défaut, pas à l'attente nominale d'une conversion.
     /// Sans effet sur une conversion en vol ou désynchronisée non abandonnée.
@@ -463,7 +469,8 @@ impl<I2C: I2c> Ads1115<I2C> {
         Ok(idle)
     }
 
-    /// `true` si un abandon attend une resynchronisation réussie.
+    /// `true` si une resynchronisation réussie est attendue (après création
+    /// du driver ou après un abandon).
     pub const fn resync_required(&self) -> bool {
         matches!(self.slot, Slot::Resync)
     }
