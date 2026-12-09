@@ -1,7 +1,7 @@
 # stepper-sim
 
 Host-only physical plant for NeuraBeWI, independent of neural-core and actuator hardware.
-No dependencies; all tests live outside the functional source.
+Uses the shared hardware crates; all tests live outside the functional source.
 
 ## Model
 
@@ -23,8 +23,8 @@ The future lab MUST enforce this separation at the controller interface.
 
 ## Qualification
 
-cargo test
-cargo test --release
+cargo test -p stepper-sim
+cargo test -p stepper-sim --release
 
 The illustrative parameters are not a calibrated NEMA17 model: resistance is inferred
 from 4.1 V / 1.5 A; all other electrical, mechanical, thermal and detent values are
@@ -38,3 +38,9 @@ supply dynamics, sensor noise, ADC/ADS1115 timing, NTC response, dry friction, b
 mechanical stops, spatial magnetic harmonics, saturation and physical calibration.
 No safety guarantee. Do not treat simulated limits as physical protection.
 The floating-point implementation must never enter neural-core or its ESP32-P4 firmware.
+
+## Hardware baseline
+
+The simulator is integrated with the workspace at f82dca611a147f8a4a78a9ff8f4eac0bae9cb509.
+The hardware module derives plant parameters from hw_stepper::StepperMotor and explicit environmental parameters. The old experimental parameters and ideal Q15 perceptions remain test fixtures, not the integration contract.
+The shared HR8833 Excitation contract is accepted for ideal averaged slow decay and Brake only; Coast and fast decay are explicitly rejected. INA240, differential RC/ADS1115, NTC and AS5600 conversion helpers reuse the hardware crates. These are instantaneous adapters, not yet a complete virtual acquisition chain. The lab must not use ideal truth or ideal Q15 fixtures as a substitute for the real sensor path. Next: switching/freewheel behavior, timed acquisition and fault propagation, then end-to-end equivalence.
