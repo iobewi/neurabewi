@@ -57,8 +57,7 @@ impl SarAdc {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let raw = scaled as u16;
         let reconstructed =
-            (u64::from(raw) * u64::from(self.full_scale_uv) + u64::from(max) / 2)
-                / u64::from(max);
+            (u64::from(raw) * u64::from(self.full_scale_uv) + u64::from(max) / 2) / u64::from(max);
         Ok(SarSample {
             raw,
             microvolts: u32::try_from(reconstructed).map_err(|_| SensorError::Input)?,
@@ -397,7 +396,11 @@ pub fn parent_raw_angle(angle_rad: f64) -> Result<u16, SensorError> {
         return Err(SensorError::Input);
     }
     let fraction = angle_rad.rem_euclid(std::f64::consts::TAU) / std::f64::consts::TAU;
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        clippy::cast_precision_loss
+    )]
     let raw = (fraction * hw_as5600::CODES_PER_REV as f64).floor() as u16;
     Ok(raw & 0x0fff)
 }

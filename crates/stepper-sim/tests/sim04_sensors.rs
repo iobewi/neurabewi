@@ -90,7 +90,11 @@ fn ina240_signed_current_and_analog_or_adc_saturation() {
         let s = channel.sample(current).unwrap();
         assert!(s.current.saturated);
         assert!(!s.adc.saturated);
-        near(f64::from(s.current.ua), current.signum() * 3_200_000.0, 810.0);
+        near(
+            f64::from(s.current.ua),
+            current.signum() * 3_200_000.0,
+            810.0,
+        );
     }
     let narrow = CurrentChannel {
         adc: SarAdc {
@@ -119,10 +123,14 @@ fn ads_differential_conversion_preserves_ticket_and_sign() {
         }
     }
     for (v, code) in [(-7.0, i16::MIN), (7.0, i16::MAX)] {
-        let s = PHASE.sample_differential(v, ticket(Channel::Diff01, Pga::Fsr1_024)).unwrap();
+        let s = PHASE
+            .sample_differential(v, ticket(Channel::Diff01, Pga::Fsr1_024))
+            .unwrap();
         assert_eq!(s.conversion.raw, code);
         assert!(s.conversion.saturated());
-        let wide = PHASE.sample_differential(v, ticket(Channel::Diff01, Pga::Fsr2_048)).unwrap();
+        let wide = PHASE
+            .sample_differential(v, ticket(Channel::Diff01, Pga::Fsr2_048))
+            .unwrap();
         assert!(!wide.conversion.saturated());
         near(f64::from(wide.phase_uv), v * 1e6, 185.0);
     }
@@ -136,7 +144,10 @@ fn ads_pin_limits_are_independent_of_differential_range() {
     assert_eq!(a.conversion.raw, 16_000);
     assert_eq!(a, b);
     assert_eq!(PHASE.sample_pins(3.5, 3.4, t), Err(SensorError::InputRange));
-    assert_eq!(PHASE.sample_pins(-0.1, 0.0, t), Err(SensorError::InputRange));
+    assert_eq!(
+        PHASE.sample_pins(-0.1, 0.0, t),
+        Err(SensorError::InputRange)
+    );
     assert_eq!(
         PHASE.sample_pins(0.1, 0.0, ticket(Channel::Single0, Pga::Fsr1_024)),
         Err(SensorError::Configuration)
@@ -150,7 +161,11 @@ fn rc_step_and_discharge_match_exact_exponential() {
     let mut node = RcNode::new(DIVIDER, 0.0).unwrap();
     for index in 1..=5 {
         node.advance(5.0, tau).unwrap();
-        near(node.output_v(), target * (1.0 - (-f64::from(index)).exp()), 1e-14);
+        near(
+            node.output_v(),
+            target * (1.0 - (-f64::from(index)).exp()),
+            1e-14,
+        );
     }
     let initial = node.output_v();
     node.advance(0.0, tau).unwrap();
@@ -179,7 +194,13 @@ fn unequal_rc_paths_convert_common_mode_into_differential_signal() {
     neg.advance(5.0, tau).unwrap();
     let expected = 5.0 * 10.0 / 57.0 * ((-1.0_f64 / 1.1).exp() - (-1.0_f64).exp());
     near(pos.output_v() - neg.output_v(), expected, 1e-14);
-    let s = PHASE.sample_pins(pos.output_v(), neg.output_v(), ticket(Channel::Diff01, Pga::Fsr1_024)).unwrap();
+    let s = PHASE
+        .sample_pins(
+            pos.output_v(),
+            neg.output_v(),
+            ticket(Channel::Diff01, Pga::Fsr1_024),
+        )
+        .unwrap();
     assert!(s.phase_uv > 100_000);
 }
 
@@ -193,19 +214,27 @@ fn dynamic_bus_sample_follows_regeneration_not_nominal_supply() {
         BridgeModel {
             drive_resistance_ohm: 0.2,
             brake_resistance_ohm: 0.15,
-            diodes: Diodes { forward_drop_v: 0.5 },
+            diodes: Diodes {
+                forward_drop_v: 0.5,
+            },
         },
         BusModel {
             capacitance_f: 0.001,
             initial_voltage_v: 4.1,
             source: Source::Isolated,
         },
-    ).unwrap();
-    let channel = BusChannel { divider: DIVIDER, adc: ADC };
-    m.step_static(Drive::Forward, Drive::Brake, Load::default(), 0.001).unwrap();
+    )
+    .unwrap();
+    let channel = BusChannel {
+        divider: DIVIDER,
+        adc: ADC,
+    };
+    m.step_static(Drive::Forward, Drive::Brake, Load::default(), 0.001)
+        .unwrap();
     let before = m.observe();
     let b = channel.sample(&before).unwrap();
-    m.step_static(Drive::Coast, Drive::Brake, Load::default(), 0.001).unwrap();
+    m.step_static(Drive::Coast, Drive::Brake, Load::default(), 0.001)
+        .unwrap();
     let after = m.observe();
     let a = channel.sample(&after).unwrap();
     assert!(a.bus_uv > b.bus_uv);
@@ -220,12 +249,27 @@ fn dynamic_bus_sample_follows_regeneration_not_nominal_supply() {
 fn ntc_beta_and_table_conversion_with_rail_faults() {
     // Independent rounded beta-3950 reference points, not a measured table.
     let points = [
-        Point { ohm: 33_621, centi_c: 0 },
-        Point { ohm: 10_000, centi_c: 2500 },
-        Point { ohm: 3588, centi_c: 5000 },
-        Point { ohm: 1270, centi_c: 8000 },
+        Point {
+            ohm: 33_621,
+            centi_c: 0,
+        },
+        Point {
+            ohm: 10_000,
+            centi_c: 2500,
+        },
+        Point {
+            ohm: 3588,
+            centi_c: 5000,
+        },
+        Point {
+            ohm: 1270,
+            centi_c: 8000,
+        },
     ];
-    let model = NtcModel { r25_ohm: 10_000, beta_k: 3950 };
+    let model = NtcModel {
+        r25_ohm: 10_000,
+        beta_k: 3950,
+    };
     assert_eq!(model.resistance(25.0).unwrap(), 10_000);
     assert_eq!(model.resistance(50.0).unwrap(), 3588);
     assert_eq!(model.resistance(-273.15), Err(SensorError::Input));
@@ -248,9 +292,21 @@ fn ntc_beta_and_table_conversion_with_rail_faults() {
         };
         assert!((t - 2500).abs() <= 3);
         assert!(channel.sample_resistance(0).unwrap().temperature.is_err());
-        assert!(channel.sample_resistance(u32::MAX).unwrap().temperature.is_err());
-        assert_eq!(channel.sample_resistance(500).unwrap().temperature, Ok(Temperature::AboveRange));
-        assert_eq!(channel.sample_resistance(100_000).unwrap().temperature, Ok(Temperature::BelowRange));
+        assert!(
+            channel
+                .sample_resistance(u32::MAX)
+                .unwrap()
+                .temperature
+                .is_err()
+        );
+        assert_eq!(
+            channel.sample_resistance(500).unwrap().temperature,
+            Ok(Temperature::AboveRange)
+        );
+        assert_eq!(
+            channel.sample_resistance(100_000).unwrap().temperature,
+            Ok(Temperature::BelowRange)
+        );
     }
 }
 
@@ -263,7 +319,13 @@ fn parent_encoder_wrap_and_tracking_use_shared_contract() {
     assert_eq!(parent_raw_angle(angle(-1.0)).unwrap(), 4095);
     assert_eq!(parent_raw_angle(std::f64::consts::PI).unwrap(), 2048);
     let mut tracker = AngleTracker::new(32);
-    for (code, position) in [(4094.0, 4094), (4095.0, 4095), (4096.0, 4096), (4098.0, 4098), (4095.0, 4095)] {
+    for (code, position) in [
+        (4094.0, 4094),
+        (4095.0, 4095),
+        (4096.0, 4096),
+        (4098.0, 4098),
+        (4095.0, 4095),
+    ] {
         let s = tracker.update(parent_raw_angle(angle(code)).unwrap());
         assert_eq!(s.position, Some(position));
         assert!(s.plausible);
