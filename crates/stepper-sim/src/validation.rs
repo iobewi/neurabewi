@@ -122,9 +122,10 @@ fn index(records: &[Record]) -> Result<BTreeMap<(Channel, u32), &Record>, Compar
         {
             return Err(CompareError::Malformed);
         }
-        if previous.get(&record.channel).is_some_and(|(seq, time)| {
-            record.sequence <= *seq || record.start_ns < *time
-        }) {
+        if previous
+            .get(&record.channel)
+            .is_some_and(|(seq, time)| record.sequence <= *seq || record.start_ns < *time)
+        {
             return Err(CompareError::Sequence);
         }
         previous.insert(record.channel, (record.sequence, record.start_ns));
@@ -146,8 +147,12 @@ pub fn compare(
     simulated: &[Record],
     limits: &BTreeMap<Channel, Limits>,
 ) -> Result<BTreeMap<Channel, Metrics>, CompareError> {
-    if measured.is_empty() || simulated.is_empty() || limits.is_empty()
-        || limits.values().any(|l| !l.rms.is_finite() || l.rms < 0.0 || l.min_valid == 0)
+    if measured.is_empty()
+        || simulated.is_empty()
+        || limits.is_empty()
+        || limits
+            .values()
+            .any(|l| !l.rms.is_finite() || l.rms < 0.0 || l.min_valid == 0)
     {
         return Err(CompareError::Configuration);
     }
@@ -164,7 +169,9 @@ pub fn compare(
         let predicted = simulated.get(&key).ok_or(CompareError::Coverage)?;
         let acc = accumulators.entry(key.0).or_default();
         acc.matched += 1;
-        acc.max_time_ns = acc.max_time_ns.max(actual.start_ns.abs_diff(predicted.start_ns))
+        acc.max_time_ns = acc
+            .max_time_ns
+            .max(actual.start_ns.abs_diff(predicted.start_ns))
             .max(actual.ready_ns.abs_diff(predicted.ready_ns))
             .max(actual.available_ns.abs_diff(predicted.available_ns));
         if actual.validity != predicted.validity {
@@ -181,21 +188,27 @@ pub fn compare(
     if !accumulators.keys().eq(limits.keys()) {
         return Err(CompareError::Coverage);
     }
-    Ok(accumulators.into_iter().map(|(channel, a)| {
-        let l = limits[&channel];
-        let count = a.valid.max(1) as f64;
-        let rms = (a.squares / count).sqrt();
-        let metrics = Metrics {
-            matched: a.matched,
-            valid: a.valid,
-            validity_mismatches: a.validity_mismatches,
-            max_abs: a.max_abs,
-            bias: a.sum / count,
-            rms,
-            max_time_ns: a.max_time_ns,
-            pass: a.valid >= l.min_valid && a.validity_mismatches == 0
-                && a.max_abs <= l.max_abs && rms <= l.rms && a.max_time_ns <= l.time_ns,
-        };
-        (channel, metrics)
-    }).collect())
+    Ok(accumulators
+        .into_iter()
+        .map(|(channel, a)| {
+            let l = limits[&channel];
+            let count = a.valid.max(1) as f64;
+            let rms = (a.squares / count).sqrt();
+            let metrics = Metrics {
+                matched: a.matched,
+                valid: a.valid,
+                validity_mismatches: a.validity_mismatches,
+                max_abs: a.max_abs,
+                bias: a.sum / count,
+                rms,
+                max_time_ns: a.max_time_ns,
+                pass: a.valid >= l.min_valid
+                    && a.validity_mismatches == 0
+                    && a.max_abs <= l.max_abs
+                    && rms <= l.rms
+                    && a.max_time_ns <= l.time_ns,
+            };
+            (channel, metrics)
+        })
+        .collect())
 }
