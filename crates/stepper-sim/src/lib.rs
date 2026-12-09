@@ -9,8 +9,6 @@ mod mechanical;
 pub mod sensors;
 mod thermal;
 
-use std::f64::consts::TAU;
-
 /// Physical constants of the simulated two-phase plant, in SI units.
 #[derive(Clone, Copy, Debug)]
 pub struct Parameters {
@@ -126,6 +124,12 @@ pub struct State {
     pub velocity_rad_s: f64,
     /// Winding temperature, in °C.
     pub temperature_c: f64,
+    /// Electromagnetic torque at this instant, in N·m.
+    pub torque_nm: f64,
+    /// Phase A back EMF at this instant, in volt.
+    pub back_emf_a_v: f64,
+    /// Phase B back EMF at this instant, in volt.
+    pub back_emf_b_v: f64,
 }
 
 /// Plant construction and integration errors.
@@ -174,6 +178,9 @@ impl Motor {
                 angle_rad: initial_angle_rad,
                 velocity_rad_s: 0.0,
                 temperature_c: params.ambient_c,
+                torque_nm: 0.0,
+                back_emf_a_v: 0.0,
+                back_emf_b_v: 0.0,
             },
         })
     }
@@ -219,47 +226,77 @@ impl Motor {
         let mut s = self.state;
         s.voltage_a = electrical::voltage(drive.a, p.supply_v);
         s.voltage_b = electrical::voltage(drive.b, p.supply_v);
+        let cycles = p.electrical_cycles_per_rev;
         for _ in 0..count {
-            let phi = (s.angle_rad.rem_euclid(TAU) * f64::from(p.electrical_cycles_per_rev))
-                .rem_euclid(TAU);
-            let (sin, cos) = phi.sin_cos();
             let resistance = thermal::resistance(&p, s.temperature_c);
             if !resistance.is_finite() || resistance <= 0.0 {
                 return Err(Error::NumericalFailure);
             }
-            let torque = p.torque_constant * (-s.current_a * sin + s.current_b * cos);
+            let phi = electrical::angle(s.angle_rad, cycles);
+            let start = electrical::Currents {
+                a: s.current_a,
+                b: s.current_b,
+            };
+            let torque = electrical::torque(p.torque_constant, start, phi);
             let heat = resistance * (s.current_a * s.current_a + s.current_b * s.current_b);
-            // Back EMF integrated exactly along phi + p * omega * t over the
-            // substep, speed and voltages held constant (SIM-01 review R1).
+            // Kick-drift-kick (velocity Verlet). One speed, `omega`, is held
+            // over the whole substep: the back EMF is integrated along
+            // phi + p * omega * t and the rotor drifts along the same path, so
+            // current, torque and position stay time-consistent (SIM-01 R1).
+            let omega = s.velocity_rad_s
+                + 0.5
+                    * h
+                    * mechanical::acceleration(
+                        &p,
+                        s.angle_rad,
+                        s.velocity_rad_s,
+                        load,
+                        torque,
+                        phi,
+                    );
             let currents = electrical::advance_rotating(
-                electrical::Currents {
-                    a: s.current_a,
-                    b: s.current_b,
-                },
+                start,
                 &electrical::Substep {
                     voltage_a: s.voltage_a,
                     voltage_b: s.voltage_b,
                     resistance,
                     inductance: p.inductance_h,
                     torque_constant: p.torque_constant,
-                    omega: s.velocity_rad_s,
-                    omega_e: s.velocity_rad_s * f64::from(p.electrical_cycles_per_rev),
+                    omega,
+                    omega_e: omega * f64::from(cycles),
                     phi,
                     h,
                 },
             );
-            let (ia, ib) = (currents.a, currents.b);
-            let velocity = mechanical::advance(&p, &s, load, torque, phi, h);
+            let angle = s.angle_rad + h * omega;
+            let phi_end = electrical::angle(angle, cycles);
+            let torque_end = electrical::torque(p.torque_constant, currents, phi_end);
+            let velocity = omega
+                + 0.5 * h * mechanical::acceleration(&p, angle, omega, load, torque_end, phi_end);
+            let (emf_a, emf_b) = electrical::back_emf(p.torque_constant, velocity, phi_end);
             let temperature = thermal::advance(&p, s.temperature_c, heat, h);
-            s.angle_rad += h * velocity;
+            s.angle_rad = angle;
             s.velocity_rad_s = velocity;
-            s.current_a = ia;
-            s.current_b = ib;
+            s.current_a = currents.a;
+            s.current_b = currents.b;
+            s.torque_nm = torque_end;
+            s.back_emf_a_v = emf_a;
+            s.back_emf_b_v = emf_b;
             s.temperature_c = temperature;
             s.time_s += h;
-            if ![s.angle_rad, velocity, ia, ib, temperature, s.time_s]
-                .iter()
-                .all(|v| v.is_finite())
+            if ![
+                s.angle_rad,
+                velocity,
+                currents.a,
+                currents.b,
+                torque_end,
+                emf_a,
+                emf_b,
+                temperature,
+                s.time_s,
+            ]
+            .iter()
+            .all(|v| v.is_finite())
             {
                 return Err(Error::NumericalFailure);
             }

@@ -9,8 +9,13 @@ Two-phase bipolar permanent-magnet equivalent with 50 electrical cycles/rev
 (200 full steps/rev). Phase fluxes are proportional to cos(p*theta), sin(p*theta).
 Back EMF: eA = -Kt*w*sin(phi), eB = Kt*w*cos(phi).
 Torque: Kt*(-iA*sin(phi)+iB*cos(phi)); electrical/mechanical coupling is reciprocal.
-Each phase integrates RL under frozen EMF and temperature over each substep.
-Mechanical integration is semi-implicit Euler; thermal model is one lumped node
+Each substep is a kick-drift-kick (velocity Verlet) step. One speed is held over
+the substep: the back EMF is integrated analytically along phi + p*w*t (closed
+form, exact for constant speed, voltage, R and L), and the rotor drifts along the
+same angle path; torque is evaluated at both ends. Temperature is frozen over
+the substep. State exposes the instantaneous torque and back EMF, which satisfy
+eA*iA + eB*iB = T*w. Host qualification: qualification/sim-01/RAPPORT.md.
+The thermal model is one lumped node
 with copper losses and ambient cooling. Gravity uses -m*g*l*sin(theta);
 parent torque is a separate external input. Arm inertia must be included in total inertia.
 
