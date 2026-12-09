@@ -21,7 +21,7 @@ pub struct Synapse {
     transmission: Signal,
     eligibility: i32,
     pre: Signal,
-    residual: i64,
+    residual: i128,
     config: Config,
 }
 
@@ -65,13 +65,13 @@ impl Synapse {
     /// Experimental three-factor rule. Positive modulation alone does not
     /// consolidate an unused connection. Inactivity releases consolidation.
     pub(crate) fn learn(&mut self, modulation: Signal) {
-        let denom = i64::from(ONE).pow(3);
-        let numerator = i64::from(self.eligibility) * i64::from(modulation)
-            * i64::from(self.config.learning_rate.min(ONE))
-            * i64::from(self.plasticity());
+        let denom = i128::from(ONE).pow(3);
+        let numerator = i128::from(self.eligibility) * i128::from(modulation)
+            * i128::from(self.config.learning_rate.min(ONE))
+            * i128::from(self.plasticity());
         let total = numerator + self.residual;
         let delta = total / denom;
-        let proposed = i64::from(self.weight) + delta;
+        let proposed = i64::from(self.weight) + delta as i64;
         self.weight = signal(proposed);
         self.residual = if proposed != i64::from(self.weight) { 0 } else { total % denom };
         let activity = i64::from(self.pre).abs();
