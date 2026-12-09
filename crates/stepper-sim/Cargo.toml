@@ -1,0 +1,10 @@
+[package]
+name = "stepper-sim"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Host-only deterministic two-phase stepper plant simulator"
+
+[dependencies]
+
+[workspace]
