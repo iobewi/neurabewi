@@ -1,10 +1,17 @@
 [package]
 name = "stepper-sim"
-version = "0.1.0"
-edition = "2021"
-license = "MIT"
 description = "Host-only deterministic two-phase stepper plant simulator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
 
 [dependencies]
-
-[workspace]
+hw-stepper = { path = "../hw-stepper" }
+hw-hr8833 = { path = "../hw-hr8833" }
+hw-ina240 = { path = "../hw-ina240" }
+hw-ads1115 = { path = "../hw-ads1115" }
+hw-rc-divider.workspace = true
+hw-ntc = { path = "../hw-ntc" }
+hw-as5600 = { path = "../hw-as5600" }
