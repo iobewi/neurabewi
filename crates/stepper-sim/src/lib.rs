@@ -139,7 +139,7 @@ pub struct State {
 pub enum Error {
     /// A parameter is non-finite, out of range, or the substep is too coarse.
     InvalidParameters,
-    /// The initial angle is not finite.
+    /// The initial angle is non-finite or outside the supported range.
     InvalidInitialAngle,
     /// The step duration or the load is invalid, or needs too many substeps.
     InvalidStep,
@@ -163,7 +163,7 @@ impl Motor {
     /// # Errors
     ///
     /// [`Error::InvalidParameters`] if `params` is invalid, and
-    /// [`Error::InvalidInitialAngle`] if the angle is not finite.
+    /// [`Error::InvalidInitialAngle`] if the angle is non-finite or outside ±10⁸ rad.
     pub fn new(params: Parameters, initial_angle_rad: f64) -> Result<Self, Error> {
         if !params.valid() {
             return Err(Error::InvalidParameters);

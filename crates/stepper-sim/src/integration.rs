@@ -8,7 +8,14 @@ const MAX_SCALE: f64 = 0.1;
 
 pub(crate) fn static_envelope(p: &Parameters) -> bool {
     let h = p.max_substep_s;
-    let coupling = p.torque_constant / (p.inertia_kg_m2 * p.inductance_h).sqrt();
+    // Reject unrepresentable intermediate products rather than treating an
+    // infinite denominator as a zero rate (or accepting a rounded subnormal).
+    let coupling_product = p.inertia_kg_m2 * p.inductance_h;
+    let thermal_product = p.thermal_capacity_j_k * p.thermal_resistance_k_w;
+    if !coupling_product.is_normal() || !thermal_product.is_normal() {
+        return false;
+    }
+    let coupling = p.torque_constant / coupling_product.sqrt();
     let detent = (4.0 * f64::from(p.electrical_cycles_per_rev) * p.detent_torque_nm
         / p.inertia_kg_m2)
         .sqrt();
@@ -16,7 +23,7 @@ pub(crate) fn static_envelope(p: &Parameters) -> bool {
         p.viscous_nm_s / p.inertia_kg_m2,
         coupling,
         detent,
-        1.0 / (p.thermal_capacity_j_k * p.thermal_resistance_k_w),
+        1.0 / thermal_product,
     ];
     rates
         .iter()
@@ -108,6 +115,12 @@ pub(crate) fn advance(p: &Parameters, mut s: State, load: Load, h: f64) -> Resul
     let k4 = plant.derivative(shifted(x, k3, h))?;
     let next: Vector =
         std::array::from_fn(|i| x[i] + (h / 6.0) * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
+    // A nonzero net angular increment must not vanish in the unwrapped
+    // representation. Reject instead of silently freezing a moving rotor.
+    let angular_increment = (h / 6.0) * (k1[2] + 2.0 * k2[2] + 2.0 * k3[2] + k4[2]);
+    if angular_increment != 0.0 && next[2] == x[2] {
+        return Err(Error::NumericalFailure);
+    }
     // Validate the final state as well as the four stage states.
     plant.derivative(next)?;
     let [ia, ib, angle, omega, temperature] = next;

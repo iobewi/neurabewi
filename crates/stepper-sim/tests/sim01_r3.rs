@@ -161,3 +161,57 @@ fn same_grid_partition_is_reproducible() {
     assert!((a.observe().current_b - b.observe().current_b).abs() < 1e-12);
     assert!((a.observe().velocity_rad_s - b.observe().velocity_rad_s).abs() < 1e-12);
 }
+
+#[test]
+fn rejects_audit_coupling_product_overflow() {
+    let mut p = Parameters::experimental();
+    p.inertia_kg_m2 = 1e155;
+    p.inductance_h = 1e155;
+    p.torque_constant = 1e160;
+    p.resistance_ohm = 1.0;
+    p.electrical_cycles_per_rev = 1;
+    p.detent_torque_nm = 0.0;
+    p.viscous_nm_s = 0.0;
+    p.max_substep_s = 100e-6;
+    assert!(matches!(Motor::new(p, 0.0), Err(Error::InvalidParameters)));
+}
+
+#[test]
+fn rejects_unrepresentable_static_products() {
+    for (a, b) in [(1e155, 1e155), (1e-160, 1e-160)] {
+        let mut p = Parameters::experimental();
+        p.thermal_capacity_j_k = a;
+        p.thermal_resistance_k_w = b;
+        assert!(matches!(Motor::new(p, 0.0), Err(Error::InvalidParameters)));
+        let mut p = Parameters::experimental();
+        p.inertia_kg_m2 = a;
+        p.inductance_h = b;
+        p.resistance_ohm = b;
+        assert!(matches!(Motor::new(p, 0.0), Err(Error::InvalidParameters)));
+    }
+}
+
+#[test]
+fn lost_angular_increment_rejects_transactionally() {
+    let mut p = Parameters::experimental();
+    p.max_substep_s = 1e-6;
+    p.detent_torque_nm = 0.0;
+    p.viscous_nm_s = 0.0;
+    p.torque_constant = 1e-12;
+    let mut m = Motor::new(p, 99_999_999.0).unwrap();
+    let before = m.observe();
+    let load = Load {
+        parent_torque_nm: 0.005,
+        gravity_nm: 0.0,
+    };
+    assert_eq!(
+        m.step(Drive::default(), load, 1e-6),
+        Err(Error::NumericalFailure)
+    );
+    assert_eq!(m.observe().time_s.to_bits(), before.time_s.to_bits());
+    assert_eq!(m.observe().angle_rad.to_bits(), before.angle_rad.to_bits());
+    assert_eq!(
+        m.observe().velocity_rad_s.to_bits(),
+        before.velocity_rad_s.to_bits()
+    );
+}

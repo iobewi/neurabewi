@@ -9,12 +9,13 @@ Two-phase bipolar permanent-magnet equivalent with 50 electrical cycles/rev
 (200 full steps/rev). Phase fluxes are proportional to cos(p*theta), sin(p*theta).
 Back EMF: eA = -Kt*w*sin(phi), eB = Kt*w*cos(phi).
 Torque: Kt*(-iA*sin(phi)+iB*cos(phi)); electrical/mechanical coupling is reciprocal.
-Each substep is a kick-drift-kick (velocity Verlet) step. One speed is held over
-the substep: the back EMF is integrated analytically along phi + p*w*t (closed
-form, exact for constant speed, voltage, R and L), and the rotor drifts along the
-same angle path; torque is evaluated at both ends. Temperature is frozen over
-the substep. State exposes the instantaneous torque and back EMF, which satisfy
-eA*iA + eB*iB = T*w. Host qualification: qualification/sim-01/RAPPORT.md.
+Each substep uses classical RK4 on the five coupled states (iA, iB, theta,
+omega, temperature). Each stage evaluates resistance, electrical derivatives,
+torque, acceleration and copper heating at the same intermediate state.
+State exposes instantaneous torque and back EMF satisfying eA*iA + eB*iB = T*w.
+The stationary RL response is approximate, not analytically exact; the
+historical numerical tolerances remain unchanged.
+See qualification/sim-01/RAPPORT-C5.md for the C5.1 qualification.
 The thermal model is one lumped node
 with copper losses and ambient cooling. Gravity uses -m*g*l*sin(theta);
 parent torque is a separate external input. Arm inertia must be included in total inertia.
@@ -36,6 +37,22 @@ from 4.1 V / 1.5 A; all other electrical, mechanical, thermal and detent values 
 candidate values. 4.1 V is a candidate ideal DC bus, not a measured bench voltage.
 No physical validation has been performed. Substep convergence must be qualified
 over operating envelopes, including high speed and stiff mechanical loads.
+
+## Numerical envelope
+
+The default maximum substep is 10 µs. Local characteristic rates times the
+substep must not exceed 0.1: electrical, viscous, electromechanical, detent,
+gravity, electrical angular speed, magnetic stiffness and thermal rates.
+For 50 electrical cycles/rev, the speed guard alone gives 200 rad/s at 10 µs;
+other guards may be more restrictive. Static coupling and thermal products
+must be normal finite floating-point values; extreme parameters that cannot
+be represented reliably are rejected at construction.
+The unwrapped angle is limited to ±10^8 rad; a nonzero net angular increment
+that rounds away is rejected transactionally. This is not a guarantee of
+arbitrary-angle precision. Use realistic starting angles and durations.
+These are conservative local numerical guards, not a proof of global
+stability or a physical safety limit. A rejected step leaves the state intact.
+
 Determinism is expected on identical builds/platforms, not bit-identical across libm implementations.
 
 Missing: actual HR8833 bridge truth table, decay/coast modes, switching/current limiting,
