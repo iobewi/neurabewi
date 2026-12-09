@@ -64,7 +64,7 @@ fn quarter_period(amplitude: f64, frequency: f64) -> f64 {
     let mut a = 1.0;
     let mut b = (amplitude * 0.5).cos();
     for _ in 0..12 {
-        let next_a = (a + b) * 0.5;
+        let next_a = f64::midpoint(a, b);
         b = (a * b).sqrt();
         a = next_a;
     }
@@ -163,13 +163,34 @@ fn passive_and_active_equilibria_are_distinct() {
     assert!(active.observe().temperature_c > passive.observe().temperature_c);
     // A transverse parent perturbation produces motion in both cases.
     let perturbation = Load { parent_torque_nm: 0.001, ..load };
-    coast(&mut passive, perturbation, 0.001);
+    // Sample at 10 ms: a substantial fraction of the energized system's
+    // natural period, rather than the almost purely inertial first millisecond.
+    coast(&mut passive, perturbation, 0.01);
     bridge::step_static_with_diodes(
-        &mut active, Drive::Forward, Drive::Coast, perturbation, 0.001, DIODES,
-    ).unwrap();
-    assert!(passive.observe().angle_rad > 0.0);
-    assert!(active.observe().angle_rad > 0.0);
-    assert!(active.observe().angle_rad < passive.observe().angle_rad);
+        &mut active,
+        Drive::Forward,
+        Drive::Coast,
+        perturbation,
+        0.01,
+        DIODES,
+    )
+    .unwrap();
+    let passive_angle = passive.observe().angle_rad;
+    let active_angle = active.observe().angle_rad;
+    // Small-angle independent references: J*theta'' + k*theta = torque.
+    // The passive case has gravity stiffness only. The energized case adds
+    // Kt*p*I, with I approximately constant at this small displacement.
+    let response = |stiffness: f64| {
+        perturbation.parent_torque_nm / stiffness
+            * (1.0 - (0.01 * (stiffness / p.inertia_kg_m2).sqrt()).cos())
+    };
+    let active_stiffness = gravity
+        + p.torque_constant * f64::from(p.electrical_cycles_per_rev)
+            * (p.supply_v / p.resistance_ohm);
+    near(passive_angle, response(gravity), 1e-6);
+    near(active_angle, response(active_stiffness), 1e-5);
+    assert!(active_angle > 0.0);
+    assert!(active_angle < 0.7 * passive_angle);
 }
 
 #[test]
