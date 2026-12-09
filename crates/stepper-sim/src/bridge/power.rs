@@ -117,6 +117,8 @@ pub struct Energy {
 /// Privileged observation, not a child-network sensor interface.
 #[derive(Clone, Copy, Debug)]
 pub struct PoweredState {
+    /// Carcass temperature when the optional two-node network is enabled.
+    pub case_temperature_c: Option<f64>,
     /// Coupled motor state at the same simulated instant.
     pub motor: State,
     /// Actual common bus voltage, in volts.
@@ -212,6 +214,7 @@ struct Model {
     motor: Parameters,
     bridge: BridgeModel,
     bus: BusModel,
+    case: Option<crate::autonomous::CaseThermal>,
 }
 
 impl Model {
@@ -277,7 +280,32 @@ impl Model {
         paths: [Path; 2],
         h: f64,
     ) -> Result<PoweredState, Error> {
-        let x = integration::rk4(pack(s), h, |x| self.derivative(x, load, paths, h))?;
+        let (x, case_temperature_c) = if let Some(case) = self.case {
+            let initial = s.case_temperature_c.ok_or(Error::NumericalFailure)?;
+            let original = pack(s);
+            let mut extended = [0.0; 13];
+            extended[..12].copy_from_slice(&original);
+            extended[12] = initial;
+            let result = integration::rk4(extended, h, |x| {
+                let mut electrical = [0.0; 12];
+                electrical.copy_from_slice(&x[..12]);
+                let mut dx = self.derivative(electrical, load, paths, h)?;
+                let (correction, case_rate) = case.derivatives(self.motor, x[4], x[12])?;
+                dx[4] += correction;
+                if !dx[4].is_finite() {
+                    return Err(Error::NumericalFailure);
+                }
+                let mut out = [0.0; 13];
+                out[..12].copy_from_slice(&dx);
+                out[12] = case_rate;
+                Ok(out)
+            })?;
+            let mut electrical = [0.0; 12];
+            electrical.copy_from_slice(&result[..12]);
+            (electrical, Some(result[12]))
+        } else {
+            (integration::rk4(pack(s), h, |x| self.derivative(x, load, paths, h))?, None)
+        };
         let [
             ia,
             ib,
@@ -299,6 +327,7 @@ impl Model {
             self.boundaries(paths, voltage)?,
         )?;
         Ok(PoweredState {
+            case_temperature_c,
             motor,
             bus_voltage_v: voltage,
             energy: Energy {
@@ -468,13 +497,32 @@ impl PoweredMotor {
                 motor: params,
                 bridge,
                 bus,
+                case: None,
             },
             state: PoweredState {
+                case_temperature_c: None,
                 motor: motor.observe(),
                 bus_voltage_v: bus.initial_voltage_v,
                 energy: Energy::default(),
             },
         })
+    }
+
+    /// Enable the two-node thermal network at construction time.
+    /// The original winding thermal resistance is interpreted as copper-to-case.
+    ///
+    /// # Errors
+    /// Invalid thermal configuration or a plant that has already advanced.
+    pub fn with_case_thermal(mut self, case: crate::autonomous::CaseThermal) -> Result<Self, Error> {
+        if self.state.motor.time_s.to_bits() != 0.0_f64.to_bits()
+            || self.model.motor.ambient_c <= -273.15
+            || !case.valid(self.model.motor)
+        {
+            return Err(Error::InvalidParameters);
+        }
+        self.model.case = Some(case);
+        self.state.case_temperature_c = Some(self.model.motor.ambient_c);
+        Ok(self)
     }
 
     /// Privileged motor, bus voltage and integrated work observation.
@@ -528,6 +576,13 @@ impl PoweredMotor {
             &mut |a, b, paths, duration| {
                 segments.push(TerminalSegment {
                     duration,
+                    floating_emf: std::array::from_fn(|i| {
+                        if matches!(paths[i], Path::Open) && floating_common_v[i].is_none() {
+                            Some(f64::midpoint(phase(a, i).1, phase(b, i).1))
+                        } else {
+                            None
+                        }
+                    }),
                     start: terminal_pairs(plant, a, paths, brake_rail, floating_common_v),
                     end: terminal_pairs(plant, b, paths, brake_rail, floating_common_v),
                 });
@@ -576,6 +631,7 @@ impl PoweredMotor {
 /// Fixed-path segment of the accepted physical trajectory.
 pub(crate) struct TerminalSegment {
     pub(crate) duration: f64,
+    pub(crate) floating_emf: [Option<f64>; 2],
     pub(crate) start: [Option<[f64; 2]>; 2],
     pub(crate) end: [Option<[f64; 2]>; 2],
 }
