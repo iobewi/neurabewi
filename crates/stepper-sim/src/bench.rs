@@ -113,7 +113,8 @@ pub struct BenchConfig<'a> {
 pub struct Environment {
     /// Floating common-mode voltages for A/B, if established by the experiment.
     pub floating_common_v: [Option<f64>; 2],
-    /// Motor surface temperature, if established independently of winding truth.
+    /// Explicit surface temperature override. Otherwise use the optional
+    /// coupled carcass model; without either, the observation is unavailable.
     pub surface_c: Option<f64>,
 }
 
@@ -667,6 +668,7 @@ impl<'a> Bench<'a> {
         if apertures[3] == Some(now) {
             let value = environment
                 .surface_c
+                .or(truth.case_temperature_c)
                 .ok_or(TimingError::Unavailable)
                 .and_then(|t| self.config.temperature.sample(t).map_err(Into::into));
             self.temperature

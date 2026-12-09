@@ -279,6 +279,7 @@ pub struct AdsTiming {
     nodes: [RcNode; 4],
     channels: [PhaseVoltage; 2],
     known: [bool; 2],
+    autonomous_floating: bool,
     next_seq: u32,
     slot: Slot,
 }
@@ -292,9 +293,26 @@ impl AdsTiming {
             nodes,
             channels,
             known: [true; 2],
+            autonomous_floating: false,
             next_seq: 0,
             slot: Slot::Idle,
         }
+    }
+
+    /// Enable autonomous floating winding measurement using the actual
+    /// divider resistances and capacitor states. Both capacitors in each
+    /// phase must be nonzero. Existing external-input API is unchanged.
+    ///
+    /// # Errors
+    /// Unknown capacitor history, zero capacitance or non-idle converter.
+    pub fn with_floating_dividers(mut self) -> Result<Self, TimingError> {
+        if !self.is_idle() || !self.known.iter().all(|v| *v)
+            || self.nodes.iter().any(|n| n.divider().c_pf == 0)
+        {
+            return Err(TimingError::Configuration);
+        }
+        self.autonomous_floating = true;
+        Ok(self)
     }
 
     /// Current acquisition time.
@@ -392,7 +410,7 @@ impl AdsTiming {
                 Slot::Converting(w) => end.min(w.ready),
                 _ => end,
             };
-            pending.integrate_pins(terminal_v, seconds(stop - pending.now))?;
+            pending.integrate_pins(terminal_v, [None; 2], seconds(stop - pending.now))?;
             if let Some(event) = pending.finish_interval(stop) {
                 alert = Some(event);
             }
@@ -428,7 +446,8 @@ impl AdsTiming {
                     .zip(segment.end[i])
                     .map(|(a, b)| [f64::midpoint(a[0], b[0]), f64::midpoint(a[1], b[1])])
             });
-            pending.integrate_pins(pins, segment.duration * (total / sum))?;
+            let floating = if pending.autonomous_floating { segment.floating_emf } else { [None; 2] };
+            pending.integrate_pins(pins, floating, segment.duration * (total / sum))?;
         }
         let alert = pending.finish_interval(end);
         *self = pending;
@@ -438,6 +457,7 @@ impl AdsTiming {
     fn integrate_pins(
         &mut self,
         terminal_v: [Option<[f64; 2]>; 2],
+        floating_emf: [Option<f64>; 2],
         dt_s: f64,
     ) -> Result<(), TimingError> {
         let nodes = &mut self.nodes;
@@ -455,6 +475,14 @@ impl AdsTiming {
                         let index = 2 * phase + i;
                         means[index] = nodes[index].advance_mean(pin, dt_s)?;
                     }
+                }
+            } else if let Some(emf) = floating_emf[phase] {
+                if known[phase] {
+                    let first = 2 * phase;
+                    let mut pair = [nodes[first], nodes[first + 1]];
+                    let mean = super::physical::advance_floating(&mut pair, emf, dt_s)?;
+                    nodes[first..first + 2].copy_from_slice(&pair);
+                    means[first..first + 2].copy_from_slice(&mean);
                 }
             } else {
                 known[phase] = false;
@@ -528,6 +556,9 @@ impl AdsTiming {
         let phase = phase_index(channel)?;
         if !matches!(self.slot, Slot::Idle) {
             return Err(TimingError::Busy);
+        }
+        if self.autonomous_floating && nodes.iter().any(|node| node.divider().c_pf == 0) {
+            return Err(TimingError::Configuration);
         }
         self.nodes[2 * phase..2 * phase + 2].copy_from_slice(&nodes);
         self.known[phase] = true;

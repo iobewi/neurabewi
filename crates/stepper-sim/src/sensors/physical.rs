@@ -145,6 +145,12 @@ impl RcNode {
         })
     }
 
+    /// Physical divider components used by the virtual circuit.
+    #[must_use]
+    pub const fn divider(self) -> RcDivider {
+        self.divider
+    }
+
     /// Present capacitor voltage, in volts.
     #[must_use]
     pub fn output_v(self) -> f64 {
@@ -423,4 +429,74 @@ pub fn parent_raw_angle(angle_rad: f64) -> Result<u16, SensorError> {
     )]
     let raw = (fraction * hw_as5600::CODES_PER_REV as f64).floor() as u16;
     Ok(raw & 0x0fff)
+}
+
+/// Advance the two measurement capacitors for a floating winding with a
+/// prescribed differential EMF. The winding is an ideal floating voltage
+/// source for this high-impedance sensing approximation. The sum of the
+/// two currents into the divider high resistors is exactly zero.
+///
+/// Both capacitors must be nonzero. No input clamp or loading feedback
+/// into the motor model is implied. Returns the interval mean at each pin.
+///
+/// # Errors
+/// Invalid components, nonfinite quantities or an excessive integration step.
+pub fn advance_floating(
+    nodes: &mut [RcNode; 2],
+    emf_v: f64,
+    dt_s: f64,
+) -> Result<[f64; 2], SensorError> {
+    let [a, b] = nodes.map(RcNode::divider);
+    let ra = f64::from(a.r_high_ohm);
+    let rb = f64::from(b.r_high_ohm);
+    let ga = 1.0 / f64::from(a.r_low_ohm);
+    let gb = 1.0 / f64::from(b.r_low_ohm);
+    let ca = f64::from(a.c_pf) * 1e-12;
+    let cb = f64::from(b.c_pf) * 1e-12;
+    let g = 1.0 / (ra + rb);
+    let rate = ((2.0 * g + ga) / ca).max((2.0 * g + gb) / cb);
+    if !emf_v.is_finite() || !dt_s.is_finite() || dt_s <= 0.0
+        || !rate.is_finite() || dt_s * rate > 0.1
+    {
+        return Err(SensorError::Input);
+    }
+    let initial = [nodes[0].output_v, nodes[1].output_v, 0.0, 0.0];
+    // Integrate the capacitor equations and their normalized aperture mean.
+    // Using normalized time avoids dividing tiny voltage integrals by dt.
+    let result = crate::integration::rk4(initial, 1.0, |x| {
+        let i = (emf_v - x[0] + x[1]) * g;
+        let dx = [
+            dt_s * (i - ga * x[0]) / ca,
+            dt_s * (-i - gb * x[1]) / cb,
+            x[0],
+            x[1],
+        ];
+        if x.iter().chain(dx.iter()).all(|v| v.is_finite()) {
+            Ok(dx)
+        } else {
+            Err(crate::Error::NumericalFailure)
+        }
+    }).map_err(|_| SensorError::Input)?;
+    nodes[0].output_v = result[0];
+    nodes[1].output_v = result[1];
+    Ok([result[2], result[3]])
+}
+
+/// Floating winding terminal potentials from the instantaneous capacitor
+/// voltages and Kirchhoff's current law at the ideal floating source.
+///
+/// # Errors
+/// Nonfinite differential EMF or unrepresentable result.
+pub fn floating_terminals(nodes: [RcNode; 2], emf_v: f64) -> Result<[f64; 2], SensorError> {
+    let ra = f64::from(nodes[0].divider.r_high_ohm);
+    let rb = f64::from(nodes[1].divider.r_high_ohm);
+    let va = nodes[0].output_v;
+    let vb = nodes[1].output_v;
+    let i = (emf_v - va + vb) / (ra + rb);
+    let pins = [va + ra * i, vb - rb * i];
+    if pins.iter().all(|v| v.is_finite()) {
+        Ok(pins)
+    } else {
+        Err(SensorError::Input)
+    }
 }
