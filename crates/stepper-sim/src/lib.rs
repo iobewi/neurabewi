@@ -11,6 +11,7 @@ mod integration;
 mod mechanical;
 pub mod sensors;
 mod thermal;
+pub mod validation;
 
 /// Physical constants of the simulated two-phase plant, in SI units.
 #[derive(Clone, Copy, Debug)]
