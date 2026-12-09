@@ -22,8 +22,17 @@ fn viscous_response_matches_closed_form_and_converges() {
         let mut m = Motor::new(p, 0.0).unwrap();
         let torque = 0.01;
         let t = 0.005;
-        m.step(Drive::default(), Load { parent_torque_nm: torque, gravity_nm: 0.0 }, t).unwrap();
-        let expected = torque / p.viscous_nm_s * (1.0 - (-p.viscous_nm_s * t / p.inertia_kg_m2).exp());
+        m.step(
+            Drive::default(),
+            Load {
+                parent_torque_nm: torque,
+                gravity_nm: 0.0,
+            },
+            t,
+        )
+        .unwrap();
+        let expected =
+            torque / p.viscous_nm_s * (1.0 - (-p.viscous_nm_s * t / p.inertia_kg_m2).exp());
         let error = (m.observe().velocity_rad_s - expected).abs();
         assert!(error < 1e-6);
         errors.push(error);
@@ -35,14 +44,27 @@ fn viscous_response_matches_closed_form_and_converges() {
             previous = velocity;
         }
     }
-    assert!(errors[1] < errors[0] / 8.0 && errors[2] < errors[1] / 8.0, "{errors:?}");
+    assert!(
+        errors[1] < errors[0] / 8.0 && errors[2] < errors[1] / 8.0,
+        "{errors:?}"
+    );
 }
 
 #[test]
 fn excessive_gravity_rejects_transactionally() {
     let mut m = Motor::new(Parameters::experimental(), 0.1).unwrap();
     let before = m.observe();
-    assert_eq!(m.step(Drive::default(), Load { gravity_nm: 1e6, parent_torque_nm: 0.0 }, 10e-6), Err(Error::UnstableStep));
+    assert_eq!(
+        m.step(
+            Drive::default(),
+            Load {
+                gravity_nm: 1e6,
+                parent_torque_nm: 0.0
+            },
+            10e-6
+        ),
+        Err(Error::UnstableStep)
+    );
     assert_eq!(m.observe().time_s.to_bits(), before.time_s.to_bits());
     assert_eq!(m.observe().angle_rad.to_bits(), before.angle_rad.to_bits());
     assert_eq!(m.observe().current_a.to_bits(), before.current_a.to_bits());
@@ -55,7 +77,9 @@ fn thermal_reference(p: Parameters, t: f64) -> f64 {
     let cool = 1.0 / (p.thermal_capacity_j_k * p.thermal_resistance_k_w);
     let convolution = |a: f64| ((-a * t).exp() - (-cool * t).exp()) / (cool - a);
     let power = (0.5 * p.supply_v).powi(2) / p.resistance_ohm;
-    p.ambient_c + power / p.thermal_capacity_j_k * (convolution(0.0) - 2.0 * convolution(rate) + convolution(2.0 * rate))
+    p.ambient_c
+        + power / p.thermal_capacity_j_k
+            * (convolution(0.0) - 2.0 * convolution(rate) + convolution(2.0 * rate))
 }
 
 #[test]
@@ -68,7 +92,8 @@ fn thermal_transient_matches_analytic_convolution() {
         p.thermal_capacity_j_k = 0.1;
         p.thermal_resistance_k_w = 2.0;
         let mut m = Motor::new(p, 0.0).unwrap();
-        m.step(Drive { a: 16384, b: 0 }, Load::default(), 0.005).unwrap();
+        m.step(Drive { a: 16384, b: 0 }, Load::default(), 0.005)
+            .unwrap();
         let error = (m.observe().temperature_c - thermal_reference(p, 0.005)).abs();
         assert!(error < 1e-8);
         errors.push(error);
@@ -78,7 +103,10 @@ fn thermal_transient_matches_analytic_convolution() {
 
 #[test]
 fn reject_unresolvable_initial_angle() {
-    assert!(matches!(Motor::new(Parameters::experimental(), 1e16), Err(Error::InvalidInitialAngle)));
+    assert!(matches!(
+        Motor::new(Parameters::experimental(), 1e16),
+        Err(Error::InvalidInitialAngle)
+    ));
 }
 
 #[test]
@@ -87,7 +115,10 @@ fn passive_full_plant_energy_balance() {
     p.thermal_capacity_j_k = 0.1;
     p.thermal_resistance_k_w = 2.0;
     let gravity = 0.01;
-    let load = Load { gravity_nm: gravity, parent_torque_nm: 0.0 };
+    let load = Load {
+        gravity_nm: gravity,
+        parent_torque_nm: 0.0,
+    };
     let mut m = Motor::new(p, 0.01).unwrap();
     m.step(Drive { a: 8192, b: 16384 }, load, 0.005).unwrap();
     let energy = |s: stepper_sim::State| {
@@ -95,10 +126,14 @@ fn passive_full_plant_energy_balance() {
         0.5 * p.inductance_h * (s.current_a.powi(2) + s.current_b.powi(2))
             + 0.5 * p.inertia_kg_m2 * s.velocity_rad_s.powi(2)
             + gravity * (1.0 - s.angle_rad.cos())
-            + p.detent_torque_nm / (4.0 * f64::from(p.electrical_cycles_per_rev)) * (1.0 - (4.0 * phi).cos())
+            + p.detent_torque_nm / (4.0 * f64::from(p.electrical_cycles_per_rev))
+                * (1.0 - (4.0 * phi).cos())
             + p.thermal_capacity_j_k * (s.temperature_c - p.ambient_c)
     };
-    let losses = |s: stepper_sim::State| p.viscous_nm_s * s.velocity_rad_s.powi(2) + (s.temperature_c - p.ambient_c) / p.thermal_resistance_k_w;
+    let losses = |s: stepper_sim::State| {
+        p.viscous_nm_s * s.velocity_rad_s.powi(2)
+            + (s.temperature_c - p.ambient_c) / p.thermal_resistance_k_w
+    };
     let initial = energy(m.observe());
     let mut dissipated = 0.0;
     let h = 10e-6;

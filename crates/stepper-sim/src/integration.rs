@@ -10,14 +10,17 @@ pub(crate) fn static_envelope(p: &Parameters) -> bool {
     let h = p.max_substep_s;
     let coupling = p.torque_constant / (p.inertia_kg_m2 * p.inductance_h).sqrt();
     let detent = (4.0 * f64::from(p.electrical_cycles_per_rev) * p.detent_torque_nm
-        / p.inertia_kg_m2).sqrt();
+        / p.inertia_kg_m2)
+        .sqrt();
     let rates = [
         p.viscous_nm_s / p.inertia_kg_m2,
         coupling,
         detent,
         1.0 / (p.thermal_capacity_j_k * p.thermal_resistance_k_w),
     ];
-    rates.iter().all(|rate| (*rate * h).is_finite() && *rate * h <= MAX_SCALE)
+    rates
+        .iter()
+        .all(|rate| (*rate * h).is_finite() && *rate * h <= MAX_SCALE)
 }
 
 type Vector = [f64; 5];
@@ -53,11 +56,18 @@ impl Plant<'_> {
             p.resistance_ohm * p.copper_temp_coefficient * current * current
                 / p.thermal_capacity_j_k,
         ];
-        if rates.iter().any(|rate| !(*rate * self.h).is_finite() || *rate * self.h > MAX_SCALE) {
+        if rates
+            .iter()
+            .any(|rate| !(*rate * self.h).is_finite() || *rate * self.h > MAX_SCALE)
+        {
             return Err(Error::UnstableStep);
         }
         let phi = electrical::angle(angle, p.electrical_cycles_per_rev);
-        let torque = electrical::torque(p.torque_constant, electrical::Currents { a: ia, b: ib }, phi);
+        let torque = electrical::torque(
+            p.torque_constant,
+            electrical::Currents { a: ia, b: ib },
+            phi,
+        );
         let (ea, eb) = electrical::back_emf(p.torque_constant, omega, phi);
         let dx = [
             electrical::derivative(ia, self.va, ea, r, p.inductance_h),
@@ -78,13 +88,26 @@ fn shifted(x: Vector, k: Vector, h: f64) -> Vector {
 }
 
 pub(crate) fn advance(p: &Parameters, mut s: State, load: Load, h: f64) -> Result<State, Error> {
-    let plant = Plant { p, load, va: s.voltage_a, vb: s.voltage_b, h };
-    let x = [s.current_a, s.current_b, s.angle_rad, s.velocity_rad_s, s.temperature_c];
+    let plant = Plant {
+        p,
+        load,
+        va: s.voltage_a,
+        vb: s.voltage_b,
+        h,
+    };
+    let x = [
+        s.current_a,
+        s.current_b,
+        s.angle_rad,
+        s.velocity_rad_s,
+        s.temperature_c,
+    ];
     let k1 = plant.derivative(x)?;
     let k2 = plant.derivative(shifted(x, k1, h * 0.5))?;
     let k3 = plant.derivative(shifted(x, k2, h * 0.5))?;
     let k4 = plant.derivative(shifted(x, k3, h))?;
-    let next: Vector = std::array::from_fn(|i| x[i] + (h / 6.0) * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
+    let next: Vector =
+        std::array::from_fn(|i| x[i] + (h / 6.0) * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
     // Validate the final state as well as the four stage states.
     plant.derivative(next)?;
     let [ia, ib, angle, omega, temperature] = next;
@@ -94,9 +117,16 @@ pub(crate) fn advance(p: &Parameters, mut s: State, load: Load, h: f64) -> Resul
     s.angle_rad = angle;
     s.velocity_rad_s = omega;
     s.temperature_c = temperature;
-    s.torque_nm = electrical::torque(p.torque_constant, electrical::Currents { a: ia, b: ib }, phi);
+    s.torque_nm = electrical::torque(
+        p.torque_constant,
+        electrical::Currents { a: ia, b: ib },
+        phi,
+    );
     (s.back_emf_a_v, s.back_emf_b_v) = electrical::back_emf(p.torque_constant, omega, phi);
-    if ![s.torque_nm, s.back_emf_a_v, s.back_emf_b_v].iter().all(|v| v.is_finite()) {
+    if ![s.torque_nm, s.back_emf_a_v, s.back_emf_b_v]
+        .iter()
+        .all(|v| v.is_finite())
+    {
         return Err(Error::NumericalFailure);
     }
     Ok(s)
