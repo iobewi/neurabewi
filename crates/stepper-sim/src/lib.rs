@@ -3,6 +3,7 @@
 //! No commutation policy, position controller, reward or learning is provided.
 //! Ground truth is reserved for the parent and experimental observer.
 
+pub mod bench;
 pub mod bridge;
 mod electrical;
 pub mod hardware;
