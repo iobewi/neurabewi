@@ -3,6 +3,9 @@
 //! Uses the shared driver duty contract, not the legacy signed Q15 adapter.
 
 mod coast;
+mod power;
+
+pub use power::{BridgeModel, BusModel, Energy, PoweredMotor, PoweredState, Source};
 
 use crate::{Error, Load, Motor};
 pub use coast::Diodes;
@@ -112,14 +115,40 @@ fn period_impl(
     if !period_s.is_finite() || period_s <= 0.0 {
         return Err(Error::InvalidStep);
     }
-    let (a1, a2) = a.duties();
-    let (b1, b2) = b.duties();
-    let mut edges = [0, a1.0, a2.0, b1.0, b2.0, u16::MAX];
-    edges.sort_unstable();
     let mut pending = Motor {
         params: motor.params,
         state: motor.state,
     };
+    for_intervals(a, b, period_s, |ma, mb, dt| {
+        if let Some(model) = diodes {
+            step_static_with_diodes(&mut pending, ma, mb, load, dt, model)
+        } else {
+            step_static(&mut pending, ma, mb, load, dt)
+        }
+    })?;
+    let end_time = motor.state.time_s + period_s;
+    if !end_time.is_finite() || end_time <= motor.state.time_s {
+        return Err(Error::NumericalFailure);
+    }
+    pending.state.time_s = end_time;
+    motor.state = pending.state;
+    Ok(())
+}
+
+// One PWM scheduler for ideal and powered bridges.
+fn for_intervals(
+    a: Excitation,
+    b: Excitation,
+    period_s: f64,
+    mut step: impl FnMut(Drive, Drive, f64) -> Result<(), Error>,
+) -> Result<(), Error> {
+    if !period_s.is_finite() || period_s <= 0.0 {
+        return Err(Error::InvalidStep);
+    }
+    let (a1, a2) = a.duties();
+    let (b1, b2) = b.duties();
+    let mut edges = [0, a1.0, a2.0, b1.0, b2.0, u16::MAX];
+    edges.sort_unstable();
     for edge in edges.windows(2) {
         let start = edge[0];
         let end = edge[1];
@@ -129,17 +158,7 @@ fn period_impl(
         let ma = decode(start < a1.0, start < a2.0);
         let mb = decode(start < b1.0, start < b2.0);
         let dt = period_s * (f64::from(end - start) / f64::from(u16::MAX));
-        if let Some(model) = diodes {
-            step_static_with_diodes(&mut pending, ma, mb, load, dt, model)?;
-        } else {
-            step_static(&mut pending, ma, mb, load, dt)?;
-        }
+        step(ma, mb, dt)?;
     }
-    let end_time = motor.state.time_s + period_s;
-    if !end_time.is_finite() || end_time <= motor.state.time_s {
-        return Err(Error::NumericalFailure);
-    }
-    pending.state.time_s = end_time;
-    motor.state = pending.state;
     Ok(())
 }

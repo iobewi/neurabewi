@@ -25,19 +25,21 @@ impl Diodes {
 }
 
 #[derive(Clone, Copy)]
-enum Path {
-    Driven(f64),
+pub(super) enum Path {
+    Forward,
+    Reverse,
+    Brake,
     Positive,
     Negative,
     Open,
 }
 
 impl Path {
-    fn select(mode: Drive, current: f64, emf: f64, supply: f64, clamp: f64) -> Self {
+    pub(super) fn select(mode: Drive, current: f64, emf: f64, clamp: f64) -> Self {
         match mode {
-            Drive::Forward => Self::Driven(supply),
-            Drive::Reverse => Self::Driven(-supply),
-            Drive::Brake => Self::Driven(0.0),
+            Drive::Forward => Self::Forward,
+            Drive::Reverse => Self::Reverse,
+            Drive::Brake => Self::Brake,
             Drive::Coast => Self::at_coast(current, emf, clamp),
         }
     }
@@ -52,28 +54,30 @@ impl Path {
         }
     }
 
-    fn boundary(self, clamp: f64) -> Boundary {
+    fn boundary(self, supply: f64, clamp: f64) -> Boundary {
         match self {
-            Self::Driven(v) => Boundary::Fixed(v),
+            Self::Forward => Boundary::Fixed(supply),
+            Self::Reverse => Boundary::Fixed(-supply),
+            Self::Brake => Boundary::Fixed(0.0),
             Self::Positive => Boundary::Fixed(-clamp),
             Self::Negative => Boundary::Fixed(clamp),
             Self::Open => Boundary::Open,
         }
     }
 
-    fn crossed(self, current: f64, emf: f64, clamp: f64) -> bool {
+    pub(super) fn crossed(self, current: f64, emf: f64, clamp: f64) -> bool {
         match self {
-            Self::Driven(_) => false,
+            Self::Forward | Self::Reverse | Self::Brake => false,
             Self::Positive => current < 0.0,
             Self::Negative => current > 0.0,
             Self::Open => emf.abs() > clamp,
         }
     }
 
-    fn after_event(self, emf: f64, clamp: f64) -> Self {
+    pub(super) fn after_event(self, emf: f64, clamp: f64) -> Self {
         match self {
             Self::Positive | Self::Negative | Self::Open => Self::at_coast(0.0, emf, clamp),
-            Self::Driven(v) => Self::Driven(v),
+            Self::Forward | Self::Reverse | Self::Brake => self,
         }
     }
 }
@@ -100,7 +104,7 @@ impl Segment<'_> {
             s,
             self.load,
             h,
-            self.paths.map(|path| path.boundary(self.clamp)),
+            self.paths.map(|path| path.boundary(self.p.supply_v, self.clamp)),
         )
     }
 
@@ -109,19 +113,39 @@ impl Segment<'_> {
         self.paths[index].crossed(current, emf, self.clamp)
     }
 
-    // Return the first known crossing, on the crossed side of the bracket.
-    fn event(&self, s: State, index: usize, mut lo: f64, mut hi: f64) -> Result<f64, Error> {
-        // Relative time resolution <= 2^-40 of the original bracket.
+}
+
+/// Shared event search for rigid and dynamic buses. The first crossed side
+/// is found by 40 bisections. Mid/end sampling retains the documented
+/// limitation for unbracketed grazing excursions.
+pub(super) fn scan_events<S: Copy>(
+    remaining: f64,
+    advance: impl Fn(f64) -> Result<S, Error>,
+    crossed: impl Fn(S, usize) -> bool,
+) -> Result<(S, [f64; 2]), Error> {
+    let half = remaining * 0.5;
+    let middle = advance(half)?;
+    let end = advance(remaining)?;
+    let mut events = [f64::INFINITY; 2];
+    for (i, event) in events.iter_mut().enumerate() {
+        let (mut lo, mut hi) = if crossed(middle, i) {
+            (0.0, half)
+        } else if crossed(end, i) {
+            (half, remaining)
+        } else {
+            continue;
+        };
         for _ in 0..40 {
             let mid = lo + (hi - lo) * 0.5;
-            if self.crossed(self.advance(s, mid)?, index) {
+            if crossed(advance(mid)?, i) {
                 hi = mid;
             } else {
                 lo = mid;
             }
         }
-        Ok(hi)
+        *event = hi;
     }
+    Ok((end, events))
 }
 
 fn refresh(p: &Parameters, s: &mut State, paths: [Path; 2], clamp: f64) {
@@ -134,12 +158,8 @@ fn refresh(p: &Parameters, s: &mut State, paths: [Path; 2], clamp: f64) {
         },
         phi,
     );
-    let voltage = |path: Path, emf: f64| match path.boundary(clamp) {
-        Boundary::Fixed(v) => v,
-        Boundary::Open => emf,
-    };
-    s.voltage_a = voltage(paths[0], s.back_emf_a_v);
-    s.voltage_b = voltage(paths[1], s.back_emf_b_v);
+    s.voltage_a = paths[0].boundary(p.supply_v, clamp).voltage(s.current_a, s.back_emf_a_v);
+    s.voltage_b = paths[1].boundary(p.supply_v, clamp).voltage(s.current_b, s.back_emf_b_v);
 }
 
 fn substep(
@@ -152,7 +172,7 @@ fn substep(
 ) -> Result<State, Error> {
     let mut paths = std::array::from_fn(|i| {
         let (current, emf) = phase(s, i);
-        Path::select(modes[i], current, emf, p.supply_v, clamp)
+        Path::select(modes[i], current, emf, clamp)
     });
     let mut remaining = h;
     // Bounded work and fail-closed if repeated switching prevents progress.
@@ -163,17 +183,11 @@ fn substep(
             paths,
             clamp,
         };
-        let half = remaining * 0.5;
-        let middle = segment.advance(s, half)?;
-        let end = segment.advance(s, remaining)?;
-        let mut events = [f64::INFINITY; 2];
-        for (i, event) in events.iter_mut().enumerate() {
-            if segment.crossed(middle, i) {
-                *event = segment.event(s, i, 0.0, half)?;
-            } else if segment.crossed(end, i) {
-                *event = segment.event(s, i, half, remaining)?;
-            }
-        }
+        let (end, events) = scan_events(
+            remaining,
+            |dt| segment.advance(s, dt),
+            |state, i| segment.crossed(state, i),
+        )?;
         let first = events[0].min(events[1]);
         if !first.is_finite() {
             return Ok(end);

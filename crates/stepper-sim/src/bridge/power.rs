@@ -1,0 +1,383 @@
+//! SIM-02c: coupled two-phase plant, conducting paths and a common DC link.
+//! All parameters are explicit; no device protection or calibration is implied.
+
+use super::coast::{Diodes, Path, scan_events};
+use super::for_intervals;
+use crate::integration::{self, Boundary};
+use crate::{Error, Load, Motor, Parameters, State};
+use hw_hr8833::{Drive, Excitation};
+
+/// Effective resistances of the complete logical bridge current paths.
+/// For paralleled physical bridges, use the equivalent path resistances.
+#[derive(Clone, Copy, Debug)]
+pub struct BridgeModel {
+    /// Total on-resistance of the driven path, in ohms.
+    pub drive_resistance_ohm: f64,
+    /// Total on-resistance of the shorting path, in ohms.
+    pub brake_resistance_ohm: f64,
+    /// Constant forward drop of one conducting body diode.
+    pub diodes: Diodes,
+}
+
+/// Electrical source connected to the bus capacitor.
+#[derive(Clone, Copy, Debug)]
+pub enum Source {
+    /// Charged capacitor with no external source or sink.
+    Isolated,
+    /// Ideal voltage source behind a series resistance.
+    Thevenin {
+        /// Open-circuit source voltage, in volts.
+        voltage_v: f64,
+        /// Positive source series resistance, in ohms.
+        resistance_ohm: f64,
+        /// Whether current may flow back into the source.
+        allow_reverse: bool,
+    },
+}
+
+impl Source {
+    fn current(self, bus_v: f64) -> f64 {
+        match self {
+            Self::Isolated => 0.0,
+            Self::Thevenin { voltage_v, resistance_ohm, allow_reverse } => {
+                let current = (voltage_v - bus_v) / resistance_ohm;
+                if allow_reverse { current } else { current.max(0.0) }
+            }
+        }
+    }
+
+    fn powers(self, current: f64) -> (f64, f64) {
+        match self {
+            Self::Isolated => (0.0, 0.0),
+            Self::Thevenin { voltage_v, resistance_ohm, .. } => {
+                (voltage_v * current, resistance_ohm * current * current)
+            }
+        }
+    }
+
+    fn valid(self, capacitance: f64, h: f64) -> bool {
+        match self {
+            Self::Isolated => true,
+            Self::Thevenin { voltage_v, resistance_ohm, .. } => {
+                let tau = resistance_ohm * capacitance;
+                voltage_v.is_finite()
+                    && voltage_v >= 0.0
+                    && resistance_ohm.is_finite()
+                    && resistance_ohm > 0.0
+                    && tau.is_normal()
+                    && h / tau <= 0.1
+            }
+        }
+    }
+}
+
+/// Common capacitive DC bus for both logical bridges.
+#[derive(Clone, Copy, Debug)]
+pub struct BusModel {
+    /// DC link capacitance, in farads.
+    pub capacitance_f: f64,
+    /// Initial charged bus voltage, in volts.
+    pub initial_voltage_v: f64,
+    /// Source/sink behavior.
+    pub source: Source,
+}
+
+/// Integrated electrical work since construction, in joules.
+/// Gross bus draw/return are summed per phase, not netted across phases.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Energy {
+    /// Signed work delivered by the ideal upstream source (negative when sinking).
+    pub source_work_j: f64,
+    /// Dissipation in the source series resistance.
+    pub source_loss_j: f64,
+    /// Dissipation in driven and braking MOSFET paths.
+    pub switch_loss_j: f64,
+    /// Dissipation in the two conducting body diodes.
+    pub diode_loss_j: f64,
+    /// Gross energy drawn from the common bus by both bridges.
+    pub bus_drawn_j: f64,
+    /// Gross energy returned to the common bus by both bridges.
+    pub bus_returned_j: f64,
+}
+
+/// Privileged observation, not a child-network sensor interface.
+#[derive(Clone, Copy, Debug)]
+pub struct PoweredState {
+    /// Coupled motor state at the same simulated instant.
+    pub motor: State,
+    /// Actual common bus voltage, in volts.
+    pub bus_voltage_v: f64,
+    /// Cumulative electrical energy accounting.
+    pub energy: Energy,
+}
+
+type Vector = [f64; 12];
+
+fn motor_vector(s: State) -> [f64; 5] {
+    [s.current_a, s.current_b, s.angle_rad, s.velocity_rad_s, s.temperature_c]
+}
+
+fn pack(s: PoweredState) -> Vector {
+    let [ia, ib, angle, omega, temperature] = motor_vector(s.motor);
+    let e = s.energy;
+    [ia, ib, angle, omega, temperature, s.bus_voltage_v, e.source_work_j,
+        e.source_loss_j, e.switch_loss_j, e.diode_loss_j, e.bus_drawn_j, e.bus_returned_j]
+}
+
+fn phase(s: PoweredState, index: usize) -> (f64, f64) {
+    if index == 0 {
+        (s.motor.current_a, s.motor.back_emf_a_v)
+    } else {
+        (s.motor.current_b, s.motor.back_emf_b_v)
+    }
+}
+
+impl Path {
+    fn powered_boundary(self, bridge: BridgeModel, bus_v: f64, clamp: f64) -> Boundary {
+        match self {
+            Self::Forward => Boundary::Series {
+                rail_v: bus_v,
+                resistance_ohm: bridge.drive_resistance_ohm,
+            },
+            Self::Reverse => Boundary::Series {
+                rail_v: -bus_v,
+                resistance_ohm: bridge.drive_resistance_ohm,
+            },
+            Self::Brake => Boundary::Series {
+                rail_v: 0.0,
+                resistance_ohm: bridge.brake_resistance_ohm,
+            },
+            Self::Positive => Boundary::Fixed(-clamp),
+            Self::Negative => Boundary::Fixed(clamp),
+            Self::Open => Boundary::Open,
+        }
+    }
+
+    // Bus current is positive when drawn. During event localization a fixed
+    // path is extrapolated smoothly; only the physical segment is committed.
+    fn powers(self, bridge: BridgeModel, current: f64) -> (f64, f64, f64) {
+        match self {
+            Self::Forward => (current, bridge.drive_resistance_ohm * current * current, 0.0),
+            Self::Reverse => (-current, bridge.drive_resistance_ohm * current * current, 0.0),
+            Self::Brake => (0.0, bridge.brake_resistance_ohm * current * current, 0.0),
+            Self::Positive => (-current, 0.0, 2.0 * bridge.diodes.forward_drop_v * current),
+            Self::Negative => (current, 0.0, -2.0 * bridge.diodes.forward_drop_v * current),
+            Self::Open => (0.0, 0.0, 0.0),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Model {
+    motor: Parameters,
+    bridge: BridgeModel,
+    bus: BusModel,
+}
+
+impl Model {
+    fn boundaries(self, paths: [Path; 2], voltage: f64) -> Result<[Boundary; 2], Error> {
+        if !voltage.is_finite() || voltage <= 0.0 {
+            return Err(Error::NumericalFailure);
+        }
+        let clamp = self.bridge.diodes.clamp(voltage).map_err(|_| Error::NumericalFailure)?;
+        Ok(paths.map(|path| path.powered_boundary(self.bridge, voltage, clamp)))
+    }
+
+    fn clamp(self, voltage: f64) -> f64 {
+        voltage + 2.0 * self.bridge.diodes.forward_drop_v
+    }
+
+    fn derivative(
+        self, x: Vector, load: Load, paths: [Path; 2], h: f64,
+    ) -> Result<Vector, Error> {
+        if !x.iter().all(|v| v.is_finite()) {
+            return Err(Error::NumericalFailure);
+        }
+        let [ia, ib, angle, omega, temperature, voltage, ..] = x;
+        let boundaries = self.boundaries(paths, voltage)?;
+        let [da, db, dangle, domega, dtemp] = integration::plant_derivative(
+            &self.motor, load, h, boundaries, [ia, ib, angle, omega, temperature],
+        )?;
+        let (ja, sa, la) = paths[0].powers(self.bridge, ia);
+        let (jb, sb, lb) = paths[1].powers(self.bridge, ib);
+        let source_current = self.bus.source.current(voltage);
+        let (source_work, source_loss) = self.bus.source.powers(source_current);
+        let drawn = voltage * (ja.max(0.0) + jb.max(0.0));
+        let returned = voltage * ((-ja).max(0.0) + (-jb).max(0.0));
+        let dx = [da, db, dangle, domega, dtemp,
+            (source_current - ja - jb) / self.bus.capacitance_f,
+            source_work, source_loss, sa + sb, la + lb, drawn, returned];
+        if !dx.iter().all(|v| v.is_finite()) {
+            return Err(Error::NumericalFailure);
+        }
+        Ok(dx)
+    }
+
+    fn advance(self, s: PoweredState, load: Load, paths: [Path; 2], h: f64) -> Result<PoweredState, Error> {
+        let x = integration::rk4(pack(s), h, |x| self.derivative(x, load, paths, h))?;
+        let [ia, ib, angle, omega, temperature, voltage, work, source_loss, switch_loss,
+            diode_loss, drawn, returned] = x;
+        let motor = integration::finish_state(
+            &self.motor, s.motor, [ia, ib, angle, omega, temperature],
+            self.boundaries(paths, voltage)?,
+        )?;
+        Ok(PoweredState {
+            motor,
+            bus_voltage_v: voltage,
+            energy: Energy {
+                source_work_j: work,
+                source_loss_j: source_loss,
+                switch_loss_j: switch_loss,
+                diode_loss_j: diode_loss,
+                bus_drawn_j: drawn,
+                bus_returned_j: returned,
+            },
+        })
+    }
+
+    fn substep(
+        self, mut s: PoweredState, load: Load, modes: [Drive; 2], h: f64,
+    ) -> Result<PoweredState, Error> {
+        let mut paths = std::array::from_fn(|i| {
+            let (current, emf) = phase(s, i);
+            Path::select(modes[i], current, emf, self.clamp(s.bus_voltage_v))
+        });
+        if !modes.contains(&Drive::Coast) {
+            return self.advance(s, load, paths, h);
+        }
+        let mut remaining = h;
+        for _ in 0..16 {
+            let advance = |dt| self.advance(s, load, paths, dt);
+            let crossed = |state: PoweredState, i: usize| {
+                let (current, emf) = phase(state, i);
+                paths[i].crossed(current, emf, self.clamp(state.bus_voltage_v))
+            };
+            let (end, events) = scan_events(remaining, advance, crossed)?;
+            let first = events[0].min(events[1]);
+            if !first.is_finite() {
+                return Ok(end);
+            }
+            let mut at = self.advance(s, load, paths, first)?;
+            for (i, event) in events.iter().enumerate() {
+                if *event - first <= remaining * 1e-12 {
+                    if i == 0 { at.motor.current_a = 0.0; }
+                    else { at.motor.current_b = 0.0; }
+                    paths[i] = paths[i].after_event(phase(at, i).1, self.clamp(at.bus_voltage_v));
+                }
+            }
+            at.motor = integration::finish_state(
+                &self.motor, at.motor, motor_vector(at.motor),
+                self.boundaries(paths, at.bus_voltage_v)?,
+            )?;
+            s = at;
+            remaining -= first;
+            if remaining <= 0.0 {
+                return Ok(s);
+            }
+        }
+        Err(Error::NumericalFailure)
+    }
+
+    fn step(
+        self, mut s: PoweredState, modes: [Drive; 2], load: Load, dt_s: f64,
+    ) -> Result<PoweredState, Error> {
+        if !dt_s.is_finite() || dt_s <= 0.0 || !load.parent_torque_nm.is_finite()
+            || !load.gravity_nm.is_finite() || load.gravity_nm < 0.0 {
+            return Err(Error::InvalidStep);
+        }
+        let count = (dt_s / self.motor.max_substep_s).ceil();
+        if !count.is_finite() || count > 100_000.0 {
+            return Err(Error::InvalidStep);
+        }
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let count = (count as u32).max(1);
+        let h = dt_s / f64::from(count);
+        let end_time = s.motor.time_s + dt_s;
+        if !end_time.is_finite() || end_time <= s.motor.time_s {
+            return Err(Error::NumericalFailure);
+        }
+        for _ in 0..count {
+            s = self.substep(s, load, modes, h)?;
+        }
+        s.motor.time_s = end_time;
+        Ok(s)
+    }
+}
+
+/// Motor with a dynamic common bus and explicit bridge conduction losses.
+/// The ideal SIM-01/SIM-02a/b APIs remain available independently.
+pub struct PoweredMotor {
+    model: Model,
+    state: PoweredState,
+}
+
+impl PoweredMotor {
+    /// Construct a motor at rest and initialize the common bus.
+    ///
+    /// # Errors
+    /// Invalid plant, bridge or bus parameters, or an unsupported numerical
+    /// envelope. Initial bus voltage must be strictly positive.
+    pub fn new(
+        params: Parameters, initial_angle_rad: f64, bridge: BridgeModel, bus: BusModel,
+    ) -> Result<Self, Error> {
+        let motor = Motor::new(params, initial_angle_rad)?;
+        let h = params.max_substep_s;
+        let lc = params.inductance_h * bus.capacitance_f;
+        let resistances = [bridge.drive_resistance_ohm, bridge.brake_resistance_ohm];
+        if !bus.capacitance_f.is_finite() || bus.capacitance_f <= 0.0
+            || !bus.initial_voltage_v.is_finite() || bus.initial_voltage_v <= 0.0
+            || !lc.is_normal() || h * 2.0_f64.sqrt() / lc.sqrt() > 0.1
+            || !bus.source.valid(bus.capacitance_f, h)
+            || !resistances.iter().all(|r| r.is_finite() && *r >= 0.0
+                && h * (params.resistance_ohm + r) / params.inductance_h <= 0.1)
+        {
+            return Err(Error::InvalidParameters);
+        }
+        bridge.diodes.clamp(bus.initial_voltage_v)?;
+        Ok(Self {
+            model: Model { motor: params, bridge, bus },
+            state: PoweredState {
+                motor: motor.observe(),
+                bus_voltage_v: bus.initial_voltage_v,
+                energy: Energy::default(),
+            },
+        })
+    }
+
+    /// Privileged motor, bus voltage and integrated work observation.
+    #[must_use]
+    pub fn observe(&self) -> PoweredState {
+        self.state
+    }
+
+    /// Advance both bridges for a constant command.
+    ///
+    /// # Errors
+    /// Invalid step, departure from the positive-voltage numerical envelope,
+    /// or event/integration failure. No motor, bus or ledger state is committed.
+    pub fn step_static(&mut self, a: Drive, b: Drive, load: Load, dt_s: f64) -> Result<(), Error> {
+        self.state = self.model.step(self.state, [a, b], load, dt_s)?;
+        Ok(())
+    }
+
+    /// Advance one synchronized edge-aligned PWM period transactionally.
+    ///
+    /// # Errors
+    /// Invalid period, load, or a numerical/event failure.
+    pub fn step_period(
+        &mut self, a: Excitation, b: Excitation, load: Load, period_s: f64,
+    ) -> Result<(), Error> {
+        let mut pending = self.state;
+        for_intervals(a, b, period_s, |ma, mb, dt| {
+            pending = self.model.step(pending, [ma, mb], load, dt)?;
+            Ok(())
+        })?;
+        let end = self.state.motor.time_s + period_s;
+        if !end.is_finite() || end <= self.state.motor.time_s {
+            return Err(Error::NumericalFailure);
+        }
+        pending.motor.time_s = end;
+        self.state = pending;
+        Ok(())
+    }
+}
