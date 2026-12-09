@@ -20,10 +20,18 @@ pub struct SensorScale {
 
 impl SensorScale {
     pub fn new(current_a: f64, voltage_v: f64, temperature_c: f64) -> Option<Self> {
-        if [current_a, voltage_v, temperature_c].iter().all(|v| v.is_finite() && *v > 0.0) {
-            Some(Self { current_full_scale_a: current_a, voltage_full_scale_v: voltage_v,
-                temperature_full_scale_c: temperature_c })
-        } else { None }
+        if [current_a, voltage_v, temperature_c]
+            .iter()
+            .all(|v| v.is_finite() && *v > 0.0)
+        {
+            Some(Self {
+                current_full_scale_a: current_a,
+                voltage_full_scale_v: voltage_v,
+                temperature_full_scale_c: temperature_c,
+            })
+        } else {
+            None
+        }
     }
 
     pub(crate) fn sample(&self, s: &State, supply: f64) -> Perception {
@@ -39,5 +47,7 @@ impl SensorScale {
 }
 
 fn quantize(value: f64, full_scale: f64) -> i16 {
-    (value / full_scale * 32768.0).round().clamp(-32768.0, 32767.0) as i16
+    (value / full_scale * 32768.0)
+        .round()
+        .clamp(-32768.0, 32767.0) as i16
 }

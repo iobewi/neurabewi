@@ -141,6 +141,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "stepper-sim"
+version = "0.1.0"
+dependencies = [
+ "hw-ads1115",
+ "hw-as5600",
+ "hw-hr8833",
+ "hw-ina240",
+ "hw-ntc",
+ "hw-rc-divider",
+ "hw-stepper",
+]
+
+[[package]]
 name = "syn"
 version = "2.0.119"
 source = "registry+https://github.com/rust-lang/crates.io-index"
