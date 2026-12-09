@@ -43,27 +43,29 @@ Les 3,8 V sont une consigne de [mise en service](../08-alimentations.md#bus-mote
 
 La [fiche du HR8833](https://datasheet.lcsc.com/lcsc/2504101957_Jiaxing-Heroic-Elec-Tech-HR8833MTE_C128666.pdf#page=4) recommande 2,7 à 12 V en application pas à pas et donne 12,8 V comme limite du composant. La tension retenue pour le banc doit garder une marge pour les pointes mesurées aux ponts.
 
-### Diviseur candidat
+### Diviseur et réglage de l'ADC
 
 ```mermaid
 flowchart TD
-  VM["Bus VM local"] -->|"47 kΩ"| N["Nœud de mesure"]
-  N --> ADC["Entrée ADC ESP32-P4"]
+  VM["Bus VM local"] -->|"33 kΩ"| N["Nœud de mesure"]
+  N --> ADC["ADC ESP32-P4, 12 dB"]
   N -->|"10 kΩ"| GND["Masse analogique"]
   N -->|"100 nF, près de l’ADC"| GND
 ```
 
-Le rapport nominal vaut 10/57. Pour reconstruire VM, on convertit le code ADC en tension calibrée, puis on applique le facteur nominal 5,7 ou le gain mesuré sur le banc.
+Les résistances de 33 kΩ et 10 kΩ sont spécifiées à ±1 %. Le rapport nominal vaut 10/43. Pour reconstruire VM, on convertit le code ADC en tension calibrée, puis on applique le facteur nominal 4,3 ou le gain mesuré sur le banc.
 
 | VM au point de mesure | Tension nominale à l'ADC |
 |---:|---:|
-| 3,3 V | 0,579 V |
-| 3,8 V | 0,667 V |
-| 5,0 V | 0,877 V |
-| 12,0 V (haut de la plage recommandée du HR8833) | 2,105 V |
-| 12,8 V (limite du HR8833) | 2,246 V |
+| 3,3 V | 0,767 V |
+| 3,8 V | 0,884 V |
+| 5,0 V | 1,163 V |
+| 12,0 V (haut de la plage recommandée du HR8833) | 2,791 V |
+| 12,8 V (limite du HR8833) | 2,977 V |
 
-Le filtre de 100 nF en parallèle sur les 10 kΩ donne une coupure d'environ 193 Hz et atteint 99 % d'un échelon en 3,8 ms. Le pont consomme environ 88 µA à 5 V. L'atténuation ADC doit couvrir la plage utile et la marge retenue pour les surtensions. La résistance de Thévenin de 8,25 kΩ et la cadence de conversion sont à vérifier ensemble sur la voie réelle.
+La voie VM utilise l'atténuation de 12 dB (ATTEN3). Sa plage de mesure calibrée publiée s'étend de 0 à 3,3 V. Avec les tolérances de ±1 %, l'entrée reçoit au plus environ 3,02 V à VM = 12,8 V en régime établi, hors effets de charge. Voir les [caractéristiques ADC d'Espressif](https://documentation.espressif.com/esp32-p4_datasheet_en.pdf).
+
+Le condensateur de 100 nF est placé en parallèle sur les 10 kΩ, près de l'ADC. Avec une résistance de Thévenin nominale de 7,67 kΩ, la coupure est d'environ 207 Hz et la réponse atteint 99 % d'un échelon en 3,53 ms. Le pont consomme environ 116 µA à 5 V. La cadence de conversion et l'effet de charge de l'ADC sont à vérifier sur la voie réelle.
 
 ### Validation sur le banc
 

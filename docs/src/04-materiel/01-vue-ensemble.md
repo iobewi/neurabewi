@@ -44,7 +44,7 @@ Les deux domaines d'alimentation partagent une référence de masse locale maît
 | HW-RH | Résistance 47 kΩ | 4 | Bras haut des diviseurs |
 | HW-RL | Résistance 10 kΩ | 4 | Bras bas des diviseurs |
 | HW-CF | Condensateur 100 nF | 4 | En parallèle sur chaque résistance 10 kΩ |
-| HW-VM | [Diviseur RC du bus VM](05-conditionnement/02-diviseurs-rc.md#tension-du-bus-vm) | 1 | Candidat 47 kΩ / 10 kΩ et 100 nF, vers l'ADC interne |
+| HW-VM | [Diviseur RC du bus VM](05-conditionnement/02-diviseurs-rc.md#tension-du-bus-vm) | 1 | 33 kΩ / 10 kΩ (±1 %) et 100 nF, vers l'ADC interne du P4 à 12 dB |
 | HW-ENC | AS5600 | 1 | Référence angulaire réservée au parent |
 | HW-MAG | Aimant diamétral et support | 1 | Montage coaxial à qualifier |
 | HW-NTC | Thermistance 10 kΩ | 1 | Température moteur ; courbe et montage à caractériser |
