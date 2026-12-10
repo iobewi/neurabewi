@@ -70,6 +70,28 @@ function channelStats(series,mode){
  }
  return {min:known?min:null,max:known?max:null,known,unknown};
 }
+// Keep temporal precision; reduce tick density only if measured labels
+// cannot fit. Endpoint labels are aligned inward, interior labels centered.
+function timeTicks(ctx,data,left,right){
+ const span=Math.max(1,data.end-data.start);
+ const digits=data.mode==="segments"?9:Math.min(9,Math.max(3,Math.ceil(-Math.log10(Math.max(1,span/4)/1e9))+1));
+ const label=t=>(t/1e9).toFixed(digits)+" s";
+ for(const divisions of [4,2,1]){
+  const ticks=Array.from({length:divisions+1},(_,i)=>{
+   const x=left+(right-left)*i/divisions;
+   const text=label(data.start+(data.end-data.start)*i/divisions);
+   const width=ctx.measureText(text).width;
+   const align=i===0?"left":i===divisions?"right":"center";
+   const a=align==="left"?x:align==="right"?x-width:x-width/2;
+   return {x,text,align,a,b:a+width};
+  });
+  if(ticks.every((t,i)=>t.a>=left-.01&&t.b<=right+.01&&(i===0||t.a>=ticks[i-1].b+8)))return ticks;
+ }
+ // Extremely narrow canvas: keep one exact label if it fits, rather
+ // than overlapping endpoints. The cursor still reports the full time.
+ const text=label(data.start);
+ return ctx.measureText(text).width<=right-left?[{x:left,text,align:"left"}]:[];
+}
 function plot(canvas,data,visible,large=false,unit=""){
  const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return null;
  const d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
@@ -83,7 +105,13 @@ function plot(canvas,data,visible,large=false,unit=""){
  const xp=t=>left+(right-left)*(t-data.start)/span,yp=v=>bottom-(bottom-top)*(v-lo)/(hi-lo);
  ctx.strokeStyle="#334155";ctx.fillStyle="#94a3b8";ctx.font="11px system-ui";
  for(let i=0;i<5;i++){const y=top+(bottom-top)*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();if(large)ctx.fillText(fmt(hi-(hi-lo)*i/4),2,y+4);}
- if(large){for(let i=0;i<=4;i++){const x=left+(right-left)*i/4;ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();const t=(data.start+(data.end-data.start)*i/4)/1e9;ctx.textAlign=i===4?"right":i===0?"left":"center";ctx.fillText(t.toFixed(data.mode==="segments"?9:Math.min(9,Math.max(3,Math.ceil(-Math.log10(Math.max(1,span/4)/1e9))+1)))+" s",x,h-12);}ctx.textAlign="left";ctx.fillText(unit,2,10);}
+ if(large){
+  for(const tick of timeTicks(ctx,data,left,right)){
+   ctx.beginPath();ctx.moveTo(tick.x,top);ctx.lineTo(tick.x,bottom);ctx.stroke();
+   ctx.textAlign=tick.align;ctx.fillText(tick.text,tick.x,h-12);
+  }
+  ctx.textAlign="left";ctx.fillText(unit,2,10);
+ }
  ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
  data.series.forEach((series,j)=>{
   if(!visible[j])return;ctx.strokeStyle=colors[j];ctx.fillStyle=colors[j];ctx.lineWidth=1.5;
