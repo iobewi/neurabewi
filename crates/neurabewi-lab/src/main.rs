@@ -23,6 +23,7 @@ use stepper_sim::{
     bench::{Bench, ChildCommand, Environment},
 };
 
+#[cfg(test)]
 const PERIOD_NS: u64 = 50_000;
 const HISTORY: usize = 2000;
 const SAMPLE_STRIDE: u64 = 200;
@@ -207,7 +208,7 @@ impl Session {
             completed += 1;
             self.record();
         }
-        self.factor = f64::from(completed) * 50e-6 / start.elapsed().as_secs_f64().max(1e-9);
+        self.factor = f64::from(completed) * (f64::from(self.configuration.period_ns) * 1e-9) / start.elapsed().as_secs_f64().max(1e-9);
     }
 }
 // The worker owns the plant. The published store is locked only to
@@ -296,6 +297,7 @@ struct Cursor {
 }
 #[derive(Serialize)]
 struct StateResponse {
+    period_ns: u32,
     generation: u64,
     running: bool,
     cycles: u64,
@@ -312,8 +314,9 @@ struct StateResponse {
 }
 fn state_json(p: &Published, cursor: &Cursor) -> StateResponse {
     let s = &p.state;
-    let oldest = p.samples[0].time_ns / PERIOD_NS;
-    let newest = p.samples.back().unwrap().time_ns / PERIOD_NS;
+    let period = u64::from(s.configuration.period_ns);
+    let oldest = p.samples[0].time_ns / period;
+    let newest = p.samples.back().unwrap().time_ns / period;
     let replace = cursor.generation != Some(s.generation)
         || cursor.after.is_none_or(|n| {
             n > newest || n % SAMPLE_STRIDE != 0 || n.saturating_add(SAMPLE_STRIDE) < oldest
@@ -322,9 +325,10 @@ fn state_json(p: &Published, cursor: &Cursor) -> StateResponse {
         p.samples.len().saturating_sub(200)
     } else {
         p.samples
-            .partition_point(|p| p.time_ns / PERIOD_NS <= cursor.after.unwrap())
+            .partition_point(|p| p.time_ns / period <= cursor.after.unwrap())
     };
     StateResponse {
+        period_ns: s.configuration.period_ns,
         generation: s.generation,
         running: s.running,
         cycles: s.cycles,
@@ -967,6 +971,33 @@ mod tests {
         );
         assert_eq!(generation, 2);
         assert_eq!(s.latest.unwrap().bus_v.to_bits(), 6.0_f64.to_bits());
+    }
+
+    #[test]
+    fn acquisition_configuration_changes_timebase() {
+        let c = profile::BenchProfile {
+            period_ns: 100_000,
+            adc_bits: 10,
+            ..profile::BenchProfile::default()
+        };
+        let mut s = Session::configured(c.clone()).unwrap();
+        s.running = true;
+        s.tick();
+        assert!(s.error.is_none());
+        assert_eq!(s.latest.unwrap().time_ns, s.cycles * 100_000);
+        let mut p = Published::new(&s);
+        p.update(&mut s, 0);
+        assert_eq!(state_json(&p, &Cursor::default()).period_ns, 100_000);
+        let invalid = profile::BenchProfile {
+            shunt_uohm: 0,
+            ..c.clone()
+        };
+        assert!(Session::configured(invalid).is_err());
+        let invalid = profile::BenchProfile {
+            period_ns: 1,
+            ..c
+        };
+        assert!(Session::configured(invalid).is_err());
     }
 
     #[test]
