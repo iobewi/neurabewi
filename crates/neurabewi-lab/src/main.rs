@@ -1,11 +1,11 @@
 //! Local virtual laboratory. No browser-side plant model.
 #![forbid(unsafe_code)]
-mod profile;
 mod collector;
+mod profile;
 
 use axum::{
     Json, Router,
-    extract::{State, Query},
+    extract::{Query, State},
     http::StatusCode,
     response::Html,
     routing::{get, post},
@@ -29,7 +29,7 @@ const PAGE_CYCLES: u64 = 128;
 const DETAIL_PAGE_CYCLES: u64 = 16;
 const BATCH: usize = 20;
 const QUEUE_CAPACITY: usize = 128;
-use tokio::sync::{mpsc, oneshot, Semaphore};
+use tokio::sync::{Semaphore, mpsc, oneshot};
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Mode {
@@ -152,7 +152,9 @@ impl Session {
         };
         self.latest = Some(sample);
         if self.cycles % SAMPLE_STRIDE == 0 {
-            if self.history.len() == HISTORY { self.history.pop_front(); }
+            if self.history.len() == HISTORY {
+                self.history.pop_front();
+            }
             self.history.push_back(sample);
         }
     }
@@ -171,7 +173,10 @@ impl Session {
                 parent_torque_nm: self.command.torque_mnm * 0.001,
                 gravity_nm: 0.001,
             };
-            let trace = match self.bench.run_cycle_observed(cmd, load, Environment::default()) {
+            let trace = match self
+                .bench
+                .run_cycle_observed(cmd, load, Environment::default())
+            {
                 Ok(trace) => trace,
                 Err(e) => {
                     self.error = Some(format!("{e:?}"));
@@ -216,25 +221,42 @@ struct Published {
 }
 fn capture(s: &Session, generation: u64) -> Snapshot {
     Snapshot {
-        generation, running: s.running, cycles: s.cycles, factor: s.factor,
-        error: s.error.clone(), command: s.command, latest: s.latest.unwrap(),
-        child: s.bench.child_frame(), parent: s.bench.parent_frame(), pins: s.bench.pin_stats(),
+        generation,
+        running: s.running,
+        cycles: s.cycles,
+        factor: s.factor,
+        error: s.error.clone(),
+        command: s.command,
+        latest: s.latest.unwrap(),
+        child: s.bench.child_frame(),
+        parent: s.bench.parent_frame(),
+        pins: s.bench.pin_stats(),
     }
 }
 impl Published {
     fn new(s: &Session) -> Self {
-        Self { state: capture(s, 0), samples: s.history.clone(), collector: collector::Collector::new() }
+        Self {
+            state: capture(s, 0),
+            samples: s.history.clone(),
+            collector: collector::Collector::new(),
+        }
     }
     fn update(&mut self, s: &mut Session, generation: u64) {
         if self.state.generation != generation {
             self.collector = collector::Collector::new();
             self.samples.clear();
         }
-        for (cycle, trace) in s.pending.drain(..) { self.collector.record(cycle, &trace); }
+        for (cycle, trace) in s.pending.drain(..) {
+            self.collector.record(cycle, &trace);
+        }
         let after = self.samples.back().map(|p| p.time_ns);
-        let start = s.history.partition_point(|p| after.is_some_and(|n| p.time_ns <= n));
+        let start = s
+            .history
+            .partition_point(|p| after.is_some_and(|n| p.time_ns <= n));
         for sample in s.history.iter().skip(start) {
-            if self.samples.len() == HISTORY { self.samples.pop_front(); }
+            if self.samples.len() == HISTORY {
+                self.samples.pop_front();
+            }
             self.samples.push_back(*sample);
         }
         self.state = capture(s, generation);
@@ -248,26 +270,48 @@ struct Cursor {
 }
 #[derive(Serialize)]
 struct StateResponse {
-    generation: u64, running: bool, cycles: u64, factor: f64,
-    error: Option<String>, command: Command,
-    samples: Vec<Sample>, latest: Sample, replace: bool,
+    generation: u64,
+    running: bool,
+    cycles: u64,
+    factor: f64,
+    error: Option<String>,
+    command: Command,
+    samples: Vec<Sample>,
+    latest: Sample,
+    replace: bool,
     next_after: u64,
-    child: String, parent: String, pins: String,
+    child: String,
+    parent: String,
+    pins: String,
 }
 fn state_json(p: &Published, cursor: &Cursor) -> StateResponse {
     let s = &p.state;
     let oldest = p.samples[0].time_ns / PERIOD_NS;
     let newest = p.samples.back().unwrap().time_ns / PERIOD_NS;
     let replace = cursor.generation != Some(s.generation)
-        || cursor.after.is_none_or(|n| n > newest || n % SAMPLE_STRIDE != 0 || n.saturating_add(SAMPLE_STRIDE) < oldest);
-    let start = if replace { p.samples.len().saturating_sub(200) } else {
-        p.samples.partition_point(|p| p.time_ns / PERIOD_NS <= cursor.after.unwrap())
+        || cursor.after.is_none_or(|n| {
+            n > newest || n % SAMPLE_STRIDE != 0 || n.saturating_add(SAMPLE_STRIDE) < oldest
+        });
+    let start = if replace {
+        p.samples.len().saturating_sub(200)
+    } else {
+        p.samples
+            .partition_point(|p| p.time_ns / PERIOD_NS <= cursor.after.unwrap())
     };
     StateResponse {
-        generation: s.generation, running: s.running, cycles: s.cycles, factor: s.factor,
-        error: s.error.clone(), command: s.command, samples: p.samples.iter().skip(start).copied().collect(),
-        latest: s.latest, replace, next_after: newest,
-        child: format!("{:#?}", s.child), parent: format!("{:#?}", s.parent), pins: format!("{:#?}", s.pins),
+        generation: s.generation,
+        running: s.running,
+        cycles: s.cycles,
+        factor: s.factor,
+        error: s.error.clone(),
+        command: s.command,
+        samples: p.samples.iter().skip(start).copied().collect(),
+        latest: s.latest,
+        replace,
+        next_after: newest,
+        child: format!("{:#?}", s.child),
+        parent: format!("{:#?}", s.parent),
+        pins: format!("{:#?}", s.pins),
     }
 }
 
@@ -355,16 +399,28 @@ fn worker(mut s: Session, mut rx: mpsc::Receiver<Request>, published: &Mutex<Pub
 }
 
 fn json_response(body: String) -> impl axum::response::IntoResponse {
-    ([(axum::http::header::CONTENT_TYPE, "application/json"),
-      (axum::http::header::CACHE_CONTROL, "no-store")], body)
+    (
+        [
+            (axum::http::header::CONTENT_TYPE, "application/json"),
+            (axum::http::header::CACHE_CONTROL, "no-store"),
+        ],
+        body,
+    )
 }
-async fn snapshot(State(s): State<Shared>, Query(cursor): Query<Cursor>) -> impl axum::response::IntoResponse {
+async fn snapshot(
+    State(s): State<Shared>,
+    Query(cursor): Query<Cursor>,
+) -> impl axum::response::IntoResponse {
     let response = state_json(&s.published.lock().unwrap(), &cursor);
     json_response(serde_json::to_string(&response).expect("serializable state"))
 }
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum Level { Fast, Long, Detail }
+enum Level {
+    Fast,
+    Long,
+    Detail,
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TraceQuery {
@@ -378,32 +434,69 @@ struct TraceQuery {
 }
 #[derive(Serialize)]
 struct TraceResponse<T> {
-    generation: u64, cycles: u64, replace: bool, gap: bool,
-    oldest_cycle: Option<u64>, next_after: u64, more: bool,
-    records: Vec<T>, partial: Option<collector::Bucket>,
+    generation: u64,
+    cycles: u64,
+    replace: bool,
+    gap: bool,
+    oldest_cycle: Option<u64>,
+    next_after: u64,
+    more: bool,
+    records: Vec<T>,
+    partial: Option<collector::Bucket>,
 }
-fn trace_page<T: Clone>(s: &Snapshot, query: &TraceQuery, records: &VecDeque<T>,
-    cycle: impl Fn(&T) -> u64, last_cycle: impl Fn(&T) -> u64,
-    partial: Option<&collector::Bucket>, stride: u64) -> TraceResponse<T> {
+fn trace_page<T: Clone>(
+    s: &Snapshot,
+    query: &TraceQuery,
+    records: &VecDeque<T>,
+    cycle: impl Fn(&T) -> u64,
+    last_cycle: impl Fn(&T) -> u64,
+    partial: Option<&collector::Bucket>,
+    stride: u64,
+) -> TraceResponse<T> {
     let oldest = records.front().map(&cycle);
     let newest = records.back().map_or(0, &last_cycle);
     let invalid = query.generation != Some(s.generation)
-        || query.after.is_none_or(|n| n > newest || n % stride != 0
-            || oldest.is_some_and(|first| n.saturating_add(1) < first));
-    let start = if invalid { 0 } else { records.partition_point(|r| last_cycle(r) <= query.after.unwrap()) };
-    let page_cycles = if matches!(query.level, Level::Detail) { DETAIL_PAGE_CYCLES } else { PAGE_CYCLES * stride };
+        || query.after.is_none_or(|n| {
+            n > newest || n % stride != 0 || oldest.is_some_and(|first| n.saturating_add(1) < first)
+        });
+    let start = if invalid {
+        0
+    } else {
+        records.partition_point(|r| last_cycle(r) <= query.after.unwrap())
+    };
+    let page_cycles = if matches!(query.level, Level::Detail) {
+        DETAIL_PAGE_CYCLES
+    } else {
+        PAGE_CYCLES * stride
+    };
     let tail = newest.saturating_sub(page_cycles).saturating_add(1);
-    let live_start = if query.live { records.partition_point(|r| last_cycle(r) < tail) } else { 0 };
+    let live_start = if query.live {
+        records.partition_point(|r| last_cycle(r) < tail)
+    } else {
+        0
+    };
     let gap = live_start > start;
     let start = start.max(live_start);
-    let end_cycle = records.get(start).map_or(newest, |r| cycle(r).saturating_add(page_cycles - 1));
-    let page: Vec<T> = records.iter().skip(start).take_while(|r| last_cycle(r) <= end_cycle).cloned().collect();
+    let end_cycle = records
+        .get(start)
+        .map_or(newest, |r| cycle(r).saturating_add(page_cycles - 1));
+    let page: Vec<T> = records
+        .iter()
+        .skip(start)
+        .take_while(|r| last_cycle(r) <= end_cycle)
+        .cloned()
+        .collect();
     let next_after = page.last().map_or(newest, &last_cycle);
     let more = next_after < newest;
     TraceResponse {
-        generation: s.generation, cycles: s.cycles, replace: invalid || gap,
+        generation: s.generation,
+        cycles: s.cycles,
+        replace: invalid || gap,
         gap: gap || (query.generation == Some(s.generation) && query.after.is_some() && invalid),
-        oldest_cycle: oldest, next_after, more, records: page,
+        oldest_cycle: oldest,
+        next_after,
+        more,
+        records: page,
         partial: if more { None } else { partial.copied() },
     }
 }
@@ -418,19 +511,53 @@ async fn trace(State(s): State<Shared>, Query(q): Query<TraceQuery>) -> axum::re
         let _permit = permit;
         match q.level {
             Level::Fast => {
-                let page = { let p = s.published.lock().unwrap(); trace_page(&p.state, &q, &p.collector.fast, |b| b.first_cycle, |b| b.last_cycle, None, 1) };
+                let page = {
+                    let p = s.published.lock().unwrap();
+                    trace_page(
+                        &p.state,
+                        &q,
+                        &p.collector.fast,
+                        |b| b.first_cycle,
+                        |b| b.last_cycle,
+                        None,
+                        1,
+                    )
+                };
                 serde_json::to_string(&page)
             }
             Level::Long => {
-                let page = { let p = s.published.lock().unwrap(); trace_page(&p.state, &q, &p.collector.long, |b| b.first_cycle, |b| b.last_cycle, p.collector.pending.as_ref(), 200) };
+                let page = {
+                    let p = s.published.lock().unwrap();
+                    trace_page(
+                        &p.state,
+                        &q,
+                        &p.collector.long,
+                        |b| b.first_cycle,
+                        |b| b.last_cycle,
+                        p.collector.pending.as_ref(),
+                        200,
+                    )
+                };
                 serde_json::to_string(&page)
             }
             Level::Detail => {
-                let page = { let p = s.published.lock().unwrap(); trace_page(&p.state, &q, &p.collector.detail, |b| b.cycle, |b| b.cycle, None, 1) };
+                let page = {
+                    let p = s.published.lock().unwrap();
+                    trace_page(
+                        &p.state,
+                        &q,
+                        &p.collector.detail,
+                        |b| b.cycle,
+                        |b| b.cycle,
+                        None,
+                        1,
+                    )
+                };
                 serde_json::to_string(&page)
             }
         }
-    }).await;
+    })
+    .await;
     match result {
         Ok(Ok(body)) => json_response(body).into_response(),
         _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -460,7 +587,11 @@ async fn main() {
     let (requests, rx) = mpsc::channel(QUEUE_CAPACITY);
     let worker_store = published.clone();
     std::thread::spawn(move || worker(session, rx, &worker_store));
-    let s = Shared { requests, published, trace_slots: Arc::new(Semaphore::new(2)) };
+    let s = Shared {
+        requests,
+        published,
+        trace_slots: Arc::new(Semaphore::new(2)),
+    };
     let app = Router::new()
         .route(
             "/",
@@ -525,7 +656,11 @@ mod tests {
         let store = published.clone();
         let (requests, rx) = mpsc::channel(QUEUE_CAPACITY);
         let thread = std::thread::spawn(move || worker(s, rx, &store));
-        let shared = Shared { requests, published, trace_slots: Arc::new(Semaphore::new(2)) };
+        let shared = Shared {
+            requests,
+            published,
+            trace_slots: Arc::new(Semaphore::new(2)),
+        };
         assert_eq!(
             submit(shared.clone(), Mutation::Control(Action::Start)).await,
             StatusCode::NO_CONTENT
@@ -538,8 +673,11 @@ mod tests {
             submit(shared.clone(), Mutation::Control(Action::Reset)).await,
             StatusCode::NO_CONTENT
         );
-        let v: serde_json::Value =
-            serde_json::to_value(state_json(&shared.published.lock().unwrap(), &Cursor::default())).unwrap();
+        let v: serde_json::Value = serde_json::to_value(state_json(
+            &shared.published.lock().unwrap(),
+            &Cursor::default(),
+        ))
+        .unwrap();
         assert_eq!(v["generation"], 1);
         assert_eq!(v["cycles"], 0);
         assert_eq!(v["running"], false);
@@ -552,16 +690,38 @@ mod tests {
         let mut s = Session::new();
         let mut p = Published::new(&s);
         s.running = true;
-        for _ in 0..10 { s.tick(); p.update(&mut s, 0); }
-        let cursor = Cursor { generation: Some(0), after: Some(0) };
+        for _ in 0..10 {
+            s.tick();
+            p.update(&mut s, 0);
+        }
+        let cursor = Cursor {
+            generation: Some(0),
+            after: Some(0),
+        };
         let v = state_json(&p, &cursor);
         assert!(!v.replace);
         assert_eq!(v.samples.len(), 1);
         assert_eq!(v.next_after, 200);
-        let cursor = Cursor { generation: Some(2), after: Some(s.cycles) };
+        let cursor = Cursor {
+            generation: Some(2),
+            after: Some(s.cycles),
+        };
         assert!(state_json(&p, &cursor).replace);
-        let q = TraceQuery { level: Level::Detail, generation: Some(0), after: Some(s.cycles - 1), live: false };
-        let v = trace_page(&p.state, &q, &p.collector.detail, |b| b.cycle, |b| b.cycle, None, 1);
+        let q = TraceQuery {
+            level: Level::Detail,
+            generation: Some(0),
+            after: Some(s.cycles - 1),
+            live: false,
+        };
+        let v = trace_page(
+            &p.state,
+            &q,
+            &p.collector.detail,
+            |b| b.cycle,
+            |b| b.cycle,
+            None,
+            1,
+        );
         assert!(!v.records.is_empty());
         assert!(v.records.iter().all(|r| r.cycle == s.cycles));
     }
@@ -570,20 +730,59 @@ mod tests {
     fn long_cursor_alignment_and_bounded_pages() {
         let s = Session::new();
         let mut p = Published::new(&s);
-        for cycle in 1..=40_001 { p.collector.record(cycle, &[]); }
-        let q = TraceQuery { level: Level::Long, generation: Some(0), after: Some(150), live: false };
-        let v = trace_page(&p.state, &q, &p.collector.long, |b| b.first_cycle, |b| b.last_cycle, p.collector.pending.as_ref(), 200);
+        for cycle in 1..=40_001 {
+            p.collector.record(cycle, &[]);
+        }
+        let q = TraceQuery {
+            level: Level::Long,
+            generation: Some(0),
+            after: Some(150),
+            live: false,
+        };
+        let v = trace_page(
+            &p.state,
+            &q,
+            &p.collector.long,
+            |b| b.first_cycle,
+            |b| b.last_cycle,
+            p.collector.pending.as_ref(),
+            200,
+        );
         assert!(v.replace && v.gap && v.more);
         assert_eq!(v.records.len(), 128);
         assert_eq!(v.next_after, 25_600);
         assert!(v.partial.is_none());
-        let q = TraceQuery { after: Some(v.next_after), ..q };
-        let v = trace_page(&p.state, &q, &p.collector.long, |b| b.first_cycle, |b| b.last_cycle, p.collector.pending.as_ref(), 200);
+        let q = TraceQuery {
+            after: Some(v.next_after),
+            ..q
+        };
+        let v = trace_page(
+            &p.state,
+            &q,
+            &p.collector.long,
+            |b| b.first_cycle,
+            |b| b.last_cycle,
+            p.collector.pending.as_ref(),
+            200,
+        );
         assert!(!v.replace && !v.more);
         assert_eq!(v.next_after, 40_000);
         assert_eq!(v.partial.unwrap().first_cycle, 40_001);
-        let q = TraceQuery { level: Level::Fast, generation: Some(0), after: Some(1), live: true };
-        let v = trace_page(&p.state, &q, &p.collector.fast, |b| b.first_cycle, |b| b.last_cycle, None, 1);
+        let q = TraceQuery {
+            level: Level::Fast,
+            generation: Some(0),
+            after: Some(1),
+            live: true,
+        };
+        let v = trace_page(
+            &p.state,
+            &q,
+            &p.collector.fast,
+            |b| b.first_cycle,
+            |b| b.last_cycle,
+            None,
+            1,
+        );
         assert!(v.replace && v.gap && !v.more);
         assert_eq!(v.records.len(), 128);
     }
