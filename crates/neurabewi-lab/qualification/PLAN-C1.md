@@ -23,3 +23,16 @@ compare against qualified baseline on one short command sequence; change
 physical settings and confirm actual behavior, reset retains settings,
 invalid/running/stale generation rejected without state change; browser
 import/export and apply. No full historical campaign. No merge.
+
+## R1
+Frontend only: clear the file picker before parsing (same file can be retried),
+retain draft across dialog close/open, explicit generation refresh without
+replacing the draft; confirm if the active profile changed externally.
+Reload active explicitly replaces the draft after confirmation.
+Keep constructor validation and runtime solver protections; no arbitrary
+physical bounds. Zero loss coefficients are legitimate idealizations.
+An isolated DC link may discharge until the model's positive-bus domain
+ends; this is a runtime fault, not a configuration import defect.
+Targeted check: JS syntax, retry same invalid then corrected file, stale
+409 with draft retained through close/open and generation refresh, apply
+with new generation; external profile change confirmation. No replay.

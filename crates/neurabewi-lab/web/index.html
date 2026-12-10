@@ -11,7 +11,7 @@ button:disabled{opacity:.5;cursor:default}.chart h3{font-size:14px}.chart small{
 <section><h2>Perceptions enfant</h2><small>Codes natifs · Publications numériques · Cliquer pour agrandir</small><small id="perception-status" role="status" style="display:block;margin:8px 0">En attente des perceptions…</small><div id="child-charts" class="grid"></div></section><section><h2>Perceptions parent</h2><small>Position et delta du tracker, en codes natifs</small><div id="parent-charts" class="grid"></div></section><h2 style="margin-top:20px">Instrumentation · cliquer pour agrandir</h2><small>Électricité : enveloppes min/max des extrémités physiques observées (10 ms). Mécanique, thermique et énergie : échantillons toutes les 10 ms. Les extrema ne sont pas des bornes continues certifiées.</small><small id="trace-status" role="status">En attente des traces électriques…</small><div id="charts" class="grid"></div><section><h2>Instrumentation complémentaire</h2><div id="extra-charts" class="grid"></div></section>
 <section><h2>Surveillance des broches ADS</h2><pre id="pins"></pre></section>
 <section><h2>Validation et export</h2><small>Prévu pour SIM-08D : aucune validation ou export fictif dans ce candidat.</small></section>
-<dialog id="detail"><div class="row"><h2 id="detail-title"></h2><button id="close">Fermer</button></div><div class="row scope-tools"><label for="resolution">Résolution</label><select id="resolution"><option value="long">Surveillance · 10 ms</option><option value="fast">Rapide · 50 µs</option><option value="detail">Détail · segments</option><option value="native" hidden>Publications natives · 128 cycles</option></select><button id="freeze">Figer la vue</button><button id="capture">Nouvelle capture</button><button id="native-oldest" hidden>Début historique</button><button id="previous">Page précédente</button><button id="next">Page suivante</button></div><div id="scope-channels" class="legend"></div><div class="grid" id="scope-zoom"><label>Zoom X <output id="zxv">×1</output><input id="zx" type="range" min="1" max="20" step="0.5" value="1"></label><label>Zoom Y <output id="zyv">×1</output><input id="zy" type="range" min="1" max="10" step="0.5" value="1"></label><label>Position X<input id="px" type="range" min="0" max="100" value="100"></label><label>Position Y<input id="py" type="range" min="0" max="100" value="50"></label></div><button id="zoom-reset">Échelle automatique</button><small id="scope-info" role="status"></small><canvas id="large" aria-label="Oscilloscope"></canvas><div id="scope-legend" class="legend"></div><pre id="scope-stats"></pre><small id="scope-cursor"></small></dialog><dialog id="configuration"><div class="row"><h2>Configuration du banc</h2><button id="close-config">Fermer</button></div><small>Application uniquement en pause : crée une nouvelle génération à t=0, efface commandes et historiques. Le reset conserve la configuration active. Les cadences et acquisitions restent celles du profil nominal qualifié.</small><div class="row" style="margin-top:12px"><button id="config-nominal">Profil nominal</button><button id="config-reload">Recharger l'actif</button><button id="config-export">Exporter le brouillon JSON</button><label>Importer JSON <input type="file" id="config-import" accept=".json,application/json"></label></div><form id="config-form"><div id="config-fields"></div><button id="config-apply" type="submit">Appliquer et réinitialiser</button></form><p id="config-status" role="status"></p></dialog></main>
+<dialog id="detail"><div class="row"><h2 id="detail-title"></h2><button id="close">Fermer</button></div><div class="row scope-tools"><label for="resolution">Résolution</label><select id="resolution"><option value="long">Surveillance · 10 ms</option><option value="fast">Rapide · 50 µs</option><option value="detail">Détail · segments</option><option value="native" hidden>Publications natives · 128 cycles</option></select><button id="freeze">Figer la vue</button><button id="capture">Nouvelle capture</button><button id="native-oldest" hidden>Début historique</button><button id="previous">Page précédente</button><button id="next">Page suivante</button></div><div id="scope-channels" class="legend"></div><div class="grid" id="scope-zoom"><label>Zoom X <output id="zxv">×1</output><input id="zx" type="range" min="1" max="20" step="0.5" value="1"></label><label>Zoom Y <output id="zyv">×1</output><input id="zy" type="range" min="1" max="10" step="0.5" value="1"></label><label>Position X<input id="px" type="range" min="0" max="100" value="100"></label><label>Position Y<input id="py" type="range" min="0" max="100" value="50"></label></div><button id="zoom-reset">Échelle automatique</button><small id="scope-info" role="status"></small><canvas id="large" aria-label="Oscilloscope"></canvas><div id="scope-legend" class="legend"></div><pre id="scope-stats"></pre><small id="scope-cursor"></small></dialog><dialog id="configuration"><div class="row"><h2>Configuration du banc</h2><button id="close-config">Fermer</button></div><small>Application uniquement en pause : crée une nouvelle génération à t=0, efface commandes et historiques. Le reset conserve la configuration active. Les cadences et acquisitions restent celles du profil nominal qualifié. La validation à la construction ne garantit pas la stabilité en fonctionnement : les paramètres expérimentaux peuvent provoquer un arrêt numérique.</small><div class="row" style="margin-top:12px"><button id="config-nominal">Profil nominal</button><button id="config-reload">Recharger l'actif</button><button id="config-refresh-generation">Actualiser la génération</button><button id="config-export">Exporter le brouillon JSON</button><label>Importer JSON <input type="file" id="config-import" accept=".json,application/json"></label></div><form id="config-form"><div id="config-fields"></div><button id="config-apply" type="submit">Appliquer et réinitialiser</button></form><p id="config-status" role="status"></p></dialog></main>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -444,7 +444,7 @@ for(const canvas of document.querySelectorAll("canvas"))canvasResizeObserver.obs
 window.addEventListener("resize",scheduleResize);
 // Configuration editing is separate from active commands and generations.
 const configFields=[["resistance_ohm","f64","Moteur","Résistance phase (Ω)"],["inductance_h","f64","Moteur","Inductance phase (H)"],["torque_constant","f64","Moteur","Constante de couple (N·m/A)"],["electrical_cycles_per_rev","u32","Moteur","Cycles électriques par tour"],["detent_torque_nm","f64","Moteur","Couple de détente (N·m)"],["inertia_kg_m2","f64","Mécanique","Inertie totale (kg·m²)"],["viscous_nm_s","f64","Mécanique","Frottement visqueux (N·m·s/rad)"],["gravity_nm","f64","Mécanique","Coefficient gravité m·g·l (N·m)"],["initial_angle_rad","f64","Mécanique","Angle initial (rad)"],["ambient_c","f64","Thermique","Température ambiante (°C)"],["thermal_capacity_j_k","f64","Thermique","Capacité cuivre (J/K)"],["thermal_resistance_k_w","f64","Thermique","Résistance cuivre/carcasse (K/W)"],["copper_temp_coefficient","f64","Thermique","Coefficient cuivre (1/K)"],["case_capacity_j_k","f64","Thermique","Capacité carcasse (J/K)"],["case_resistance_k_w","f64","Thermique","Résistance carcasse/air (K/W)"],["source_voltage_v","f64","Alimentation et ponts","Tension source (V)"],["initial_bus_voltage_v","f64","Alimentation et ponts","Tension VM initiale (V)"],["source_resistance_ohm","f64","Alimentation et ponts","Résistance source (Ω)"],["bus_capacitance_f","f64","Alimentation et ponts","Capacité bus (F)"],["source_isolated","bool","Alimentation et ponts","Source isolée (condensateur seul)"],["allow_reverse","bool","Alimentation et ponts","Retour d'énergie vers la source"],["drive_resistance_ohm","f64","Alimentation et ponts","Résistance trajet actif (Ω)"],["brake_resistance_ohm","f64","Alimentation et ponts","Résistance freinage (Ω)"],["diode_drop_v","f64","Alimentation et ponts","Chute d'une diode (V)"]];
-let configGeneration=null,configDraft=null,configBusy=false;
+let configGeneration=null,configDraft=null,configBusy=false,configActive=null;
 const configInputs=new Map();
 for(const group of [...new Set(configFields.map(f=>f[2]))]){
  const section=document.createElement("section"),title=document.createElement("h3"),grid=document.createElement("div");
@@ -480,24 +480,40 @@ function readConfiguration(){
 }
 async function configTask(fn){
  if(configBusy)return;configBusy=true;
- for(const id of ["config-apply","config-reload","config-nominal","config-export","config-import"])$(id).disabled=true;
+ for(const id of ["config-apply","config-reload","config-refresh-generation","config-nominal","config-export","config-import"])$(id).disabled=true;
  try{await fn();}catch(e){$("config-status").textContent=String(e);}
- finally{configBusy=false;for(const id of ["config-apply","config-reload","config-nominal","config-export","config-import"])$(id).disabled=false;}
+ finally{configBusy=false;for(const id of ["config-apply","config-reload","config-refresh-generation","config-nominal","config-export","config-import"])$(id).disabled=false;}
 }
 async function configFetch(path){const r=await fetch(path,{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);return r.json();}
 async function reloadConfiguration(){
  const c=await configFetch("/api/configuration");
- displayConfiguration(c.profile);configGeneration=c.generation;
+ displayConfiguration(c.profile);configGeneration=c.generation;configActive=c.profile;
  $("config-status").textContent="Configuration active chargée · génération "+configGeneration;
 }
-$("open-config").onclick=()=>{$("configuration").showModal();configTask(reloadConfiguration);};
+$("open-config").onclick=()=>{
+ $("configuration").showModal();
+ if(!configDraft)configTask(reloadConfiguration);
+};
+$("config-refresh-generation").onclick=()=>configTask(async()=>{
+ if(!configDraft)throw Error("Charger d'abord la configuration active");
+ const c=await configFetch("/api/configuration");
+ // Rebase the generation only, never silently merge or overwrite a draft.
+ // Warn explicitly if another client changed the actual active profile.
+ const changed=configFields.some(([key])=>configActive?.[key]!==c.profile[key]);
+ if(changed&&!confirm("La configuration active a changé. Conserver intégralement votre brouillon pour remplacer ce nouveau profil lors de l'application ?"))return;
+ configGeneration=c.generation;configActive=c.profile;
+ $("config-status").textContent="Génération "+configGeneration+" actualisée · brouillon conservé, non appliqué";
+});
 $("close-config").onclick=()=>$("configuration").close();
-$("config-reload").onclick=()=>configTask(reloadConfiguration);
+$("config-reload").onclick=()=>configTask(async()=>{
+ if(configDraft&&!confirm("Remplacer le brouillon par la configuration active ?"))return;
+ await reloadConfiguration();
+});
 $("config-nominal").onclick=()=>configTask(async()=>{displayConfiguration(await configFetch("/api/configuration/nominal"));$("config-status").textContent="Brouillon nominal · non appliqué";});
 $("config-import").onchange=()=>configTask(async()=>{
- const file=$("config-import").files[0];if(!file)return;
+ const file=$("config-import").files[0];$("config-import").value="";if(!file)return;
  if(file.size>65536)throw Error("Fichier trop volumineux");
- displayConfiguration(JSON.parse(await file.text()));$("config-import").value="";
+ displayConfiguration(JSON.parse(await file.text()));
  $("config-status").textContent="Brouillon importé · non appliqué";
 });
 $("config-export").onclick=()=>configTask(async()=>{
@@ -512,7 +528,7 @@ $("config-form").onsubmit=e=>{
   epoch++;lock(true);
   try{
    const r=await fetch("/api/configuration",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({generation:configGeneration,profile})});
-   if(!r.ok)throw Error(r.status===409?"Banc en marche ou génération modifiée : mettre en pause et recharger l'actif":r.status===422?"Profil refusé par les contraintes physiques ou numériques":"HTTP "+r.status);
+   if(!r.ok)throw Error(r.status===409?"Banc en marche ou génération modifiée : fermer la fenêtre si nécessaire, mettre en pause puis actualiser la génération sans perdre le brouillon":r.status===422?"Profil refusé par les contraintes physiques ou numériques":"HTTP "+r.status);
    const state=await configFetch("/api/state");render(state);await reloadConfiguration();
    $("config-status").textContent="Configuration appliquée · nouvelle génération "+configGeneration;
   }finally{lock(false);}
