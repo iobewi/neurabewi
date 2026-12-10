@@ -4,14 +4,14 @@
 <style>
 *{box-sizing:border-box}body{background:#101720;color:#e2e8f0;font:15px system-ui;margin:0}main{max-width:1200px;margin:auto;padding:20px}h1,h2,h3{margin:0 0 12px}h2{font-size:17px}small{color:#94a3b8}section,article{background:#192430;border-radius:10px;padding:16px;margin:12px 0}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.grid article{margin:0}button,select{background:#253749;color:inherit;border:1px solid #475569;border-radius:6px;padding:8px;cursor:pointer}input[type=range]{width:100%;accent-color:#2dd4bf}canvas{width:100%;height:90px;display:block}.metric{font-size:23px;font-variant-numeric:tabular-nums}.chart{cursor:zoom-in;text-align:left;width:100%;background:#192430}dialog{background:#192430;color:inherit;border:1px solid #475569;border-radius:12px;width:min(95vw,1000px)}dialog canvas{height:420px}dialog::backdrop{background:#0009}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}#error{color:#fca5a5}svg{width:100%;height:240px}label{display:block;margin:8px 0}output{float:right}header{display:flex;justify-content:space-between;align-items:center}
 button:disabled{opacity:.5;cursor:default}.chart h3{font-size:14px}.chart small{display:block;min-height:2em}.scope-tools{margin:10px 0}.scope-tools select{max-width:100%}#scope-info,#trace-status{display:block;margin:8px 0;white-space:pre-wrap}#scope-stats{font-size:13px;white-space:pre-wrap}dialog{max-height:90vh;overflow:auto}dialog canvas{height:min(48vh,420px)}.legend{font-size:12px;display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}
-</style><main><header><div><h1>NeuraBeWI Lab</h1><small>SIM-08B4a · Banc virtuel nominal · Observateur</small></div><small id="status">Connexion…</small></header>
+</style><main><header><div><h1>NeuraBeWI Lab</h1><small>SIM-08B4c · Banc virtuel nominal · Observateur</small></div><small id="status">Connexion…</small></header>
 <section><div class="row"><button data-action="start">Démarrer</button><button data-action="pause">Pause</button><button data-action="reset">Réinitialiser</button></div><div class="grid"><div><small>Temps virtuel</small><div class="metric" id="time">—</div></div><div><small>Cycles PWM</small><div class="metric" id="cycles">—</div></div><div><small>Facteur calcul (dernier lot)</small><div class="metric" id="factor">—</div></div></div><div id="error" role="alert"></div></section>
 <div class="grid"><article><h2>Actionneur virtuel</h2><svg viewBox="0 0 240 240" aria-label="Angle du rotor"><rect x="45" y="12" width="150" height="150" rx="12" fill="#334155"/><circle cx="120" cy="87" r="63" fill="#101720" stroke="#64748b"/><rect x="105" y="29" width="30" height="24" rx="4" fill="#2dd4bf"/><rect x="154" y="72" width="24" height="30" rx="4" fill="#fbbf24"/><circle cx="120" cy="87" r="29" fill="#475569"/><g id="arm"><rect x="115" y="87" width="10" height="100" fill="#cbd5e1"/><rect x="100" y="180" width="40" height="25" rx="4" fill="#94a3b8"/></g><circle cx="120" cy="87" r="6" fill="#e2e8f0"/></svg><div id="angle">—</div></article>
 <article><h2>Excitations manuelles</h2><label>Phase A <output id="av">0 %</output><input id="a" type="range" min="-100" max="100" value="0"></label><select id="am"><option value="coast">Roue libre</option><option value="brake">Freinage</option><option value="slow">PWM lente</option><option value="fast">PWM rapide</option></select><label>Phase B <output id="bv">0 %</output><input id="b" type="range" min="-100" max="100" value="0"></label><select id="bm"><option value="coast">Roue libre</option><option value="brake">Freinage</option><option value="slow">PWM lente</option><option value="fast">PWM rapide</option></select><label>Couple parental (mNm)<output id="tv">0</output><input id="torque" type="range" min="-50" max="50" step="any" value="0"></label><button id="apply">Appliquer les commandes</button><button id="release">Relâcher le couple</button><button id="sync-command">Synchroniser</button><div id="active-command" aria-live="polite"></div><small id="draft-status"></small></article></div>
-<h2 style="margin-top:20px">Instrumentation · cliquer pour agrandir</h2><small>Électricité : enveloppes min/max des extrémités physiques observées (10 ms). Mécanique, thermique et énergie : échantillons toutes les 10 ms. Les extrema ne sont pas des bornes continues certifiées.</small><small id="trace-status" role="status">En attente des traces électriques…</small><div id="charts" class="grid"></div><section><h2>Instrumentation complémentaire</h2><div id="extra-charts" class="grid"></div></section>
-<section><h2>Perceptions enfant</h2><pre id="child"></pre></section><section><h2>Perceptions parent</h2><pre id="parent"></pre></section><section><h2>Surveillance des broches ADS</h2><pre id="pins"></pre></section>
+<section><h2>Perceptions enfant</h2><small>Codes natifs · Publications numériques · Cliquer pour agrandir</small><small id="perception-status" role="status" style="display:block;margin:8px 0">En attente des perceptions…</small><div id="child-charts" class="grid"></div></section><section><h2>Perceptions parent</h2><small>Position et delta du tracker, en codes natifs</small><div id="parent-charts" class="grid"></div></section><h2 style="margin-top:20px">Instrumentation · cliquer pour agrandir</h2><small>Électricité : enveloppes min/max des extrémités physiques observées (10 ms). Mécanique, thermique et énergie : échantillons toutes les 10 ms. Les extrema ne sont pas des bornes continues certifiées.</small><small id="trace-status" role="status">En attente des traces électriques…</small><div id="charts" class="grid"></div><section><h2>Instrumentation complémentaire</h2><div id="extra-charts" class="grid"></div></section>
+<section><h2>Surveillance des broches ADS</h2><pre id="pins"></pre></section>
 <section><h2>Validation et export</h2><small>Prévu pour SIM-08D : aucune validation ou export fictif dans ce candidat.</small></section>
-<dialog id="detail"><div class="row"><h2 id="detail-title"></h2><button id="close">Fermer</button></div><div class="row scope-tools"><label for="resolution">Résolution</label><select id="resolution"><option value="long">Surveillance · 10 ms</option><option value="fast">Rapide · 50 µs</option><option value="detail">Détail · segments</option></select><button id="freeze">Figer la vue</button><button id="capture">Nouvelle capture</button><button id="previous">Page précédente</button><button id="next">Page suivante</button></div><div id="scope-channels" class="legend"></div><div class="grid" id="scope-zoom"><label>Zoom X <output id="zxv">×1</output><input id="zx" type="range" min="1" max="20" step="0.5" value="1"></label><label>Zoom Y <output id="zyv">×1</output><input id="zy" type="range" min="1" max="10" step="0.5" value="1"></label><label>Position X<input id="px" type="range" min="0" max="100" value="100"></label><label>Position Y<input id="py" type="range" min="0" max="100" value="50"></label></div><button id="zoom-reset">Échelle automatique</button><small id="scope-info" role="status"></small><canvas id="large" aria-label="Oscilloscope"></canvas><div id="scope-legend" class="legend"></div><pre id="scope-stats"></pre><small id="scope-cursor"></small></dialog></main>
+<dialog id="detail"><div class="row"><h2 id="detail-title"></h2><button id="close">Fermer</button></div><div class="row scope-tools"><label for="resolution">Résolution</label><select id="resolution"><option value="long">Surveillance · 10 ms</option><option value="fast">Rapide · 50 µs</option><option value="detail">Détail · segments</option><option value="native" hidden>Publications natives · 128 cycles</option></select><button id="freeze">Figer la vue</button><button id="capture">Nouvelle capture</button><button id="native-oldest" hidden>Début historique</button><button id="previous">Page précédente</button><button id="next">Page suivante</button></div><div id="scope-channels" class="legend"></div><div class="grid" id="scope-zoom"><label>Zoom X <output id="zxv">×1</output><input id="zx" type="range" min="1" max="20" step="0.5" value="1"></label><label>Zoom Y <output id="zyv">×1</output><input id="zy" type="range" min="1" max="10" step="0.5" value="1"></label><label>Position X<input id="px" type="range" min="0" max="100" value="100"></label><label>Position Y<input id="py" type="range" min="0" max="100" value="50"></label></div><button id="zoom-reset">Échelle automatique</button><small id="scope-info" role="status"></small><canvas id="large" aria-label="Oscilloscope"></canvas><div id="scope-legend" class="legend"></div><pre id="scope-stats"></pre><small id="scope-cursor"></small></dialog></main>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -30,11 +30,21 @@ const general=[
  ["Énergie","J",["source_j","returned_j"],["Travail source signé","Retour bus brut"]]
 ];
 const specs=[...electrical.slice(0,3).map(v=>({v,kind:"electrical"})),...general.map(v=>({v,kind:"general"})),...electrical.slice(3).map(v=>({v,kind:"electrical"}))];
+const perceptionSpecs=[
+ ["Courants bruts","code ADC",[0,1],["Phase A","Phase B"]],
+ ["Tensions brutes","code ADS",[2,3],["Phase A","Phase B"]],
+ ["Alimentation VM brute","code ADC",[4],["VM"]],
+ ["Température brute","code ADC",[5],["NTC"]],
+ ["Position cumulée","codes",[6],["Position"]],
+ ["Déplacement","codes",[7],["Delta"]]
+];
+specs.push(...perceptionSpecs.map(v=>({v,kind:"perception"})));
 const colors=["#2dd4bf","#fbbf24","#a78bfa","#38bdf8"];
 const PERIOD=50000, LONG_STRIDE=200, LONG_LIMIT=6000, STATE_LIMIT=2000;
 let samples=[],initialized=false,generation=-1,after=0,epoch=0,busy=false;
 let long={records:[],partial:null,after:null,generation:-1,gap:false};
 let latest=null,scope=null,scopeToken=0,traceBusy=false,traceMessage="";
+let perception={rows:[],seed:[],generation:-1,status:"En attente",gap:false},perceptionBusy=false;
 function finite(v){return typeof v==="number"&&Number.isFinite(v);}
 function fmt(v){return finite(v)?v.toPrecision(5):"—";}
 function stateModel(rows,keys){
@@ -58,7 +68,35 @@ function detailModel(rows,keys){
  return {mode:"segments",origin,series:keys.map(k=>rows.map(r=>{const [a,b]=ends(r);return {a,b,first:endpoint(r,k,0),last:endpoint(r,k,1)};})),start:0,end:rows.length?ends(rows.at(-1))[1]:0};
 }
 function longRows(){return long.partial?[...long.records,long.partial]:long.records;}
-function model(spec,rows,level){
+// Native pages contain consecutive cycles; the seed is the held
+// observation before the first cycle, never a new publication.
+function perceptionModel(rows,keys,seed=[]){
+ const start=rows.length?(rows[0].cycle-1)*PERIOD:0,end=rows.length?rows.at(-1).cycle*PERIOD:0;
+ const series=keys.map(key=>{
+  const channel=key===7?6:key,field=key===7?"delta":"raw",out=[];
+  let held=seed[channel]??null,t=start,quality=held?(held.valid?"unknown":"invalid"):"missing";
+  const emit=b=>{
+   if(b>t)out.push({a:t,b,v:held?.valid&&Number.isSafeInteger(held[field])?held[field]:null,quality,event:held});
+   t=b;
+  };
+  let previous=null;
+  for(const row of rows){
+   const a=(row.cycle-1)*PERIOD,b=row.cycle*PERIOD;
+   if(previous!==null&&row.cycle!==previous+1){held=null;quality="missing";emit(a);}
+   const event=row.events[channel];
+   if(event){emit(event.t_available);held=event;quality=event.valid?"unknown":"invalid";}
+   // Freshness is observed at boundaries; do not infer expiry instants.
+   const q=row.quality[channel];
+   if(q!==quality){emit(b);quality=q;}
+   previous=row.cycle;
+  }
+  emit(end);
+  return out;
+ });
+ return {mode:"steps",series,start,end,rows,seed};
+}
+function model(spec,rows,level,seed=[]){
+ if(spec.kind==="perception")return perceptionModel(rows,spec.v[2],seed);
  return spec.kind==="general"?stateModel(rows,spec.v[2]):level==="detail"?detailModel(rows,spec.v[2]):bucketModel(rows,spec.v[2]);
 }
 function channelStats(series,mode){
@@ -66,7 +104,7 @@ function channelStats(series,mode){
  const add=v=>{if(finite(v)){min=Math.min(min,v);max=Math.max(max,v);known++;}else unknown++;};
  for(const p of series){
   if(mode==="envelopes"){if(finite(p.min))min=Math.min(min,p.min);if(finite(p.max))max=Math.max(max,p.max);known+=p.known;unknown+=p.unknown;}
-  else if(mode==="points")add(p.v);else{add(p.first);add(p.last);}
+  else if(mode==="points"||mode==="steps")add(p.v);else{add(p.first);add(p.last);}
  }
  return {min:known?min:null,max:known?max:null,known,unknown};
 }
@@ -99,8 +137,8 @@ function plot(canvas,data,visible,large=false,unit="",zoom=null){
  const stats=data.series.map(s=>channelStats(s,data.mode));
  let lo=Infinity,hi=-Infinity;
  stats.forEach((s,i)=>{if(visible[i]&&s.known){lo=Math.min(lo,s.min);hi=Math.max(hi,s.max);}});
- if(!finite(lo)||!finite(hi)){ctx.fillStyle="#94a3b8";ctx.font="12px system-ui";ctx.fillText("Aucune donnée disponible",8,22);return null;}
- if(lo===hi){const p=Math.max(Math.abs(lo)*.01,.000001);lo-=p;hi+=p;}
+ if(!finite(lo)||!finite(hi)){if(data.mode==="steps"&&data.end>data.start&&visible.some(Boolean)){lo=0;hi=1;}else{ctx.fillStyle="#94a3b8";ctx.font="12px system-ui";ctx.fillText("Aucune donnée disponible",8,22);return null;}}
+ if(lo===hi){const p=data.mode==="steps"?1:Math.max(Math.abs(lo)*.01,.000001);lo-=p;hi+=p;}
  if(zoom){
   const full=data.end-data.start, width=full/zoom.x, start=data.start+(full-width)*zoom.px/100;
   data={...data,start,end:start+width};
@@ -110,7 +148,7 @@ function plot(canvas,data,visible,large=false,unit="",zoom=null){
  const left=large?72:5,right=w-8,top=10,bottom=h-(large?32:8),span=Math.max(1,data.end-data.start);
  const xp=t=>left+(right-left)*(t-data.start)/span,yp=v=>bottom-(bottom-top)*(v-lo)/(hi-lo);
  ctx.strokeStyle="#334155";ctx.fillStyle="#94a3b8";ctx.font="11px system-ui";
- for(let i=0;i<5;i++){const y=top+(bottom-top)*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();if(large)ctx.fillText(fmt(hi-(hi-lo)*i/4),2,y+4);}
+ for(let i=0;i<5;i++){const y=top+(bottom-top)*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();if(large)ctx.fillText(data.mode==="steps"?String(Number((hi-(hi-lo)*i/4).toFixed(3))):fmt(hi-(hi-lo)*i/4),2,y+4);}
  if(large){
   for(const tick of timeTicks(ctx,data,left,right)){
    ctx.beginPath();ctx.moveTo(tick.x,top);ctx.lineTo(tick.x,bottom);ctx.stroke();
@@ -127,6 +165,19 @@ function plot(canvas,data,visible,large=false,unit="",zoom=null){
    const pixels=new Map();
    for(const p of series){if(p.b<data.start||p.a>data.end)continue;const x=Math.round(xp(Math.max(data.start,Math.min(data.end,(p.a+p.b)/2))));let q=pixels.get(x);if(!q){q={min:Infinity,max:-Infinity,unknown:false};pixels.set(x,q);}if(finite(p.min))q.min=Math.min(q.min,p.min);if(finite(p.max))q.max=Math.max(q.max,p.max);q.unknown||=p.unknown>0;}
    for(const [x,p] of pixels){if(finite(p.min)&&finite(p.max)){ctx.beginPath();ctx.moveTo(x,yp(p.min));ctx.lineTo(x,yp(p.max));ctx.stroke();if(p.min===p.max)ctx.fillRect(x-0.7,yp(p.min)-0.7,1.4,1.4);}if(p.unknown){ctx.fillStyle="#f87171";ctx.fillRect(x-1,bottom-3,2,3);ctx.fillStyle=colors[j];}}
+  }else if(data.mode==="steps"){
+   let previous=null;
+   for(const p of series){
+    if(p.b<data.start||p.a>data.end){previous=p;continue;}
+    const a=xp(Math.max(p.a,data.start)),b=xp(Math.min(p.b,data.end));
+    if(finite(p.v)){
+     ctx.strokeStyle=colors[j];ctx.setLineDash(p.quality==="stale"?[4,3]:[]);ctx.beginPath();
+     if(previous&&previous.b===p.a&&finite(previous.v)&&p.a>=data.start){ctx.moveTo(a,yp(previous.v));ctx.lineTo(a,yp(p.v));}
+     ctx.moveTo(a,yp(p.v));ctx.lineTo(b,yp(p.v));ctx.stroke();
+    }else{ctx.fillStyle=p.quality==="missing"?"#64748b":"#f87171";ctx.fillRect(a,bottom-3-j*4,Math.max(1,b-a),3);}
+    previous=p;
+   }
+   ctx.setLineDash([]);
   }else if(data.mode==="segments"){
    ctx.beginPath();for(const p of series){if(finite(p.first)&&finite(p.last)){ctx.moveTo(xp(p.a),yp(p.first));ctx.lineTo(xp(p.b),yp(p.last));}else{ctx.fillStyle="#f87171";ctx.fillRect(xp(p.a),bottom-3,Math.max(1,xp(p.b)-xp(p.a)),3);ctx.fillStyle=colors[j];}}ctx.stroke();
   }else{
@@ -137,27 +188,33 @@ function plot(canvas,data,visible,large=false,unit="",zoom=null){
 }
 function compact(i){
  const s=specs[i],isDrive=s.v[2][0]===9;
- const rows=s.kind==="general"?samples:longRows().slice(-200);
- const data=model(s,isDrive?[]:rows,"long");
+ const rows=s.kind==="perception"?perception.rows:s.kind==="general"?samples:longRows().slice(-200);
+ const data=model(s,isDrive?[]:rows,"long",perception.seed);
  if(isDrive){$("v"+i).textContent="Ouvrir pour capturer les commandes logiques";return;}
  plot($("c"+i),data,s.v[2].map(()=>true),false,s.v[1]);
+ if(s.kind==="perception"){$("v"+i).textContent=s.v[3].join(" / ")+" · "+(rows.length?((data.end-data.start)/1e6).toFixed(3)+" ms · aperçu intermittent":"aucune donnée");return;}
  const stat=data.series.map(v=>channelStats(v,data.mode));
  $("v"+i).textContent=stat.map((p,j)=>s.v[3][j]+": "+(s.kind==="electrical"?fmt(p.min)+"…"+fmt(p.max):fmt(latest?.[s.v[2][j]]))+" "+s.v[1]).join(" · ")+" · "+(rows.length?((data.end-data.start)/1e9).toFixed(3)+" s":"aucune donnée");
 }
 function redraw(){specs.forEach((_,i)=>compact(i));if(scope&&!scope.frozen&&scope.level==="long")refreshScopeFromLive();}
 for(const [i,s] of specs.entries()){
- const b=document.createElement("button");b.className="chart";const title=document.createElement("h3");title.textContent=s.v[0]+" ("+s.v[1]+") ↗";const c=document.createElement("canvas");c.id="c"+i;const v=document.createElement("small");v.id="v"+i;b.append(title,c,v);b.onclick=()=>openScope(i);$(i>=7?"extra-charts":"charts").append(b);
+ const b=document.createElement("button");b.className="chart";const title=document.createElement("h3");title.textContent=s.v[0]+" ("+s.v[1]+") ↗";const c=document.createElement("canvas");c.id="c"+i;const v=document.createElement("small");v.id="v"+i;b.append(title,c,v);b.onclick=()=>openScope(i);$(s.kind==="perception"?(i<13?"child-charts":"parent-charts"):i>=7?"extra-charts":"charts").append(b);
 }
 function openScope(i){
- const s=specs[i];scopeToken++;scopePointer=null;resetZoom();scope={index:i,level:s.v[2][0]===9?"detail":"long",frozen:false,rows:[],generation,visible:s.v[2].map(()=>true),gap:false,loading:false,nextAfter:null,oldest:null,more:false,previous:[],status:""};
- $("detail-title").textContent=s.v[0]+" · "+s.v[1];$("resolution").value=scope.level;$("resolution").disabled=s.kind==="general"||s.v[2][0]===9;
+ const s=specs[i];scopeToken++;scopePointer=null;resetZoom();scope={index:i,level:s.kind==="perception"?"native":s.v[2][0]===9?"detail":"long",frozen:false,rows:[],seed:[],generation,visible:s.v[2].map(()=>true),gap:false,loading:false,nextAfter:null,oldest:null,more:false,previous:[],status:""};
+ $("detail-title").textContent=s.v[0]+" · "+s.v[1];$("resolution").value=scope.level;$("resolution").disabled=s.kind!=="electrical"||s.v[2][0]===9;
  const area=$("scope-channels");area.replaceChildren();s.v[3].forEach((label,j)=>{const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=true;c.onchange=()=>{if(scope){scope.visible[j]=c.checked;drawScope();}};l.append(c,document.createTextNode(label));l.style.color=colors[j];area.append(l);});
- $("detail").showModal();if(scope.level==="long")refreshScopeFromLive();else loadScope();
+ $("detail").showModal();if(scope.level==="native"){refreshNativeScope();}else if(scope.level==="long")refreshScopeFromLive();else loadScope();
 }
 function refreshScopeFromLive(){
  if(!scope||scope.frozen||scope.level!=="long")return;
  scope.rows=(specs[scope.index].kind==="general"?samples:longRows()).slice();
  scope.generation=generation;scope.gap=specs[scope.index].kind==="electrical"&&long.gap;scope.status=specs[scope.index].kind==="electrical"?traceMessage:"";drawScope();
+}
+function refreshNativeScope(){
+ if(!scope||scope.level!=="native"||scope.frozen||scope.loading)return;
+ scope.rows=perception.rows.slice();scope.seed=perception.seed.slice();scope.generation=generation;
+ scope.previous=[];scope.more=false;scope.nextAfter=null;scope.gap=perception.gap;scope.status="Aperçu de la dernière page, pas un enregistrement continu";drawScope();
 }
 let scopePlot=null,scopePointer=null;
 function readZoom(){
@@ -179,17 +236,23 @@ function updateScopeCursor(){
  const f=Math.max(0,Math.min(1,(scopePointer.x-bounds.left-p.left)/(p.right-p.left)));
  const t=p.start+(p.end-p.start)*f;
  $("scope-cursor").textContent=p.origin!==0||scope?.level==="detail"?"Temps relatif : "+(t/1e9).toFixed(9)+" s · Temps virtuel : "+((p.origin+t)/1e9).toFixed(9)+" s":"Temps du curseur : "+(t/1e9).toFixed(9)+" s";
+ if(scope?.level==="native"){
+  const spec=specs[scope.index],data=perceptionModel(scope.rows,spec.v[2],scope.seed);
+  const details=data.series.map((series,j)=>{if(!scope.visible[j])return null;const p=series.find((p,i)=>t>=p.a&&(t<p.b||(i===series.length-1&&t===p.b)));return spec.v[3][j]+": "+(p?.v??"—")+" · "+(p?.quality??"missing")+(p?.event?" · séq. "+p.event.sequence+" · publication "+p.event.t_available+" ns":"");}).filter(Boolean);
+  $("scope-cursor").textContent+=" · "+details.join(" | ");
+ }
 }
 function drawScope(){
  if(!scope)return;
- const s=specs[scope.index],data=model(s,scope.rows,scope.level);
+ const s=specs[scope.index],data=model(s,scope.rows,scope.level,scope.seed);
  scopePlot=plot($("large"),data,scope.visible,true,s.v[1],readZoom());
- $("scope-info").textContent=(scope.frozen?"Vue figée":"Suivi")+" · génération "+scope.generation+" · "+(scope.level==="detail"?"segments, axe relatif à la capture, interpolation visuelle locale":scope.level==="fast"?"enveloppes 50 µs":"résolution 10 ms")+(scope.gap?" · Discontinuité / données sautées signalées.":"")+(scope.status?" · "+scope.status:"")+(scope.rows.length?" · "+((data.end-data.start)/1e6).toFixed(3)+" ms disponibles"+(scopePlot?" · "+((scopePlot.end-scopePlot.start)/1e6).toFixed(6)+" ms affichées":""):" · aucune donnée");
- $("scope-stats").textContent="Statistiques de la capture complète (indépendantes du zoom)\n"+data.series.map((series,j)=>{const p=channelStats(series,data.mode);return s.v[3][j]+" : min "+fmt(p.min)+" / max "+fmt(p.max)+" "+s.v[1]+" · connues "+p.known+" · inconnues "+p.unknown;}).join("\n");
- $("scope-legend").textContent=scope.level==="detail"&&s.v[2][0]===9?"Codes logiques : 0 roue libre · 1 avant · 2 arrière · 3 freinage. Pas de chemin diode.":"Rouge en bas : extrémités inconnues. Min/max des valeurs observées, non certifiés continus.";
- $("freeze").textContent=scope.level==="long"?(scope.frozen?"Reprendre le suivi":"Figer la vue"):"Capture figée";
- $("freeze").disabled=scope.loading||scope.level!=="long";
+ $("scope-info").textContent=(scope.frozen?"Vue figée":"Suivi")+" · génération "+scope.generation+" · "+(scope.level==="native"?"publications natives":scope.level==="detail"?"segments, axe relatif à la capture, interpolation visuelle locale":scope.level==="fast"?"enveloppes 50 µs":"résolution 10 ms")+(scope.gap?" · Discontinuité / données sautées signalées.":"")+(scope.status?" · "+scope.status:"")+(scope.rows.length?" · "+((data.end-data.start)/1e6).toFixed(3)+" ms disponibles"+(scopePlot?" · "+((scopePlot.end-scopePlot.start)/1e6).toFixed(6)+" ms affichées":""):" · aucune donnée");
+ $("scope-stats").textContent=s.kind==="perception"?s.v[3].map((name,j)=>{const channel=s.v[2][j]===7?6:s.v[2][j];const count=scope.rows.filter(r=>r.events[channel]).length;return name+" : "+count+" publications dans la page";}).join("\n"):"Statistiques de la capture complète (indépendantes du zoom)\n"+data.series.map((series,j)=>{const p=channelStats(series,data.mode);return s.v[3][j]+" : min "+fmt(p.min)+" / max "+fmt(p.max)+" "+s.v[1]+" · connues "+p.known+" · inconnues "+p.unknown;}).join("\n");
+ $("scope-legend").textContent=s.kind==="perception"?"Escaliers : codes natifs. Pointillés : qualité périmée observée en fin de cycle. Rouge : invalide ou code indisponible. Gris : absent. Qualité intra-cycle non déterminée.":scope.level==="detail"&&s.v[2][0]===9?"Codes logiques : 0 roue libre · 1 avant · 2 arrière · 3 freinage. Pas de chemin diode.":"Rouge en bas : extrémités inconnues. Min/max des valeurs observées, non certifiés continus.";
+ $("freeze").textContent=(scope.level==="long"||scope.level==="native")?(scope.frozen?"Reprendre le suivi":"Figer la vue"):"Capture figée";
+ $("freeze").disabled=scope.loading||!(scope.level==="long"||scope.level==="native");
  $("capture").disabled=scope.loading||scope.level==="long";
+ $("native-oldest").hidden=scope.level!=="native";$("native-oldest").disabled=scope.loading;
  $("previous").disabled=scope.loading||scope.level==="long"||!scope.previous.length;
  $("next").disabled=scope.loading||scope.level==="long"||!scope.more;
  updateScopeCursor();
@@ -205,6 +268,7 @@ async function traceGet(level,gen,cursor,live){
 }
 async function loadScope(direction="latest"){
  if(!scope||scope.loading||scope.level==="long")return;
+ if(scope.level==="native")return loadNativeScope(direction);
  const target=scope,token=++scopeToken,gen=generation,started=epoch;
  let cursor=null,live=true;
  if(direction==="next"){cursor=target.nextAfter;live=false;}
@@ -224,15 +288,17 @@ async function loadScope(direction="latest"){
  finally{if(scope===target&&token===scopeToken){target.loading=false;drawScope();}}
 }
 $("resolution").onchange=()=>{if(!scope)return;scopeToken++;scopePointer=null;resetZoom();scope.level=$("resolution").value;scope.loading=false;scope.frozen=false;scope.rows=[];scope.previous=[];scope.more=false;scope.gap=false;scope.status="";if(scope.level==="long")refreshScopeFromLive();else loadScope();};
-$("freeze").onclick=()=>{if(!scope)return;if(scope.frozen){scope.frozen=false;if(scope.level==="long")refreshScopeFromLive();else loadScope();}else{scope.frozen=true;drawScope();}};
+$("freeze").onclick=()=>{if(!scope)return;if(scope.frozen){scope.frozen=false;if(scope.level==="native")refreshNativeScope();else if(scope.level==="long")refreshScopeFromLive();else loadScope();}else{scope.frozen=true;drawScope();}};
 $("capture").onclick=()=>loadScope();
+$("native-oldest").onclick=()=>loadNativeScope("oldest");
 $("previous").onclick=()=>loadScope("previous");
 $("next").onclick=()=>loadScope("next");
 $("close").onclick=()=>$("detail").close();
 $("detail").onclose=()=>{scopeToken++;scope=null;scopePlot=null;scopePointer=null;updateScopeCursor();};
 function resetTraces(){
  long={records:[],partial:null,after:null,generation,gap:false};traceMessage="Nouvelle génération · en attente";
- if(scope){scopeToken++;scopePointer=null;scope.loading=false;scope.rows=[];scope.generation=generation;scope.previous=[];scope.more=false;scope.gap=false;scope.status="Réinitialisation · ancienne capture supprimée";drawScope();}
+ perception={rows:[],seed:[],generation,status:"Nouvelle génération",gap:false};$("perception-status").textContent=perception.status;
+ if(scope){scopeToken++;scopePointer=null;scope.loading=false;scope.rows=[];scope.seed=[];scope.generation=generation;scope.previous=[];scope.more=false;scope.gap=false;scope.status="Réinitialisation · ancienne capture supprimée";drawScope();}
 }
 function mergeLong(p){
  if(p.generation!==generation)return;
@@ -253,6 +319,55 @@ async function pollTraces(){
   if(gen===generation&&started===epoch&&!busy&&p.generation===gen){mergeLong(p);$("trace-status").textContent=traceMessage;redraw();}
  }catch(e){if(gen===generation&&started===epoch){traceMessage="Traces non actualisées : "+String(e);$("trace-status").textContent=traceMessage;}}
  finally{traceBusy=false;setTimeout(pollTraces,250);}
+}
+async function perceptionGet(gen,cursor=null,live=true){
+ const q=new URLSearchParams({live:String(live)});
+ if(cursor!==null){q.set("generation",gen);q.set("after",cursor);}
+ const r=await fetch("/api/perceptions?"+q,{cache:"no-store"});
+ if(!r.ok)throw Error(r.status===429?"Serveur occupé (429)":"HTTP "+r.status);
+ return r.json();
+}
+function endSeed(seed,rows){
+ const held=seed.slice();
+ for(const row of rows)row.events.forEach((e,i)=>{if(e)held[i]=e;});
+ return held;
+}
+async function loadNativeScope(direction){
+ if(!scope||scope.level!=="native"||scope.loading)return;
+ const target=scope,token=++scopeToken,gen=generation,started=epoch;
+ let cursor=null,seed=null;
+ if(direction==="next"){cursor=target.nextAfter;seed=endSeed(target.seed,target.rows);}
+ if(direction==="previous"){const previous=target.previous.at(-1);if(!previous)return;cursor=previous.after;seed=previous.seed;}
+ target.loading=true;drawScope();
+ try{
+  const p=await perceptionGet(gen,cursor,direction==="latest");
+  if(scope!==target||token!==scopeToken||started!==epoch||gen!==generation||p.generation!==generation)return;
+  if(direction==="next"&&!p.replace)target.previous.push({after:target.pageStart,seed:target.seed});
+  else if(direction==="previous"&&!p.replace)target.previous.pop();
+  else target.previous=[];
+  target.previous=target.previous.slice(-313);
+  target.seed=p.seed??seed??[];
+  target.rows=p.records;target.generation=p.generation;target.nextAfter=p.next_after;
+  target.pageStart=p.records.length?p.records[0].cycle-1:p.next_after;
+  target.more=p.more;target.gap=direction!=="latest"&&p.gap;target.frozen=true;
+  target.status="Capture native bornée · "+p.records.length+" cycles"+(target.gap?" · historique remplacé":"");
+ }catch(e){if(scope===target&&token===scopeToken)target.status=String(e);}
+ finally{if(scope===target&&token===scopeToken){target.loading=false;drawScope();}}
+}
+async function pollPerceptions(){
+ const gen=generation,started=epoch;
+ try{
+  if(gen<0||busy||perceptionBusy)return;
+  perceptionBusy=true;
+  const p=await perceptionGet(gen);
+  if(gen!==generation||started!==epoch||busy||p.generation!==gen)return;
+  const previous=perception.rows.at(-1)?.cycle,first=p.records[0]?.cycle;
+  perception={rows:p.records,seed:p.seed??[],generation:gen,gap:previous!==undefined&&first!==undefined&&first>previous+1,status:"Aperçu intermittent · dernière page · "+p.records.length+" cycles"};
+  $("perception-status").textContent=perception.status+(perception.gap?" · cycles intermédiaires non affichés":"");
+  for(let i=9;i<specs.length;i++)compact(i);
+  refreshNativeScope();
+ }catch(e){if(gen===generation&&started===epoch)$("perception-status").textContent="Perceptions non actualisées : "+String(e);}
+ finally{perceptionBusy=false;setTimeout(pollPerceptions,500);}
 }
 async function post(path,value){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(value)});if(!r.ok)throw Error("HTTP "+r.status);}
 function report(e){$("error").textContent=String(e);}
@@ -296,7 +411,7 @@ function apply(){return mutate("/api/command",draftCommand());}
 $("sync-command").onclick=()=>{if(activeCommand)sync(activeCommand);};
 $("apply").onclick=apply;$("release").onclick=()=>mutate("/api/control","release_torque");document.querySelectorAll("[data-action]").forEach(b=>b.onclick=()=>mutate("/api/control",b.dataset.action,b.dataset.action==="reset"));
 function stateUrl(){return generation<0||!samples.length?"/api/state":"/api/state?generation="+generation+"&after="+after;}
-function render(s){const changed=s.generation!==generation;if(changed){generation=s.generation;initialized=false;resetTraces();}if(s.replace||changed){samples=s.samples;}else{samples=samples.concat(s.samples).slice(-STATE_LIMIT);}after=s.next_after;const p=s.latest;latest=p;$("status").textContent=s.running?"En cours":"En pause";$("error").textContent=s.error||"";$("time").textContent=(p.time_ns/1e9).toFixed(4)+" s";$("cycles").textContent=s.cycles;$("factor").textContent=s.factor.toFixed(2)+" ×";$("arm").setAttribute("transform","rotate("+(-p.angle_rad*180/Math.PI)+" 120 87)");$("angle").textContent=(p.angle_rad*180/Math.PI).toFixed(3)+" °";for(const k of ["child","parent","pins"])$(k).textContent=s[k];activeCommand=s.command;if(!initialized){sync(s.command);initialized=true;}updateCommandStatus();redraw();}
+function render(s){const changed=s.generation!==generation;if(changed){generation=s.generation;initialized=false;resetTraces();}if(s.replace||changed){samples=s.samples;}else{samples=samples.concat(s.samples).slice(-STATE_LIMIT);}after=s.next_after;const p=s.latest;latest=p;$("status").textContent=s.running?"En cours":"En pause";$("error").textContent=s.error||"";$("time").textContent=(p.time_ns/1e9).toFixed(4)+" s";$("cycles").textContent=s.cycles;$("factor").textContent=s.factor.toFixed(2)+" ×";$("arm").setAttribute("transform","rotate("+(-p.angle_rad*180/Math.PI)+" 120 87)");$("angle").textContent=(p.angle_rad*180/Math.PI).toFixed(3)+" °";$("pins").textContent=s.pins;activeCommand=s.command;if(!initialized){sync(s.command);initialized=true;}updateCommandStatus();redraw();}
 async function refresh(){const started=epoch;try{if(busy)return;const r=await fetch(stateUrl(),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const s=await r.json();if(!busy&&started===epoch)render(s);}catch(e){if(!busy&&started===epoch){$("status").textContent="Déconnecté";report(e);}}finally{setTimeout(refresh,200);}}
 // Observe CSS dimensions, not the canvas backing-store dimensions.
  // A resize is a presentation-only operation, including frozen scopes.
@@ -313,5 +428,5 @@ function scheduleResize(){
 const canvasResizeObserver=new ResizeObserver(scheduleResize);
 for(const canvas of document.querySelectorAll("canvas"))canvasResizeObserver.observe(canvas);
 window.addEventListener("resize",scheduleResize);
-labels();refresh();pollTraces();
+labels();refresh();pollTraces();pollPerceptions();
 </script></html>
