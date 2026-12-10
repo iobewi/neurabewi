@@ -36,7 +36,7 @@ Les deux domaines d'alimentation partagent une référence de masse locale maît
 | ID | Composant | Qté | Configuration / état |
 |---|---|---:|---|
 | HW-MCU | Waveshare ESP32-P4-WIFI6-POE-ETH | 1 | Cible RISC-V ; révision et brochage à confirmer |
-| HW-MOT | [17HS3401, NEMA17 bipolaire](03-actionneur/01-nema17.md), 42 × 42 × 34 mm | 1 | 4,1 V / 1,5 A par phase |
+| HW-MOT | [17HS3401, NEMA17 bipolaire](03-actionneur/01-nema17.md), 42 × 42 × 34 mm | 1 | 4,1 V / 1,5 A par phase, également référencé 17H2A3413 |
 | HW-DRV | Heroic Technology HR8833 | 2 | Deux ponts internes en parallèle par circuit, un circuit par bobinage ; ISEN non accessibles sur les modules |
 | HW-CSA | INA240A1 | 2 | Amplificateurs de courant bidirectionnels, gain 20 V/V |
 | HW-SHUNT | Résistance 50 mΩ | 4 | Deux en parallèle par phase, 25 mΩ équivalents |
