@@ -522,7 +522,7 @@ impl<'a> Bench<'a> {
     /// a guarantee of continuous-time extrema between integration points.
     ///
     /// # Errors
-    /// Same transactional errors as [Self::run_cycle].
+    /// Same transactional errors as [`Self::run_cycle`].
     pub fn run_cycle_observed(
         &mut self,
         command: ChildCommand,
