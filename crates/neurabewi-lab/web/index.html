@@ -12,10 +12,10 @@ dialog .modal-heading button{flex:none;min-height:44px;min-width:88px;white-spac
 <section><div class="row"><button data-action="start">Démarrer</button><button data-action="pause">Pause</button><button data-action="reset">Réinitialiser</button><button id="open-config">Configuration du banc</button></div><div class="grid"><div><small>Temps virtuel</small><div class="metric" id="time">—</div></div><div><small>Cycles PWM</small><div class="metric" id="cycles">—</div></div><div><small>Facteur calcul (dernier lot)</small><div class="metric" id="factor">—</div></div></div><div id="error" role="alert"></div></section>
 <div class="grid"><article><h2>Actionneur virtuel</h2><svg viewBox="0 0 240 240" aria-label="Angle du rotor"><rect x="45" y="12" width="150" height="150" rx="12" fill="#334155"/><circle cx="120" cy="87" r="63" fill="#101720" stroke="#64748b"/><rect x="105" y="29" width="30" height="24" rx="4" fill="#2dd4bf"/><rect x="154" y="72" width="24" height="30" rx="4" fill="#fbbf24"/><circle cx="120" cy="87" r="29" fill="#475569"/><g id="arm"><rect x="115" y="87" width="10" height="100" fill="#cbd5e1"/><rect x="100" y="180" width="40" height="25" rx="4" fill="#94a3b8"/></g><circle cx="120" cy="87" r="6" fill="#e2e8f0"/></svg><div id="angle">—</div></article>
 <article><h2>Excitations manuelles</h2><label>Phase A <output id="av">0 %</output><input id="a" type="range" min="-100" max="100" value="0"></label><select id="am"><option value="coast">Roue libre</option><option value="brake">Freinage</option><option value="slow">PWM lente</option><option value="fast">PWM rapide</option></select><label>Phase B <output id="bv">0 %</output><input id="b" type="range" min="-100" max="100" value="0"></label><select id="bm"><option value="coast">Roue libre</option><option value="brake">Freinage</option><option value="slow">PWM lente</option><option value="fast">PWM rapide</option></select><label>Couple parental (mNm)<output id="tv">0</output><input id="torque" type="range" min="-50" max="50" step="any" value="0"></label><button id="apply">Appliquer les commandes</button><button id="release">Relâcher le couple</button><button id="sync-command">Synchroniser</button><div id="active-command" aria-live="polite"></div><small id="draft-status"></small></article></div>
-<section><h2>Perceptions enfant</h2><small>Codes natifs · Publications numériques · Cliquer pour agrandir</small><small id="perception-status" role="status" style="display:block;margin:8px 0">En attente des perceptions…</small><div id="child-charts" class="grid"></div></section><section><h2>Perceptions parent</h2><small>Position et delta du tracker, en codes natifs</small><div id="parent-charts" class="grid"></div></section><h2 style="margin-top:20px">Instrumentation · cliquer pour agrandir</h2><small id="instrumentation-cadence">Électricité : enveloppes min/max des extrémités physiques observées (200 cycles). Mécanique, thermique et énergie : échantillons tous les 200 cycles. Les extrema ne sont pas des bornes continues certifiées.</small><small id="trace-status" role="status">En attente des traces électriques…</small><div id="charts" class="grid"></div><section><h2>Instrumentation complémentaire</h2><div id="extra-charts" class="grid"></div></section>
+<section><h2>Perceptions enfant</h2><small>Codes natifs · Publications numériques · Cliquer pour agrandir</small><small id="perception-status" role="status" style="display:block;margin:8px 0">En attente des perceptions…</small><div id="child-charts" class="grid"></div></section><section><h2>Perceptions parent</h2><small>Position et delta du tracker, en codes natifs</small><div id="parent-charts" class="grid"></div></section><h2 style="margin-top:20px">Instrumentation · cliquer pour agrandir</h2><small id="instrumentation-cadence">Électricité : valeurs physiques aux extrémités des intervalles (200 cycles). Mécanique, thermique et énergie : échantillons tous les 200 cycles. Les extrema ne sont pas des bornes continues certifiées.</small><small id="trace-status" role="status">En attente des traces électriques…</small><div id="charts" class="grid"></div><section><h2>Instrumentation complémentaire</h2><div id="extra-charts" class="grid"></div></section>
 <section><h2>Surveillance des broches ADS</h2><pre id="pins"></pre></section>
 <section><h2>Validation et export</h2><small>Prévu pour SIM-08D : aucune validation ou export fictif dans ce candidat.</small></section>
-<dialog id="detail" aria-labelledby="detail-title"><div class="modal-heading"><h2 id="detail-title"></h2><button id="close" type="button" aria-label="Fermer l’oscilloscope">× Fermer</button></div><div class="row scope-tools"><label for="resolution">Résolution</label><select id="resolution"><option value="long">Surveillance · 200 cycles</option><option value="fast">Rapide · 1 cycle</option><option value="detail">Détail · segments</option><option value="native" hidden>Publications natives · 128 cycles</option></select><button id="freeze">Figer la vue</button><button id="capture">Nouvelle capture</button><button id="native-oldest" hidden>Début historique</button><button id="previous">Page précédente</button><button id="next">Page suivante</button></div><div id="scope-channels" class="legend"></div><div class="grid" id="scope-zoom"><label>Zoom X <output id="zxv">×1</output><input id="zx" type="range" min="1" max="20" step="0.5" value="1"></label><label>Zoom Y <output id="zyv">×1</output><input id="zy" type="range" min="1" max="10" step="0.5" value="1"></label><label>Position X<input id="px" type="range" min="0" max="100" value="100"></label><label>Position Y<input id="py" type="range" min="0" max="100" value="50"></label></div><div class="row"><button id="zoom-reset">Échelle automatique</button><button id="zoom-more" type="button">Zoom X +</button><button id="zoom-less" type="button">Zoom X −</button><small id="refinement-status" role="status"></small></div><small id="scope-info" role="status"></small><canvas id="large" aria-label="Oscilloscope"></canvas><div id="scope-legend" class="legend"></div><pre id="scope-stats"></pre><small id="scope-cursor"></small></dialog><dialog id="configuration" aria-labelledby="configuration-title"><div class="modal-heading"><h2 id="configuration-title">Configuration du banc</h2><button id="close-config" type="button" aria-label="Fermer la configuration">× Fermer</button></div><small>Application uniquement en pause : crée une nouvelle génération à t=0, efface commandes et historiques. Le reset conserve la configuration active. Les historiques restent bornés en nombre de cycles : leur durée dépend du PWM. La table de calibration NTC reste fixe (0, 25, 50 °C), indépendante du modèle physique. VM et NTC sont des mesures statiques sans dynamique RC. Les unités du formulaire sont adaptées aux composants ; les fichiers JSON conservent les unités natives. La validation à la construction ne garantit pas la stabilité en fonctionnement : les paramètres expérimentaux peuvent provoquer un arrêt numérique.</small><div class="row" style="margin-top:12px"><button id="config-nominal">Profil nominal</button><button id="config-reload">Recharger l'actif</button><button id="config-refresh-generation">Actualiser la génération</button><button id="config-export">Exporter le brouillon JSON</button><label>Importer JSON <input type="file" id="config-import" accept=".json,application/json"></label></div><form id="config-form"><div id="config-fields"></div><button id="config-apply" type="submit">Appliquer et réinitialiser</button></form><p id="config-status" role="status"></p></dialog></main>
+<dialog id="detail" aria-labelledby="detail-title"><div class="modal-heading"><h2 id="detail-title"></h2><button id="close" type="button" aria-label="Fermer l’oscilloscope">× Fermer</button></div><div class="row scope-tools"><label for="resolution">Résolution</label><select id="resolution"><option value="long">Échantillons · 200 cycles</option><option value="fast">Échantillons · 1 cycle</option><option value="detail">Courbe physique · segments</option><option value="native" hidden>Publications natives · 128 cycles</option></select><button id="freeze">Figer la vue</button><button id="capture">Nouvelle capture</button><button id="native-oldest" hidden>Début historique</button><button id="previous">Page précédente</button><button id="next">Page suivante</button></div><div id="scope-channels" class="legend"></div><div class="grid" id="scope-zoom"><label>Zoom X <output id="zxv">×1</output><input id="zx" type="range" min="1" max="20" step="0.5" value="1"></label><label>Zoom Y <output id="zyv">×1</output><input id="zy" type="range" min="1" max="10" step="0.5" value="1"></label><label>Position X<input id="px" type="range" min="0" max="100" value="100"></label><label>Position Y<input id="py" type="range" min="0" max="100" value="50"></label></div><div class="row"><button id="zoom-reset">Échelle automatique</button><button id="zoom-more" type="button">Zoom X +</button><button id="zoom-less" type="button">Zoom X −</button><small id="refinement-status" role="status"></small></div><small id="scope-info" role="status"></small><canvas id="large" aria-label="Oscilloscope"></canvas><div id="scope-legend" class="legend"></div><pre id="scope-stats"></pre><small id="scope-cursor"></small></dialog><dialog id="configuration" aria-labelledby="configuration-title"><div class="modal-heading"><h2 id="configuration-title">Configuration du banc</h2><button id="close-config" type="button" aria-label="Fermer la configuration">× Fermer</button></div><small>Application uniquement en pause : crée une nouvelle génération à t=0, efface commandes et historiques. Le reset conserve la configuration active. Les historiques restent bornés en nombre de cycles : leur durée dépend du PWM. La table de calibration NTC reste fixe (0, 25, 50 °C), indépendante du modèle physique. VM et NTC sont des mesures statiques sans dynamique RC. Les unités du formulaire sont adaptées aux composants ; les fichiers JSON conservent les unités natives. La validation à la construction ne garantit pas la stabilité en fonctionnement : les paramètres expérimentaux peuvent provoquer un arrêt numérique.</small><div class="row" style="margin-top:12px"><button id="config-nominal">Profil nominal</button><button id="config-reload">Recharger l'actif</button><button id="config-refresh-generation">Actualiser la génération</button><button id="config-export">Exporter le brouillon JSON</button><label>Importer JSON <input type="file" id="config-import" accept=".json,application/json"></label></div><form id="config-form"><div id="config-fields"></div><button id="config-apply" type="submit">Appliquer et réinitialiser</button></form><p id="config-status" role="status"></p></dialog></main>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -56,7 +56,9 @@ function stateModel(rows,keys){
  return {mode:"points",series:keys.map(k=>rows.map(r=>({t:r.time_ns,v:r[k]}))),start:rows[0]?.time_ns??0,end:rows.at(-1)?.time_ns??0};
 }
 function bucketModel(rows,keys){
- return {mode:"envelopes",series:keys.map(k=>rows.map(r=>({a:(r.first_cycle-1)*PERIOD,b:r.last_cycle*PERIOD,...r.channels[k]}))),start:rows.length?(rows[0].first_cycle-1)*PERIOD:0,end:rows.length?rows.at(-1).last_cycle*PERIOD:0};
+ // Only actual first/last endpoint values are retained at this resolution.
+ // Do not manufacture a waveform from extrema or join across unknown coverage.
+ return {mode:"sampled",series:keys.map(k=>rows.map(r=>({a:(r.first_cycle-1)*PERIOD,b:r.last_cycle*PERIOD,first:r.channels[k].first,last:r.channels[k].last,unknown:r.channels[k].unknown}))),start:rows.length?(rows[0].first_cycle-1)*PERIOD:0,end:rows.length?rows.at(-1).last_cycle*PERIOD:0};
 }
 function endpoint(r,k,e){
  if(k<2)return r.current_a[e][k];
@@ -165,35 +167,20 @@ function plot(canvas,data,visible,large=false,unit="",zoom=null){
  ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
  data.series.forEach((series,j)=>{
   if(!visible[j])return;ctx.strokeStyle=colors[j];ctx.fillStyle=colors[j];ctx.lineWidth=1.5;
-  if(data.mode==="envelopes"){
-   // Each bucket covers its entire interval, not a vertical sample at
-   // its midpoint. Merge extrema only where intervals share a pixel.
-   const pixels=new Map();
+  if(data.mode==="sampled"){
+   // Sparse real endpoints: linear visual connection only within a known bucket.
+   // No min/max bars, no invented peak time, no joins across missing data.
+   ctx.beginPath();
    for(const p of series){
-    if(p.b<=data.start||p.a>=data.end)continue;
-    const a=Math.max(Math.floor(left),Math.floor(xp(Math.max(p.a,data.start))));
-    const b=Math.min(Math.ceil(right)-1,Math.ceil(xp(Math.min(p.b,data.end)))-1);
-    for(let x=a;x<=b;x++){
-     let q=pixels.get(x);if(!q){q={min:Infinity,max:-Infinity,unknown:false};pixels.set(x,q);}
-     if(finite(p.min))q.min=Math.min(q.min,p.min);
-     if(finite(p.max))q.max=Math.max(q.max,p.max);
-     q.unknown||=p.unknown>0;
+    if(p.b<data.start||p.a>data.end)continue;
+    if(finite(p.first)&&finite(p.last)&&!p.unknown){
+     ctx.moveTo(xp(p.a),yp(p.first));ctx.lineTo(xp(p.b),yp(p.last));
+    }else{
+     if(finite(p.first))ctx.fillRect(xp(p.a)-1,yp(p.first)-1,2,2);
+     if(finite(p.last))ctx.fillRect(xp(p.b)-1,yp(p.last)-1,2,2);
     }
    }
-   ctx.globalAlpha=.18;
-   for(const [x,p] of pixels){if(finite(p.min)&&finite(p.max))ctx.fillRect(x,yp(p.max),1,Math.max(1,yp(p.min)-yp(p.max)));}
-   ctx.globalAlpha=1;
-   // Outline the observed extrema; never bridge an absent interval.
-   for(const key of ["min","max"]){
-    ctx.beginPath();let previous=null;
-    for(const [x,p] of pixels){
-     if(!finite(p[key])){previous=null;continue;}
-     if(previous!==null&&x===previous+1)ctx.lineTo(x,yp(p[key]));else ctx.moveTo(x,yp(p[key]));
-     previous=x;
-    }
-    ctx.stroke();
-   }
-   for(const [x,p] of pixels){if(p.unknown){ctx.fillStyle="#f87171";ctx.fillRect(x,bottom-3-j*4,1,3);ctx.fillStyle=colors[j];}}
+   ctx.stroke();
   }else if(data.mode==="steps"){
    let previous=null;
    for(const p of series){
@@ -223,14 +210,14 @@ function compact(i){
  plot($("c"+i),data,s.v[2].map(()=>true),false,s.v[1]);
  if(s.kind==="perception"){$("v"+i).textContent=s.v[3].join(" / ")+" · "+(rows.length?((data.end-data.start)/1e6).toFixed(3)+" ms · aperçu intermittent":"aucune donnée");return;}
  const stat=data.series.map(v=>channelStats(v,data.mode));
- $("v"+i).textContent=stat.map((p,j)=>s.v[3][j]+": "+(s.kind==="electrical"?fmt(p.min)+"…"+fmt(p.max):fmt(latest?.[s.v[2][j]]))+" "+s.v[1]).join(" · ")+" · "+(rows.length?((data.end-data.start)/1e9).toFixed(3)+" s":"aucune donnée");
+ $("v"+i).textContent=stat.map((p,j)=>s.v[3][j]+": "+(s.kind==="electrical"?fmt(data.series[j].at(-1)?.last):fmt(latest?.[s.v[2][j]]))+" "+s.v[1]).join(" · ")+" · "+(rows.length?((data.end-data.start)/1e9).toFixed(3)+" s":"aucune donnée");
 }
 function redraw(){specs.forEach((_,i)=>compact(i));if(scope&&!scope.frozen&&scope.level==="long")refreshScopeFromLive();}
 for(const [i,s] of specs.entries()){
  const b=document.createElement("button");b.className="chart";const title=document.createElement("h3");title.textContent=s.v[0]+" ("+s.v[1]+") ↗";const c=document.createElement("canvas");c.id="c"+i;const v=document.createElement("small");v.id="v"+i;b.append(title,c,v);b.onclick=()=>openScope(i);$(s.kind==="perception"?(i<13?"child-charts":"parent-charts"):i>=7?"extra-charts":"charts").append(b);
 }
 function openScope(i){
- const s=specs[i];scopeToken++;scopePointer=null;resetZoom();scope={index:i,level:s.kind==="perception"?"native":s.v[2][0]===9?"detail":"long",frozen:false,rows:[],seed:[],generation,visible:s.v[2].map(()=>true),gap:false,loading:false,nextAfter:null,oldest:null,more:false,previous:[],status:""};
+ const s=specs[i];scopeToken++;scopePointer=null;resetZoom();scope={index:i,level:s.kind==="perception"?"native":s.kind==="electrical"?"detail":"long",frozen:false,rows:[],seed:[],generation,visible:s.v[2].map(()=>true),gap:false,loading:false,nextAfter:null,oldest:null,more:false,previous:[],status:""};
  $("detail-title").textContent=s.v[0]+" · "+s.v[1];$("resolution").value=scope.level;$("resolution").disabled=s.kind!=="electrical"||s.v[2][0]===9;
  const area=$("scope-channels");area.replaceChildren();s.v[3].forEach((label,j)=>{const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=true;c.onchange=()=>{if(scope){scope.visible[j]=c.checked;drawScope();}};l.append(c,document.createTextNode(label));l.style.color=colors[j];area.append(l);});
  $("detail").showModal();if(scope.level==="native"){refreshNativeScope();}else if(scope.level==="long")refreshScopeFromLive();else loadScope();
@@ -264,7 +251,7 @@ function changeZoom(factor){
  if(!scope)return;
  clearRefinement();
  const data=model(specs[scope.index],scope.rows,scope.level,scope.seed);
- const max=Math.max(20,Math.ceil((data.end-data.start)/Math.max(1,PERIOD*4)));
+ const max=Math.max(20,Math.ceil((data.end-data.start)/1));
  const x=Math.min(max,Math.max(1,Number($("zx").value)*factor));
  $("zx").max=Math.max(20,x);$("zx").value=x;drawScope();refineScope();
 }
@@ -282,7 +269,7 @@ async function refineScope(){
  const first=Math.floor(start/PERIOD)+1,last=Math.ceil(end/PERIOD),count=last-first+1;
  const level=count<=64?"detail":target.level==="long"&&count<=512?"fast":null;
  if(!level){
-  target.refinementStatus="Enveloppe min/max : zoomer davantage pour accéder aux données fines.";
+  target.refinementStatus="Échantillons espacés : zoomer davantage pour accéder aux données fines.";
   drawScope();return;
  }
  const gen=generation,started=epoch,token=++refinementToken;
@@ -308,12 +295,12 @@ async function refineScope(){
   let data=level==="detail"?detailModel(rows,spec.v[2]):bucketModel(rows,spec.v[2]);
   if(level==="detail"){
    const origin=data.origin;
-   data={...data,origin:0,series:data.series.map(series=>series.map(p=>({...p,a:p.a+origin,b:p.b+origin})))};
+   data={...data,start:start-origin,end:end-origin};
   }
   // Keep the requested absolute viewport, not the fetched page bounds.
-  data={...data,start,end};
+  if(level!=="detail")data={...data,start,end};
   if(!current())return;
-  target.refined=data;target.refinementStatus=level==="detail"?"Détail physique : extrémités des segments réellement observés.":"Enveloppes par cycle : zoomer encore pour la forme du signal.";
+  target.refined=data;target.refinementStatus=level==="detail"?"Détail physique : extrémités des segments réellement observés.":"Échantillons par cycle : zoomer encore pour la forme du signal.";
  }catch(e){if(current())target.refinementStatus=String(e);}
  finally{if(current())drawScope();}
 }
@@ -338,9 +325,9 @@ function drawScope(){
  const zoom=readZoom();
  scopePlot=plot($("large"),scope.refined??data,scope.visible,true,s.v[1],scope.refined?{...zoom,x:1,px:0}:zoom);
  $("refinement-status").textContent=scope.refinementStatus??"";
- $("scope-info").textContent=(scope.frozen?"Vue figée":"Suivi")+" · génération "+scope.generation+" · "+(scope.level==="native"?"publications natives":scope.refined?.mode==="segments"?"segments physiques, axe absolu":scope.refined?"enveloppes par cycle":scope.level==="detail"?"segments, axe relatif à la capture, interpolation visuelle locale":scope.level==="fast"?"enveloppes "+(PERIOD/1000)+" µs":"résolution "+(LONG_STRIDE*PERIOD/1e6)+" ms")+(scope.gap?" · Discontinuité / données sautées signalées.":"")+(scope.status?" · "+scope.status:"")+(scope.rows.length?" · "+((data.end-data.start)/1e6).toFixed(3)+" ms disponibles"+(scopePlot?" · "+((scopePlot.end-scopePlot.start)/1e6).toFixed(6)+" ms affichées":""):" · aucune donnée");
+ $("scope-info").textContent=(scope.frozen?"Vue figée":"Suivi")+" · génération "+scope.generation+" · "+(scope.level==="native"?"publications natives":scope.refined?.mode==="segments"?"segments physiques, axe relatif à la capture":scope.refined?"échantillons par cycle":scope.level==="detail"?"segments, axe relatif à la capture, interpolation visuelle locale":scope.level==="fast"?"échantillons "+(PERIOD/1000)+" µs":"résolution "+(LONG_STRIDE*PERIOD/1e6)+" ms")+(scope.gap?" · Discontinuité / données sautées signalées.":"")+(scope.status?" · "+scope.status:"")+(scope.rows.length?" · "+((data.end-data.start)/1e6).toFixed(3)+" ms disponibles"+(scopePlot?" · "+((scopePlot.end-scopePlot.start)/1e6).toFixed(6)+" ms affichées":""):" · aucune donnée");
  $("scope-stats").textContent=s.kind==="perception"?s.v[3].map((name,j)=>{const channel=s.v[2][j]===7?6:s.v[2][j];const count=scope.rows.filter(r=>r.events[channel]).length;return name+" : "+count+" publications dans la page";}).join("\n"):"Statistiques de la capture complète (indépendantes du zoom)\n"+data.series.map((series,j)=>{const p=channelStats(series,data.mode);return s.v[3][j]+" : min "+fmt(p.min)+" / max "+fmt(p.max)+" "+s.v[1]+" · connues "+p.known+" · inconnues "+p.unknown;}).join("\n");
- $("scope-legend").textContent=s.kind==="perception"?"Escaliers : codes natifs. Tirets : qualité périmée observée en fin de cycle. Pointillés courts : qualité indéterminée. Rouge : invalide ou code indisponible. Gris : absent. Qualité intra-cycle non déterminée.":scope.level==="detail"&&s.v[2][0]===9?"Codes logiques : 0 roue libre · 1 avant · 2 arrière · 3 freinage. Pas de chemin diode.":"Rouge en bas : extrémités inconnues. Min/max des valeurs observées, non certifiés continus.";
+ $("scope-legend").textContent=s.kind==="perception"?"Escaliers : codes natifs. Tirets : qualité périmée observée en fin de cycle. Pointillés courts : qualité indéterminée. Rouge : invalide ou code indisponible. Gris : absent. Qualité intra-cycle non déterminée.":scope.level==="detail"&&s.v[2][0]===9?"Codes logiques : 0 roue libre · 1 avant · 2 arrière · 3 freinage. Pas de chemin diode.":"Courbes des valeurs observées. Entre extrémités : interpolation linéaire visuelle, pas une mesure supplémentaire. Les vues échantillonnées peuvent masquer des variations rapides.";
  $("freeze").textContent=(scope.level==="long"||scope.level==="native")?(scope.frozen?"Reprendre le suivi":"Figer la vue"):"Capture figée";
  $("freeze").disabled=scope.loading||!(scope.level==="long"||scope.level==="native");
  $("capture").disabled=scope.loading||scope.level==="long";
