@@ -254,34 +254,7 @@ fn schedule(offset: u32, every: u32, conversion: u32, publication: u32, age: u32
     }
 }
 
-fn acquisition(c: &BenchProfile) -> Result<(AdsTiming, BenchConfig<'static>), String> {
-    let gain = match c.ina_gain {
-        20 => Gain::A1,
-        50 => Gain::A2,
-        100 => Gain::A3,
-        200 => Gain::A4,
-        _ => return Err("Invalid INA240 gain".into()),
-    };
-    let pga = match c.ads_pga_uv {
-        6_144_000 => Pga::Fsr6_144,
-        4_096_000 => Pga::Fsr4_096,
-        2_048_000 => Pga::Fsr2_048,
-        1_024_000 => Pga::Fsr1_024,
-        512_000 => Pga::Fsr0_512,
-        256_000 => Pga::Fsr0_256,
-        _ => return Err("Invalid ADS1115 PGA".into()),
-    };
-    let rate = match c.ads_sps {
-        8 => DataRate::Sps8,
-        16 => DataRate::Sps16,
-        32 => DataRate::Sps32,
-        64 => DataRate::Sps64,
-        128 => DataRate::Sps128,
-        250 => DataRate::Sps250,
-        475 => DataRate::Sps475,
-        860 => DataRate::Sps860,
-        _ => return Err("Invalid ADS1115 rate".into()),
-    };
+fn validate_acquisition(c: &BenchProfile, rate: DataRate) -> Result<(), String> {
     let period = u64::from(c.period_ns);
     let hold = u64::from(c.max_hold_ns);
     // Keep at most one publication per channel per cycle, and bound
@@ -322,6 +295,38 @@ fn acquisition(c: &BenchProfile) -> Result<(AdsTiming, BenchConfig<'static>), St
     if f64::from(c.max_hold_ns.min(c.period_ns)) * 1e-9 * rate_bound > 0.1 {
         return Err("Floating divider requires smaller max_hold_ns".into());
     }
+    Ok(())
+}
+
+fn acquisition(c: &BenchProfile) -> Result<(AdsTiming, BenchConfig<'static>), String> {
+    let gain = match c.ina_gain {
+        20 => Gain::A1,
+        50 => Gain::A2,
+        100 => Gain::A3,
+        200 => Gain::A4,
+        _ => return Err("Invalid INA240 gain".into()),
+    };
+    let pga = match c.ads_pga_uv {
+        6_144_000 => Pga::Fsr6_144,
+        4_096_000 => Pga::Fsr4_096,
+        2_048_000 => Pga::Fsr2_048,
+        1_024_000 => Pga::Fsr1_024,
+        512_000 => Pga::Fsr0_512,
+        256_000 => Pga::Fsr0_256,
+        _ => return Err("Invalid ADS1115 PGA".into()),
+    };
+    let rate = match c.ads_sps {
+        8 => DataRate::Sps8,
+        16 => DataRate::Sps16,
+        32 => DataRate::Sps32,
+        64 => DataRate::Sps64,
+        128 => DataRate::Sps128,
+        250 => DataRate::Sps250,
+        475 => DataRate::Sps475,
+        860 => DataRate::Sps860,
+        _ => return Err("Invalid ADS1115 rate".into()),
+    };
+    validate_acquisition(c, rate)?;
     let divider = RcDivider {
         r_high_ohm: c.phase_high_ohm,
         r_low_ohm: c.phase_low_ohm,
@@ -346,8 +351,8 @@ fn acquisition(c: &BenchProfile) -> Result<(AdsTiming, BenchConfig<'static>), St
         })
         .map_err(|e| format!("ADS monitor: {e:?}"))?;
     let config = BenchConfig {
-        period_ns: period,
-        max_hold_ns: hold,
+        period_ns: u64::from(c.period_ns),
+        max_hold_ns: u64::from(c.max_hold_ns),
         current_guard_ns: u64::from(c.current_guard_ns),
         current: [CurrentChannel {
             sense: CurrentSense::new(gain, c.shunt_uohm, c.ina_vref_uv),
@@ -356,8 +361,20 @@ fn acquisition(c: &BenchProfile) -> Result<(AdsTiming, BenchConfig<'static>), St
             adc,
         }; 2],
         current_schedule: [
-            schedule(c.current_a_offset_ns, c.current_a_every_cycles, c.current_a_conversion_ns, c.current_a_publication_ns, c.current_a_max_age_ns),
-            schedule(c.current_b_offset_ns, c.current_b_every_cycles, c.current_b_conversion_ns, c.current_b_publication_ns, c.current_b_max_age_ns),
+            schedule(
+                c.current_a_offset_ns,
+                c.current_a_every_cycles,
+                c.current_a_conversion_ns,
+                c.current_a_publication_ns,
+                c.current_a_max_age_ns,
+            ),
+            schedule(
+                c.current_b_offset_ns,
+                c.current_b_every_cycles,
+                c.current_b_conversion_ns,
+                c.current_b_publication_ns,
+                c.current_b_max_age_ns,
+            ),
         ],
         bus: BusChannel {
             divider: RcDivider {
@@ -367,7 +384,13 @@ fn acquisition(c: &BenchProfile) -> Result<(AdsTiming, BenchConfig<'static>), St
             },
             adc,
         },
-        bus_schedule: schedule(c.bus_offset_ns, c.bus_every_cycles, c.bus_conversion_ns, c.bus_publication_ns, c.bus_max_age_ns),
+        bus_schedule: schedule(
+            c.bus_offset_ns,
+            c.bus_every_cycles,
+            c.bus_conversion_ns,
+            c.bus_publication_ns,
+            c.bus_max_age_ns,
+        ),
         temperature: TemperatureChannel {
             model: NtcModel {
                 r25_ohm: c.ntc_r25_ohm,
@@ -382,8 +405,20 @@ fn acquisition(c: &BenchProfile) -> Result<(AdsTiming, BenchConfig<'static>), St
             adc,
             table: NtcTable::new(&POINTS).expect("valid fixed calibration"),
         },
-        temperature_schedule: schedule(c.temperature_offset_ns, c.temperature_every_cycles, c.temperature_conversion_ns, c.temperature_publication_ns, c.temperature_max_age_ns),
-        parent_schedule: schedule(c.parent_offset_ns, c.parent_every_cycles, c.parent_conversion_ns, c.parent_publication_ns, c.parent_max_age_ns),
+        temperature_schedule: schedule(
+            c.temperature_offset_ns,
+            c.temperature_every_cycles,
+            c.temperature_conversion_ns,
+            c.temperature_publication_ns,
+            c.temperature_max_age_ns,
+        ),
+        parent_schedule: schedule(
+            c.parent_offset_ns,
+            c.parent_every_cycles,
+            c.parent_conversion_ns,
+            c.parent_publication_ns,
+            c.parent_max_age_ns,
+        ),
         parent_max_delta: c.parent_max_delta,
         ads: Config { pga, rate },
         ads_read_ns: u64::from(c.ads_read_ns),

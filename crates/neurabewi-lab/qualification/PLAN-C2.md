@@ -18,3 +18,11 @@ short bitwise comparison, one changed period and acquisition profile
 against independent frames and actual plot timestamps; invalid schedule,
 gain/rate/shunt/RC rejected transactionally; JSON import/export and reset.
 No historical replay or merge.
+
+## R1
+Extract acquisition validation into a separate helper; no condition or
+construction changes. Zero point conversion and publication delays are
+allowed as explicit idealizations, subject to existing schedule constraints.
+ADS conversion remains governed by its configured nonzero data rate.
+Qualification: fmt, clippy, lab Release tests only. No replay of the
+already qualified functional or browser campaigns.

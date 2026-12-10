@@ -208,7 +208,8 @@ impl Session {
             completed += 1;
             self.record();
         }
-        self.factor = f64::from(completed) * (f64::from(self.configuration.period_ns) * 1e-9) / start.elapsed().as_secs_f64().max(1e-9);
+        self.factor = f64::from(completed) * (f64::from(self.configuration.period_ns) * 1e-9)
+            / start.elapsed().as_secs_f64().max(1e-9);
     }
 }
 // The worker owns the plant. The published store is locked only to
