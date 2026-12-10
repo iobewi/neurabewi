@@ -257,9 +257,28 @@ async function pollTraces(){
 async function post(path,value){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(value)});if(!r.ok)throw Error("HTTP "+r.status);}
 function report(e){$("error").textContent=String(e);}
 let activeCommand=null;
+// API synchronization preserves arbitrary finite torque values. Only
+// direct user edits snap to the manual half-mNm grid.
+function torqueLabel(value){
+ const rounded=Number(value.toFixed(3));
+ return (rounded===value?"":"≈ ")+String(rounded);
+}
+function editTorque(value){
+ $("torque").value=Math.max(-50,Math.min(50,Math.round(value*2)/2));
+ labels();
+}
 function sync(c){$("a").value=c.a.duty;$("b").value=c.b.duty;$("am").value=c.a.mode;$("bm").value=c.b.mode;$("torque").value=c.torque_mnm;labels();}
-function labels(){$("av").textContent=$("a").value+" %";$("bv").textContent=$("b").value+" %";$("tv").textContent=$("torque").value;$("a").disabled=busy||["coast","brake"].includes($("am").value);$("b").disabled=busy||["coast","brake"].includes($("bm").value);updateCommandStatus();}
-for(const id of ["a","b","am","bm","torque"])$(id).oninput=labels;
+function labels(){$("av").textContent=$("a").value+" %";$("bv").textContent=$("b").value+" %";$("tv").textContent=torqueLabel(Number($("torque").value));$("tv").title=$("torque").value+" mNm";$("a").disabled=busy||["coast","brake"].includes($("am").value);$("b").disabled=busy||["coast","brake"].includes($("bm").value);updateCommandStatus();}
+for(const id of ["a","b","am","bm"])$(id).oninput=labels;
+$("torque").oninput=()=>editTorque(Number($("torque").value));
+$("torque").onkeydown=e=>{
+ const direction=({ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1})[e.key];
+ if(!direction||busy)return;
+ e.preventDefault();
+ const twice=Number($("torque").value)*2;
+ const next=direction>0?Math.floor(twice)+1:Math.ceil(twice)-1;
+ editTorque(next/2);
+};
 function phase(id,mode){return {duty:["coast","brake"].includes($(mode).value)?0:Number($(id).value),mode:$(mode).value};}
 function lock(value){busy=value;for(const id of ["am","bm","torque","apply","release","sync-command"])$(id).disabled=value;document.querySelectorAll("[data-action]").forEach(b=>b.disabled=value);labels();}
 async function mutate(path,value,reset=false){if(busy)return;epoch++;lock(true);try{await post(path,value);if(reset)initialized=false;const r=await fetch(stateUrl(),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const s=await r.json();render(s);if(path==="/api/command"||reset)sync(s.command);else if(path==="/api/control"&&value==="release_torque"){$("torque").value=s.command.torque_mnm;labels();}}catch(e){report(e);}finally{lock(false);}}
@@ -268,7 +287,8 @@ function modeLabel(mode){return ({slow:"PWM lente",fast:"PWM rapide",coast:"Roue
 function updateCommandStatus(){
  if(!activeCommand)return;
  const c=activeCommand,d=draftCommand();
- $("active-command").textContent="Commande active : A "+modeLabel(c.a.mode)+" "+c.a.duty+" % · B "+modeLabel(c.b.mode)+" "+c.b.duty+" % · couple "+c.torque_mnm+" mNm";
+ $("active-command").textContent="Commande active : A "+modeLabel(c.a.mode)+" "+c.a.duty+" % · B "+modeLabel(c.b.mode)+" "+c.b.duty+" % · couple "+torqueLabel(c.torque_mnm)+" mNm";
+ $("active-command").title="Couple exact : "+c.torque_mnm+" mNm";
  const same=["a","b"].every(k=>c[k].mode===d[k].mode&&c[k].duty===d[k].duty)&&c.torque_mnm===d.torque_mnm;
  $("draft-status").textContent=same?"Commande synchronisée":"Modifications préparées, non appliquées";
 }
