@@ -357,7 +357,7 @@ function observedStats(series,mode,window=null){
  }
  return {min:known?min:null,max:known?max:null,known,unknown};
 }
-function drawStatistics(spec,base,shown,viewport){
+function drawStatistics(spec,shown,viewport){
  const root=$("scope-stats");root.replaceChildren();
  const isNative=spec.kind==="perception",isDrive=spec.v[2][0]===9;
  const makeRows=(data,window)=>data.series.map((series,j)=>{
@@ -366,12 +366,12 @@ function drawStatistics(spec,base,shown,viewport){
   return {color:colors[j],cells:[spec.v[3][j],number(stat.min),number(stat.max),String(stat.known),String(stat.unknown)]};
  });
  const headers=["Voie","Min. ("+spec.v[1]+")","Max. ("+spec.v[1]+")",isNative?"Paliers valides":"Valeurs connues",isNative?"Paliers sans valeur":"Valeurs inconnues"];
- const note=isNative?"Codes natifs des paliers, pas un nombre de publications.":isDrive?"Codes logiques, pas des tensions.":base.mode==="sampled"?"Extrema observés des intervalles complets conservés ; pas des bornes continues.":"Valeurs physiques observées, sans extrema interpolés.";
- statsTable(root,"Capture complète",headers,makeRows(base,null),note);
  if(viewport){
   const window={start:viewport.start,end:viewport.end};
   statsTable(root,"Fenêtre temporelle affichée",headers,makeRows(shown,window),
-   shown.mode==="sampled"?"Extrema des intervalles entièrement inclus ; seuls les points de bord effectivement présents sont comptés pour les intervalles partiels.":isNative?"Valeurs des paliers recouvrant la fenêtre.":"Extrémités ou échantillons réellement présents dans la fenêtre ; indépendamment du zoom vertical.");
+   shown.mode==="sampled"?"Extrema des intervalles entièrement inclus ; seuls les points de bord effectivement présents sont comptés pour les intervalles partiels.":isNative?"Codes natifs des paliers recouvrant la fenêtre.":isDrive?"Codes logiques présents dans la fenêtre, pas des tensions.":"Extrémités ou échantillons réellement présents dans la fenêtre ; indépendamment du zoom vertical.");
+ }else{
+  const note=document.createElement("small");note.textContent="Aucune valeur dans la fenêtre affichée.";root.append(note);
  }
 }
 function drawPinStats(){
@@ -380,12 +380,12 @@ function drawPinStats(){
  if(root.hidden)return;
  if(!pinStats){root.textContent="Surveillance ADS : aucune donnée disponible.";return;}
  const rows=pinStats.map((p,j)=>({color:colors[j],cells:[
-  ["A+","A−","B+","B−"][j],fmt(p.min_v),fmt(p.max_v),String(p.excursions),
+  ["A+","A−","B+","B−"][j],String(p.excursions),
   fmt(p.flagged_segment_s*1000),fmt(p.unknown_s*1000)
  ]}));
  statsTable(root,"Surveillance ADS depuis le démarrage de la génération",
-  ["Broche","Min. (V)","Max. (V)","Épisodes","Segments signalés (ms)","Inconnus (ms)"],rows,
-  "Limites surveillées : −0,3 V à +3,6 V. Durée des segments dont une extrémité dépasse les limites, pas la durée exacte hors plage. Statistiques cumulées, même si la capture est figée.");
+  ["Broche","Épisodes","Segments signalés (ms)","Inconnus (ms)"],rows,
+  "Limites surveillées : −0,3 V à +3,6 V. Durée des segments dont une extrémité dépasse les limites, pas la durée exacte hors plage. Compteurs de diagnostic cumulés, indépendants du zoom et du gel. Les min/max sont ceux de la fenêtre affichée, dans le tableau précédent.");
 }
 function drawScope(){
  if(!scope)return;
@@ -394,7 +394,7 @@ function drawScope(){
  scopePlot=plot($("large"),scope.refined??data,scope.visible,true,s.v[1],scope.refined?{...zoom,x:1,px:0}:zoom);
  $("refinement-status").textContent=scope.refinementStatus??"";
  $("scope-info").textContent=(scope.frozen?"Vue figée":"Suivi")+" · génération "+scope.generation+" · "+(scope.level==="native"?"publications natives":scope.refined?.mode==="segments"?"segments physiques, axe relatif à la capture":scope.refined?"échantillons par cycle":scope.level==="detail"?"segments, axe relatif à la capture, interpolation visuelle locale":scope.level==="fast"?"échantillons "+(PERIOD/1000)+" µs":"résolution "+(LONG_STRIDE*PERIOD/1e6)+" ms")+(scope.gap?" · Discontinuité / données sautées signalées.":"")+(scope.status?" · "+scope.status:"")+(scope.rows.length?" · "+((data.end-data.start)/1e6).toFixed(3)+" ms disponibles"+(scopePlot?" · "+((scopePlot.end-scopePlot.start)/1e6).toFixed(6)+" ms affichées":""):" · aucune donnée");
- drawStatistics(s,data,scope.refined??data,scopePlot);
+ drawStatistics(s,scope.refined??data,scopePlot);
  drawPinStats();
  $("scope-legend").textContent=s.kind==="perception"?"Escaliers : codes natifs. Tirets : qualité périmée observée en fin de cycle. Pointillés courts : qualité indéterminée. Rouge : invalide ou code indisponible. Gris : absent. Qualité intra-cycle non déterminée.":scope.level==="detail"&&s.v[2][0]===9?"Codes logiques : 0 roue libre · 1 avant · 2 arrière · 3 freinage. Pas de chemin diode.":"Courbes des valeurs observées. Entre extrémités : interpolation linéaire visuelle, pas une mesure supplémentaire. Les vues échantillonnées peuvent masquer des variations rapides.";
  $("freeze").textContent=(scope.level==="long"||scope.level==="native")?(scope.frozen?"Reprendre le suivi":"Figer la vue"):"Capture figée";
