@@ -4,14 +4,14 @@
 <style>
 *{box-sizing:border-box}body{background:#101720;color:#e2e8f0;font:15px system-ui;margin:0}main{max-width:1200px;margin:auto;padding:20px}h1,h2,h3{margin:0 0 12px}h2{font-size:17px}small{color:#94a3b8}section,article{background:#192430;border-radius:10px;padding:16px;margin:12px 0}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.grid article{margin:0}button,select{background:#253749;color:inherit;border:1px solid #475569;border-radius:6px;padding:8px;cursor:pointer}input[type=range]{width:100%;accent-color:#2dd4bf}canvas{width:100%;height:90px;display:block}.metric{font-size:23px;font-variant-numeric:tabular-nums}.chart{cursor:zoom-in;text-align:left;width:100%;background:#192430}dialog{background:#192430;color:inherit;border:1px solid #475569;border-radius:12px;width:min(95vw,1000px)}dialog canvas{height:420px}dialog::backdrop{background:#0009}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}#error{color:#fca5a5}svg{width:100%;height:240px}label{display:block;margin:8px 0}output{float:right}header{display:flex;justify-content:space-between;align-items:center}
 button:disabled{opacity:.5;cursor:default}.chart h3{font-size:14px}.chart small{display:block;min-height:2em}.scope-tools{margin:10px 0}.scope-tools select{max-width:100%}#scope-info,#trace-status{display:block;margin:8px 0;white-space:pre-wrap}#scope-stats{font-size:13px;white-space:pre-wrap}dialog{max-height:90vh;overflow:auto}dialog canvas{height:min(48vh,420px)}.legend{font-size:12px;display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}
-</style><main><header><div><h1>NeuraBeWI Lab</h1><small>SIM-08B4c · Banc virtuel nominal · Observateur</small></div><small id="status">Connexion…</small></header>
-<section><div class="row"><button data-action="start">Démarrer</button><button data-action="pause">Pause</button><button data-action="reset">Réinitialiser</button></div><div class="grid"><div><small>Temps virtuel</small><div class="metric" id="time">—</div></div><div><small>Cycles PWM</small><div class="metric" id="cycles">—</div></div><div><small>Facteur calcul (dernier lot)</small><div class="metric" id="factor">—</div></div></div><div id="error" role="alert"></div></section>
+</style><main><header><div><h1>NeuraBeWI Lab</h1><small>SIM-08C1 · Banc virtuel configurable · Observateur</small></div><small id="status">Connexion…</small></header>
+<section><div class="row"><button data-action="start">Démarrer</button><button data-action="pause">Pause</button><button data-action="reset">Réinitialiser</button><button id="open-config">Configuration du banc</button></div><div class="grid"><div><small>Temps virtuel</small><div class="metric" id="time">—</div></div><div><small>Cycles PWM</small><div class="metric" id="cycles">—</div></div><div><small>Facteur calcul (dernier lot)</small><div class="metric" id="factor">—</div></div></div><div id="error" role="alert"></div></section>
 <div class="grid"><article><h2>Actionneur virtuel</h2><svg viewBox="0 0 240 240" aria-label="Angle du rotor"><rect x="45" y="12" width="150" height="150" rx="12" fill="#334155"/><circle cx="120" cy="87" r="63" fill="#101720" stroke="#64748b"/><rect x="105" y="29" width="30" height="24" rx="4" fill="#2dd4bf"/><rect x="154" y="72" width="24" height="30" rx="4" fill="#fbbf24"/><circle cx="120" cy="87" r="29" fill="#475569"/><g id="arm"><rect x="115" y="87" width="10" height="100" fill="#cbd5e1"/><rect x="100" y="180" width="40" height="25" rx="4" fill="#94a3b8"/></g><circle cx="120" cy="87" r="6" fill="#e2e8f0"/></svg><div id="angle">—</div></article>
 <article><h2>Excitations manuelles</h2><label>Phase A <output id="av">0 %</output><input id="a" type="range" min="-100" max="100" value="0"></label><select id="am"><option value="coast">Roue libre</option><option value="brake">Freinage</option><option value="slow">PWM lente</option><option value="fast">PWM rapide</option></select><label>Phase B <output id="bv">0 %</output><input id="b" type="range" min="-100" max="100" value="0"></label><select id="bm"><option value="coast">Roue libre</option><option value="brake">Freinage</option><option value="slow">PWM lente</option><option value="fast">PWM rapide</option></select><label>Couple parental (mNm)<output id="tv">0</output><input id="torque" type="range" min="-50" max="50" step="any" value="0"></label><button id="apply">Appliquer les commandes</button><button id="release">Relâcher le couple</button><button id="sync-command">Synchroniser</button><div id="active-command" aria-live="polite"></div><small id="draft-status"></small></article></div>
 <section><h2>Perceptions enfant</h2><small>Codes natifs · Publications numériques · Cliquer pour agrandir</small><small id="perception-status" role="status" style="display:block;margin:8px 0">En attente des perceptions…</small><div id="child-charts" class="grid"></div></section><section><h2>Perceptions parent</h2><small>Position et delta du tracker, en codes natifs</small><div id="parent-charts" class="grid"></div></section><h2 style="margin-top:20px">Instrumentation · cliquer pour agrandir</h2><small>Électricité : enveloppes min/max des extrémités physiques observées (10 ms). Mécanique, thermique et énergie : échantillons toutes les 10 ms. Les extrema ne sont pas des bornes continues certifiées.</small><small id="trace-status" role="status">En attente des traces électriques…</small><div id="charts" class="grid"></div><section><h2>Instrumentation complémentaire</h2><div id="extra-charts" class="grid"></div></section>
 <section><h2>Surveillance des broches ADS</h2><pre id="pins"></pre></section>
 <section><h2>Validation et export</h2><small>Prévu pour SIM-08D : aucune validation ou export fictif dans ce candidat.</small></section>
-<dialog id="detail"><div class="row"><h2 id="detail-title"></h2><button id="close">Fermer</button></div><div class="row scope-tools"><label for="resolution">Résolution</label><select id="resolution"><option value="long">Surveillance · 10 ms</option><option value="fast">Rapide · 50 µs</option><option value="detail">Détail · segments</option><option value="native" hidden>Publications natives · 128 cycles</option></select><button id="freeze">Figer la vue</button><button id="capture">Nouvelle capture</button><button id="native-oldest" hidden>Début historique</button><button id="previous">Page précédente</button><button id="next">Page suivante</button></div><div id="scope-channels" class="legend"></div><div class="grid" id="scope-zoom"><label>Zoom X <output id="zxv">×1</output><input id="zx" type="range" min="1" max="20" step="0.5" value="1"></label><label>Zoom Y <output id="zyv">×1</output><input id="zy" type="range" min="1" max="10" step="0.5" value="1"></label><label>Position X<input id="px" type="range" min="0" max="100" value="100"></label><label>Position Y<input id="py" type="range" min="0" max="100" value="50"></label></div><button id="zoom-reset">Échelle automatique</button><small id="scope-info" role="status"></small><canvas id="large" aria-label="Oscilloscope"></canvas><div id="scope-legend" class="legend"></div><pre id="scope-stats"></pre><small id="scope-cursor"></small></dialog></main>
+<dialog id="detail"><div class="row"><h2 id="detail-title"></h2><button id="close">Fermer</button></div><div class="row scope-tools"><label for="resolution">Résolution</label><select id="resolution"><option value="long">Surveillance · 10 ms</option><option value="fast">Rapide · 50 µs</option><option value="detail">Détail · segments</option><option value="native" hidden>Publications natives · 128 cycles</option></select><button id="freeze">Figer la vue</button><button id="capture">Nouvelle capture</button><button id="native-oldest" hidden>Début historique</button><button id="previous">Page précédente</button><button id="next">Page suivante</button></div><div id="scope-channels" class="legend"></div><div class="grid" id="scope-zoom"><label>Zoom X <output id="zxv">×1</output><input id="zx" type="range" min="1" max="20" step="0.5" value="1"></label><label>Zoom Y <output id="zyv">×1</output><input id="zy" type="range" min="1" max="10" step="0.5" value="1"></label><label>Position X<input id="px" type="range" min="0" max="100" value="100"></label><label>Position Y<input id="py" type="range" min="0" max="100" value="50"></label></div><button id="zoom-reset">Échelle automatique</button><small id="scope-info" role="status"></small><canvas id="large" aria-label="Oscilloscope"></canvas><div id="scope-legend" class="legend"></div><pre id="scope-stats"></pre><small id="scope-cursor"></small></dialog><dialog id="configuration"><div class="row"><h2>Configuration du banc</h2><button id="close-config">Fermer</button></div><small>Application uniquement en pause : crée une nouvelle génération à t=0, efface commandes et historiques. Le reset conserve la configuration active. Les cadences et acquisitions restent celles du profil nominal qualifié.</small><div class="row" style="margin-top:12px"><button id="config-nominal">Profil nominal</button><button id="config-reload">Recharger l'actif</button><button id="config-export">Exporter le brouillon JSON</button><label>Importer JSON <input type="file" id="config-import" accept=".json,application/json"></label></div><form id="config-form"><div id="config-fields"></div><button id="config-apply" type="submit">Appliquer et réinitialiser</button></form><p id="config-status" role="status"></p></dialog></main>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -442,5 +442,81 @@ function scheduleResize(){
 const canvasResizeObserver=new ResizeObserver(scheduleResize);
 for(const canvas of document.querySelectorAll("canvas"))canvasResizeObserver.observe(canvas);
 window.addEventListener("resize",scheduleResize);
+// Configuration editing is separate from active commands and generations.
+const configFields=[["resistance_ohm","f64","Moteur","Résistance phase (Ω)"],["inductance_h","f64","Moteur","Inductance phase (H)"],["torque_constant","f64","Moteur","Constante de couple (N·m/A)"],["electrical_cycles_per_rev","u32","Moteur","Cycles électriques par tour"],["detent_torque_nm","f64","Moteur","Couple de détente (N·m)"],["inertia_kg_m2","f64","Mécanique","Inertie totale (kg·m²)"],["viscous_nm_s","f64","Mécanique","Frottement visqueux (N·m·s/rad)"],["gravity_nm","f64","Mécanique","Coefficient gravité m·g·l (N·m)"],["initial_angle_rad","f64","Mécanique","Angle initial (rad)"],["ambient_c","f64","Thermique","Température ambiante (°C)"],["thermal_capacity_j_k","f64","Thermique","Capacité cuivre (J/K)"],["thermal_resistance_k_w","f64","Thermique","Résistance cuivre/carcasse (K/W)"],["copper_temp_coefficient","f64","Thermique","Coefficient cuivre (1/K)"],["case_capacity_j_k","f64","Thermique","Capacité carcasse (J/K)"],["case_resistance_k_w","f64","Thermique","Résistance carcasse/air (K/W)"],["source_voltage_v","f64","Alimentation et ponts","Tension source (V)"],["initial_bus_voltage_v","f64","Alimentation et ponts","Tension VM initiale (V)"],["source_resistance_ohm","f64","Alimentation et ponts","Résistance source (Ω)"],["bus_capacitance_f","f64","Alimentation et ponts","Capacité bus (F)"],["source_isolated","bool","Alimentation et ponts","Source isolée (condensateur seul)"],["allow_reverse","bool","Alimentation et ponts","Retour d'énergie vers la source"],["drive_resistance_ohm","f64","Alimentation et ponts","Résistance trajet actif (Ω)"],["brake_resistance_ohm","f64","Alimentation et ponts","Résistance freinage (Ω)"],["diode_drop_v","f64","Alimentation et ponts","Chute d'une diode (V)"]];
+let configGeneration=null,configDraft=null,configBusy=false;
+const configInputs=new Map();
+for(const group of [...new Set(configFields.map(f=>f[2]))]){
+ const section=document.createElement("section"),title=document.createElement("h3"),grid=document.createElement("div");
+ title.textContent=group;grid.className="grid";section.append(title,grid);
+ for(const [key,type,category,label] of configFields){
+  if(category!==group)continue;
+  const l=document.createElement("label"),input=document.createElement("input");
+  l.textContent=label+" ";input.type=type==="bool"?"checkbox":"number";
+  if(type!=="bool"){input.required=true;input.step=type==="u32"?"1":"any";input.style.width="100%";input.style.color="inherit";input.style.background="#253749";}
+  input.name=key;l.append(input);grid.append(l);configInputs.set(key,input);
+ }
+ $("config-fields").append(section);
+}
+function displayConfiguration(profile){
+ const expected=["schema_version",...configFields.map(f=>f[0])];
+ if(!profile||typeof profile!=="object"||profile.schema_version!==1||Object.keys(profile).length!==expected.length||!expected.every(k=>Object.hasOwn(profile,k)))throw Error("Schéma de configuration incompatible");
+ for(const [key,type] of configFields){
+  const v=profile[key];
+  if(type==="bool"?typeof v!=="boolean":!finite(v)||(type==="u32"&&(!Number.isInteger(v)||v<0||v>4294967295)))throw Error("Valeur invalide : "+key);
+ }
+ configDraft=profile;
+ for(const [key,type] of configFields){const input=configInputs.get(key);if(type==="bool")input.checked=profile[key];else input.value=profile[key];}
+}
+function readConfiguration(){
+ if(!configDraft||!$("config-form").reportValidity())throw Error("Configuration incomplète");
+ const profile={schema_version:1};
+ for(const [key,type] of configFields){
+  const input=configInputs.get(key),v=type==="bool"?input.checked:input.valueAsNumber;
+  if(type!=="bool"&&(!finite(v)||(type==="u32"&&(!Number.isInteger(v)||v<0||v>4294967295))))throw Error("Valeur invalide : "+key);
+  profile[key]=v;
+ }
+ return profile;
+}
+async function configTask(fn){
+ if(configBusy)return;configBusy=true;
+ for(const id of ["config-apply","config-reload","config-nominal","config-export","config-import"])$(id).disabled=true;
+ try{await fn();}catch(e){$("config-status").textContent=String(e);}
+ finally{configBusy=false;for(const id of ["config-apply","config-reload","config-nominal","config-export","config-import"])$(id).disabled=false;}
+}
+async function configFetch(path){const r=await fetch(path,{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);return r.json();}
+async function reloadConfiguration(){
+ const c=await configFetch("/api/configuration");
+ displayConfiguration(c.profile);configGeneration=c.generation;
+ $("config-status").textContent="Configuration active chargée · génération "+configGeneration;
+}
+$("open-config").onclick=()=>{$("configuration").showModal();configTask(reloadConfiguration);};
+$("close-config").onclick=()=>$("configuration").close();
+$("config-reload").onclick=()=>configTask(reloadConfiguration);
+$("config-nominal").onclick=()=>configTask(async()=>{displayConfiguration(await configFetch("/api/configuration/nominal"));$("config-status").textContent="Brouillon nominal · non appliqué";});
+$("config-import").onchange=()=>configTask(async()=>{
+ const file=$("config-import").files[0];if(!file)return;
+ if(file.size>65536)throw Error("Fichier trop volumineux");
+ displayConfiguration(JSON.parse(await file.text()));$("config-import").value="";
+ $("config-status").textContent="Brouillon importé · non appliqué";
+});
+$("config-export").onclick=()=>configTask(async()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify(readConfiguration(),null,2)],{type:"application/json"}));
+ const a=document.createElement("a");a.href=url;a.download="bench-profile.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+$("config-form").onsubmit=e=>{
+ e.preventDefault();configTask(async()=>{
+  const profile=readConfiguration();
+  if(!confirm("Appliquer ce profil et effacer les commandes et historiques actuels ?"))return;
+  if(busy)throw Error("Commande en cours");
+  epoch++;lock(true);
+  try{
+   const r=await fetch("/api/configuration",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({generation:configGeneration,profile})});
+   if(!r.ok)throw Error(r.status===409?"Banc en marche ou génération modifiée : mettre en pause et recharger l'actif":r.status===422?"Profil refusé par les contraintes physiques ou numériques":"HTTP "+r.status);
+   const state=await configFetch("/api/state");render(state);await reloadConfiguration();
+   $("config-status").textContent="Configuration appliquée · nouvelle génération "+configGeneration;
+  }finally{lock(false);}
+ });
+};
 labels();refresh();pollTraces();pollPerceptions();
 </script></html>

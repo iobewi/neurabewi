@@ -112,6 +112,7 @@ struct Sample {
 }
 struct Session {
     bench: Bench<'static>,
+    configuration: profile::BenchProfile,
     command: Command,
     running: bool,
     cycles: u64,
@@ -125,8 +126,14 @@ struct Session {
 }
 impl Session {
     fn new() -> Self {
+        Self::configured(profile::BenchProfile::default()).expect("valid nominal profile")
+    }
+
+    fn configured(configuration: profile::BenchProfile) -> Result<Self, String> {
+        let bench = profile::build_profile(&configuration)?;
         let mut s = Self {
-            bench: profile::build(),
+            bench,
+            configuration,
             command: Command::default(),
             running: false,
             cycles: 0,
@@ -139,7 +146,7 @@ impl Session {
             factor: 0.0,
         };
         s.record();
-        s
+        Ok(s)
     }
     fn record(&mut self) {
         let p = self.bench.observe();
@@ -176,7 +183,7 @@ impl Session {
             };
             let load = Load {
                 parent_torque_nm: self.command.torque_mnm * 0.001,
-                gravity_nm: 0.001,
+                gravity_nm: self.configuration.gravity_nm,
             };
             let trace = match self
                 .bench
@@ -214,6 +221,7 @@ struct Shared {
 }
 #[derive(Clone)]
 struct Snapshot {
+    configuration: profile::BenchProfile,
     generation: u64,
     running: bool,
     cycles: u64,
@@ -233,6 +241,7 @@ struct Published {
 }
 fn capture(s: &Session, generation: u64) -> Snapshot {
     Snapshot {
+        configuration: s.configuration.clone(),
         generation,
         running: s.running,
         cycles: s.cycles,
@@ -342,6 +351,10 @@ enum Action {
 }
 
 enum Mutation {
+    Configure {
+        generation: u64,
+        profile: Box<profile::BenchProfile>,
+    },
     Command(Command),
     Control(Action),
 }
@@ -352,6 +365,22 @@ struct Request {
 
 fn mutate(s: &mut Session, generation: &mut u64, mutation: &Mutation) -> StatusCode {
     match mutation {
+        Mutation::Configure {
+            generation: expected,
+            profile,
+        } => {
+            if s.running || *expected != *generation {
+                return StatusCode::CONFLICT;
+            }
+            let Some(next) = generation.checked_add(1) else {
+                return StatusCode::CONFLICT;
+            };
+            let Ok(candidate) = Session::configured((**profile).clone()) else {
+                return StatusCode::UNPROCESSABLE_ENTITY;
+            };
+            *s = candidate;
+            *generation = next;
+        }
         Mutation::Command(c) => {
             if !c.valid() {
                 return StatusCode::UNPROCESSABLE_ENTITY;
@@ -375,7 +404,10 @@ fn mutate(s: &mut Session, generation: &mut u64, mutation: &Mutation) -> StatusC
             let Some(next) = generation.checked_add(1) else {
                 return StatusCode::CONFLICT;
             };
-            *s = Session::new();
+            let Ok(candidate) = Session::configured(s.configuration.clone()) else {
+                return StatusCode::INTERNAL_SERVER_ERROR;
+            };
+            *s = candidate;
             *generation = next;
         }
     }
@@ -612,6 +644,35 @@ async fn submit(s: Shared, mutation: Mutation) -> StatusCode {
         Err(mpsc::error::TrySendError::Closed(_)) => StatusCode::SERVICE_UNAVAILABLE,
     }
 }
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ConfigurationRequest {
+    generation: u64,
+    profile: profile::BenchProfile,
+}
+
+async fn configuration(State(s): State<Shared>) -> impl axum::response::IntoResponse {
+    let response = {
+        let p = s.published.lock().unwrap();
+        ConfigurationRequest {
+            generation: p.state.generation,
+            profile: p.state.configuration.clone(),
+        }
+    };
+    json_response(serde_json::to_string(&response).expect("serializable configuration"))
+}
+
+async fn configure(State(s): State<Shared>, Json(c): Json<ConfigurationRequest>) -> StatusCode {
+    submit(
+        s,
+        Mutation::Configure {
+            generation: c.generation,
+            profile: Box::new(c.profile),
+        },
+    )
+    .await
+}
+
 async fn command(State(s): State<Shared>, Json(c): Json<Command>) -> StatusCode {
     if !c.valid() {
         return StatusCode::UNPROCESSABLE_ENTITY;
@@ -639,6 +700,11 @@ async fn main() {
             get(|| async { Html(include_str!("../web/index.html")) }),
         )
         .route("/api/state", get(snapshot))
+        .route("/api/configuration", get(configuration).post(configure))
+        .route(
+            "/api/configuration/nominal",
+            get(|| async { Json(profile::BenchProfile::default()) }),
+        )
         .route("/api/trace", get(trace))
         .route("/api/perceptions", get(perceptions))
         .route("/api/command", post(command))
@@ -855,6 +921,52 @@ mod tests {
         assert!(matches!(s.command.a.mode, Mode::Fast));
         assert!(matches!(s.command.b.mode, Mode::Slow));
         assert_eq!(s.command.torque_mnm.to_bits(), 0.0_f64.to_bits());
+    }
+
+    #[test]
+    fn configuration_transaction_and_reset() {
+        let mut s = Session::new();
+        let mut generation = 0;
+        let mut profile = s.configuration.clone();
+        profile.source_voltage_v = 6.0;
+        profile.initial_bus_voltage_v = 6.0;
+        let apply = Mutation::Configure {
+            generation: 0,
+            profile: Box::new(profile.clone()),
+        };
+        s.running = true;
+        assert_eq!(
+            mutate(&mut s, &mut generation, &apply),
+            StatusCode::CONFLICT
+        );
+        s.running = false;
+        assert_eq!(
+            mutate(&mut s, &mut generation, &apply),
+            StatusCode::NO_CONTENT
+        );
+        assert_eq!(generation, 1);
+        assert_eq!(s.latest.unwrap().bus_v.to_bits(), 6.0_f64.to_bits());
+        assert_eq!(
+            mutate(&mut s, &mut generation, &apply),
+            StatusCode::CONFLICT
+        );
+        profile.resistance_ohm = -1.0;
+        let invalid = Mutation::Configure {
+            generation: 1,
+            profile: Box::new(profile),
+        };
+        assert_eq!(
+            mutate(&mut s, &mut generation, &invalid),
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+        assert_eq!(generation, 1);
+        assert_eq!(s.latest.unwrap().bus_v.to_bits(), 6.0_f64.to_bits());
+        assert_eq!(
+            mutate(&mut s, &mut generation, &Mutation::Control(Action::Reset)),
+            StatusCode::NO_CONTENT
+        );
+        assert_eq!(generation, 2);
+        assert_eq!(s.latest.unwrap().bus_v.to_bits(), 6.0_f64.to_bits());
     }
 
     #[test]
