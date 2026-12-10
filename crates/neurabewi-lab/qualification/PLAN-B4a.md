@@ -16,7 +16,9 @@ previous rendering. Cursor follows viewport coordinates, including detail
 relative origin. Resolution change restores full scale.
 
 Active command displayed independently of draft. External mutations do
-not overwrite drafts. Synchronize explicitly copies active command.
+not overwrite drafts within the same generation. A reset, including an
+external reset, invalidates the previous generation and synchronizes the
+draft to the new active command. Synchronize explicitly copies active command.
 ReleaseTorque is a server-side atomic mutation of torque alone, queued
 and published before acknowledgement; preserves active phase modes/duty.
 UI updates only draft torque on release, leaves phase drafts unchanged.

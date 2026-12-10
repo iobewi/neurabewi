@@ -793,10 +793,23 @@ mod tests {
     fn release_torque_preserves_active_phases() {
         let mut s = Session::new();
         let mut generation = 0;
-        s.command.a = Phase { duty: 42, mode: Mode::Fast };
-        s.command.b = Phase { duty: -23, mode: Mode::Slow };
+        s.command.a = Phase {
+            duty: 42,
+            mode: Mode::Fast,
+        };
+        s.command.b = Phase {
+            duty: -23,
+            mode: Mode::Slow,
+        };
         s.command.torque_mnm = 17.0;
-        assert_eq!(mutate(&mut s, &mut generation, &Mutation::Control(Action::ReleaseTorque)), StatusCode::NO_CONTENT);
+        assert_eq!(
+            mutate(
+                &mut s,
+                &mut generation,
+                &Mutation::Control(Action::ReleaseTorque)
+            ),
+            StatusCode::NO_CONTENT
+        );
         assert_eq!(s.command.a.duty, 42);
         assert_eq!(s.command.b.duty, -23);
         assert!(matches!(s.command.a.mode, Mode::Fast));
