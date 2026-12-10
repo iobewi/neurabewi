@@ -76,6 +76,8 @@ struct Command {
     a: Phase,
     b: Phase,
     torque_mnm: f64,
+    #[serde(default)]
+    position_deg: Option<f64>,
 }
 impl Default for Command {
     fn default() -> Self {
@@ -87,6 +89,7 @@ impl Default for Command {
             a: p,
             b: p,
             torque_mnm: 0.0,
+            position_deg: None,
         }
     }
 }
@@ -96,6 +99,22 @@ impl Command {
             && (-100..=100).contains(&self.b.duty)
             && self.torque_mnm.is_finite()
             && self.torque_mnm.abs() <= 50.0
+            && self.position_deg.is_none_or(|angle| {
+                angle.is_finite() && angle.abs() <= 180.0 && self.torque_mnm >= 0.0
+            })
+    }
+
+    // External virtual compliant hand, not an actuator command. Sampled once
+    // per PWM cycle, with shortest angular error and bounded torque.
+    fn supervisor_torque(self, angle: f64, velocity: f64) -> f64 {
+        let Some(target) = self.position_deg else {
+            return self.torque_mnm * 0.001;
+        };
+        let limit = self.torque_mnm * 0.001;
+        let error = (target.to_radians() - angle + std::f64::consts::PI)
+            .rem_euclid(std::f64::consts::TAU)
+            - std::f64::consts::PI;
+        (0.10 * error - 0.002 * velocity).clamp(-limit, limit)
     }
 }
 #[derive(Clone, Copy, Serialize)]
@@ -182,8 +201,9 @@ impl Session {
                 a: self.command.a.excitation(),
                 b: self.command.b.excitation(),
             };
+            let motor = self.bench.observe().motor;
             let load = Load {
-                parent_torque_nm: self.command.torque_mnm * 0.001,
+                parent_torque_nm: self.command.supervisor_torque(motor.angle_rad, motor.velocity_rad_s),
                 gravity_nm: self.configuration.gravity_nm,
             };
             let trace = match self
@@ -427,7 +447,10 @@ fn mutate(s: &mut Session, generation: &mut u64, mutation: &Mutation) -> StatusC
             s.running = false;
             s.factor = 0.0;
         }
-        Mutation::Control(Action::ReleaseTorque) => s.command.torque_mnm = 0.0,
+        Mutation::Control(Action::ReleaseTorque) => {
+            s.command.torque_mnm = 0.0;
+            s.command.position_deg = None;
+        }
         Mutation::Control(Action::Reset) => {
             let Some(next) = generation.checked_add(1) else {
                 return StatusCode::CONFLICT;
@@ -921,6 +944,25 @@ mod tests {
         );
         assert!(v.replace && v.gap && !v.more);
         assert_eq!(v.records.len(), 128);
+    }
+
+    #[test]
+    fn supervisor_position_is_compliant_and_bounded() {
+        let mut c = Command::default();
+        c.position_deg = Some(90.0);
+        c.torque_mnm = 25.0;
+        assert!(c.valid());
+        assert!((c.supervisor_torque(0.0, 0.0) - 0.025).abs() < 1e-12);
+        assert!(c.supervisor_torque(std::f64::consts::FRAC_PI_2, 0.0).abs() < 1e-12);
+        assert!(c.supervisor_torque(std::f64::consts::PI, 0.0) < 0.0);
+        assert!(c.supervisor_torque(std::f64::consts::FRAC_PI_2, 1.0) < 0.0);
+        c.torque_mnm = 0.0;
+        assert!(c.supervisor_torque(0.0, 0.0).abs() < 1e-12);
+        c.torque_mnm = -25.0;
+        assert!(!c.valid());
+        c.position_deg = None;
+        assert!(c.valid());
+        assert!((c.supervisor_torque(0.0, 0.0) + 0.025).abs() < 1e-12);
     }
 
     #[test]
