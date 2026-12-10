@@ -83,7 +83,7 @@ function plot(canvas,data,visible,large=false,unit=""){
  const xp=t=>left+(right-left)*(t-data.start)/span,yp=v=>bottom-(bottom-top)*(v-lo)/(hi-lo);
  ctx.strokeStyle="#334155";ctx.fillStyle="#94a3b8";ctx.font="11px system-ui";
  for(let i=0;i<5;i++){const y=top+(bottom-top)*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();if(large)ctx.fillText(fmt(hi-(hi-lo)*i/4),2,y+4);}
- if(large){for(let i=0;i<=4;i++){const x=left+(right-left)*i/4;ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();const t=(data.start+span*i/4)/1e9;ctx.textAlign=i===4?"right":i===0?"left":"center";ctx.fillText(t.toFixed(data.mode==="segments"?7:3)+" s",x,h-12);}ctx.textAlign="left";ctx.fillText(unit,2,10);}
+ if(large){for(let i=0;i<=4;i++){const x=left+(right-left)*i/4;ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();const t=(data.start+(data.end-data.start)*i/4)/1e9;ctx.textAlign=i===4?"right":i===0?"left":"center";ctx.fillText(t.toFixed(data.mode==="segments"?9:Math.min(9,Math.max(3,Math.ceil(-Math.log10(Math.max(1,span/4)/1e9))+1)))+" s",x,h-12);}ctx.textAlign="left";ctx.fillText(unit,2,10);}
  ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
  data.series.forEach((series,j)=>{
   if(!visible[j])return;ctx.strokeStyle=colors[j];ctx.fillStyle=colors[j];ctx.lineWidth=1.5;
@@ -108,14 +108,14 @@ function compact(i){
  if(isDrive){$("v"+i).textContent="Ouvrir pour capturer les commandes logiques";return;}
  plot($("c"+i),data,s.v[2].map(()=>true),false,s.v[1]);
  const stat=data.series.map(v=>channelStats(v,data.mode));
- $("v"+i).textContent=stat.map((p,j)=>s.v[3][j]+": "+(s.kind==="electrical"?fmt(p.min)+"…"+fmt(p.max):fmt(latest?.[s.v[2][j]]))+" "+s.v[1]).join(" · ");
+ $("v"+i).textContent=stat.map((p,j)=>s.v[3][j]+": "+(s.kind==="electrical"?fmt(p.min)+"…"+fmt(p.max):fmt(latest?.[s.v[2][j]]))+" "+s.v[1]).join(" · ")+" · "+(rows.length?((data.end-data.start)/1e9).toFixed(3)+" s":"aucune donnée");
 }
 function redraw(){specs.forEach((_,i)=>compact(i));if(scope&&!scope.frozen&&scope.level==="long")refreshScopeFromLive();}
 for(const [i,s] of specs.entries()){
  const b=document.createElement("button");b.className="chart";const title=document.createElement("h3");title.textContent=s.v[0]+" ("+s.v[1]+") ↗";const c=document.createElement("canvas");c.id="c"+i;const v=document.createElement("small");v.id="v"+i;b.append(title,c,v);b.onclick=()=>openScope(i);$(i>=7?"extra-charts":"charts").append(b);
 }
 function openScope(i){
- const s=specs[i];scopeToken++;scope={index:i,level:s.v[2][0]===9?"detail":"long",frozen:false,rows:[],generation,visible:s.v[2].map(()=>true),gap:false,loading:false,nextAfter:null,oldest:null,more:false,previous:[],status:""};
+ const s=specs[i];scopeToken++;scopePointer=null;scope={index:i,level:s.v[2][0]===9?"detail":"long",frozen:false,rows:[],generation,visible:s.v[2].map(()=>true),gap:false,loading:false,nextAfter:null,oldest:null,more:false,previous:[],status:""};
  $("detail-title").textContent=s.v[0]+" · "+s.v[1];$("resolution").value=scope.level;$("resolution").disabled=s.kind==="general"||s.v[2][0]===9;
  const area=$("scope-channels");area.replaceChildren();s.v[3].forEach((label,j)=>{const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=true;c.onchange=()=>{if(scope){scope.visible[j]=c.checked;drawScope();}};l.append(c,document.createTextNode(label));l.style.color=colors[j];area.append(l);});
  $("detail").showModal();if(scope.level==="long")refreshScopeFromLive();else loadScope();
@@ -125,12 +125,19 @@ function refreshScopeFromLive(){
  scope.rows=(specs[scope.index].kind==="general"?samples:longRows()).slice();
  scope.generation=generation;scope.gap=specs[scope.index].kind==="electrical"&&long.gap;scope.status=specs[scope.index].kind==="electrical"?traceMessage:"";drawScope();
 }
-let scopePlot=null;
+let scopePlot=null,scopePointer=null;
+function updateScopeCursor(){
+ const p=scopePlot;
+ if(!p||scopePointer===null){$("scope-cursor").textContent="";return;}
+ const f=Math.max(0,Math.min(1,(scopePointer-p.left)/(p.right-p.left)));
+ const t=p.start+(p.end-p.start)*f;
+ $("scope-cursor").textContent=p.origin!==0||scope?.level==="detail"?"Temps relatif : "+(t/1e9).toFixed(9)+" s · Temps virtuel : "+((p.origin+t)/1e9).toFixed(9)+" s":"Temps du curseur : "+(t/1e9).toFixed(9)+" s";
+}
 function drawScope(){
  if(!scope)return;
  const s=specs[scope.index],data=model(s,scope.rows,scope.level);
  scopePlot=plot($("large"),data,scope.visible,true,s.v[1]);
- $("scope-info").textContent=(scope.frozen?"Vue figée":"Suivi")+" · génération "+scope.generation+" · "+(scope.level==="detail"?"segments, interpolation visuelle locale":scope.level==="fast"?"enveloppes 50 µs":"résolution 10 ms")+" · "+(scope.gap?"Discontinuité / données sautées signalées. ":"")+scope.status+(scope.rows.length?" · "+((data.end-data.start)/1e6).toFixed(3)+" ms affichées":" · aucune donnée");
+ $("scope-info").textContent=(scope.frozen?"Vue figée":"Suivi")+" · génération "+scope.generation+" · "+(scope.level==="detail"?"segments, axe relatif à la capture, interpolation visuelle locale":scope.level==="fast"?"enveloppes 50 µs":"résolution 10 ms")+" · "+(scope.gap?"Discontinuité / données sautées signalées. ":"")+scope.status+(scope.rows.length?" · "+((data.end-data.start)/1e6).toFixed(3)+" ms affichées":" · aucune donnée");
  $("scope-stats").textContent=data.series.map((series,j)=>{const p=channelStats(series,data.mode);return s.v[3][j]+" : min "+fmt(p.min)+" / max "+fmt(p.max)+" "+s.v[1]+" · connues "+p.known+" · inconnues "+p.unknown;}).join("\n");
  $("scope-legend").textContent=scope.level==="detail"&&s.v[2][0]===9?"Codes logiques : 0 roue libre · 1 avant · 2 arrière · 3 freinage. Pas de chemin diode.":"Rouge en bas : extrémités inconnues. Min/max des valeurs observées, non certifiés continus.";
  $("freeze").textContent=scope.level==="long"?(scope.frozen?"Reprendre le suivi":"Figer la vue"):"Capture figée";
@@ -138,9 +145,10 @@ function drawScope(){
  $("capture").disabled=scope.loading||scope.level==="long";
  $("previous").disabled=scope.loading||scope.level==="long"||!scope.previous.length;
  $("next").disabled=scope.loading||scope.level==="long"||!scope.more;
- $("scope-cursor").textContent="";
+ updateScopeCursor();
 }
-$("large").onpointermove=e=>{if(!scopePlot)return;const b=$("large").getBoundingClientRect(),p=scopePlot;const f=Math.max(0,Math.min(1,(e.clientX-b.left-p.left)/(p.right-p.left)));$("scope-cursor").textContent="Temps du curseur : "+((p.origin+p.start+(p.end-p.start)*f)/1e9).toFixed(9)+" s";};
+$("large").onpointermove=e=>{scopePointer=e.clientX-$("large").getBoundingClientRect().left;updateScopeCursor();};
+$("large").onpointerleave=()=>{scopePointer=null;updateScopeCursor();};
 async function traceGet(level,gen,cursor,live){
  const q=new URLSearchParams({level,live:String(live)});
  if(gen>=0&&cursor!==null){q.set("generation",gen);q.set("after",cursor);}
@@ -161,28 +169,29 @@ async function loadScope(direction="latest"){
   if(direction==="next"&&!p.replace)target.previous.push(target.pageStart);
   else if(direction==="previous"&&!p.replace)target.previous.pop();
   else target.previous=[];
-  target.rows=p.records;target.generation=p.generation;target.gap=p.gap;target.nextAfter=p.next_after;target.more=p.more;
+  target.rows=p.records;target.generation=p.generation;target.gap=direction!=="latest"&&p.gap;target.nextAfter=p.next_after;target.more=p.more;
   target.pageStart=p.records.length?(target.level==="detail"?p.records[0].cycle:p.records[0].first_cycle)-1:p.next_after;
   if(!target.previous.length&&p.oldest_cycle!==null&&target.pageStart>=p.oldest_cycle){target.previous.push(Math.max(p.oldest_cycle-1,target.pageStart-(target.level==="detail"?16:128)));}
-  target.frozen=true;target.status="Capture bornée · "+(target.level==="detail"?"16 cycles max":"128 cycles max")+(p.replace&&direction!=="latest"?" · historique remplacé":"");
+  target.frozen=true;target.status=(direction==="latest"?"Nouvelle capture volontaire · ":"Capture bornée · ")+(target.level==="detail"?"16 cycles max":"128 cycles max")+(p.replace&&direction!=="latest"?" · historique remplacé":"");
  }catch(e){if(scope===target&&token===scopeToken)target.status=String(e);}
  finally{if(scope===target&&token===scopeToken){target.loading=false;drawScope();}}
 }
-$("resolution").onchange=()=>{if(!scope)return;scopeToken++;scope.level=$("resolution").value;scope.loading=false;scope.frozen=false;scope.rows=[];scope.previous=[];scope.more=false;scope.gap=false;scope.status="";if(scope.level==="long")refreshScopeFromLive();else loadScope();};
+$("resolution").onchange=()=>{if(!scope)return;scopeToken++;scopePointer=null;scope.level=$("resolution").value;scope.loading=false;scope.frozen=false;scope.rows=[];scope.previous=[];scope.more=false;scope.gap=false;scope.status="";if(scope.level==="long")refreshScopeFromLive();else loadScope();};
 $("freeze").onclick=()=>{if(!scope)return;if(scope.frozen){scope.frozen=false;if(scope.level==="long")refreshScopeFromLive();else loadScope();}else{scope.frozen=true;drawScope();}};
 $("capture").onclick=()=>loadScope();
 $("previous").onclick=()=>loadScope("previous");
 $("next").onclick=()=>loadScope("next");
 $("close").onclick=()=>$("detail").close();
-$("detail").onclose=()=>{scopeToken++;scope=null;scopePlot=null;};
+$("detail").onclose=()=>{scopeToken++;scope=null;scopePlot=null;scopePointer=null;updateScopeCursor();};
 function resetTraces(){
  long={records:[],partial:null,after:null,generation,gap:false};traceMessage="Nouvelle génération · en attente";
- if(scope){scopeToken++;scope.loading=false;scope.rows=[];scope.generation=generation;scope.previous=[];scope.more=false;scope.gap=false;scope.status="Réinitialisation · ancienne capture supprimée";drawScope();}
+ if(scope){scopeToken++;scopePointer=null;scope.loading=false;scope.rows=[];scope.generation=generation;scope.previous=[];scope.more=false;scope.gap=false;scope.status="Réinitialisation · ancienne capture supprimée";drawScope();}
 }
 function mergeLong(p){
  if(p.generation!==generation)return;
- if(p.replace||long.generation!==p.generation){long.records=[];long.gap=p.gap;}
- long.gap||=p.gap;
+ const gap=long.after!==null&&p.gap;
+ if(p.replace||long.generation!==p.generation){long.records=[];long.gap=gap;}
+ long.gap||=gap;
  // Complete buckets only; partial is always replaced, never appended.
  for(const b of p.records){const last=long.records.at(-1);if(last&&b.first_cycle!==last.last_cycle+1){long.gap=true;long.records=[];}long.records.push(b);}
  long.records=long.records.slice(-LONG_LIMIT);long.partial=p.partial;long.after=p.next_after;long.generation=p.generation;
