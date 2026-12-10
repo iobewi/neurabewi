@@ -298,59 +298,8 @@ fn validate_acquisition(c: &BenchProfile, rate: DataRate) -> Result<(), String> 
     Ok(())
 }
 
-fn acquisition(c: &BenchProfile) -> Result<(AdsTiming, BenchConfig<'static>), String> {
-    let gain = match c.ina_gain {
-        20 => Gain::A1,
-        50 => Gain::A2,
-        100 => Gain::A3,
-        200 => Gain::A4,
-        _ => return Err("Invalid INA240 gain".into()),
-    };
-    let pga = match c.ads_pga_uv {
-        6_144_000 => Pga::Fsr6_144,
-        4_096_000 => Pga::Fsr4_096,
-        2_048_000 => Pga::Fsr2_048,
-        1_024_000 => Pga::Fsr1_024,
-        512_000 => Pga::Fsr0_512,
-        256_000 => Pga::Fsr0_256,
-        _ => return Err("Invalid ADS1115 PGA".into()),
-    };
-    let rate = match c.ads_sps {
-        8 => DataRate::Sps8,
-        16 => DataRate::Sps16,
-        32 => DataRate::Sps32,
-        64 => DataRate::Sps64,
-        128 => DataRate::Sps128,
-        250 => DataRate::Sps250,
-        475 => DataRate::Sps475,
-        860 => DataRate::Sps860,
-        _ => return Err("Invalid ADS1115 rate".into()),
-    };
-    validate_acquisition(c, rate)?;
-    let divider = RcDivider {
-        r_high_ohm: c.phase_high_ohm,
-        r_low_ohm: c.phase_low_ohm,
-        c_pf: c.phase_c_pf,
-    };
-    let phase = PhaseVoltage {
-        divider,
-        pin_min_uv: c.phase_min_uv,
-        pin_max_uv: c.phase_max_uv,
-    };
-    let adc = SarAdc {
-        bits: c.adc_bits,
-        full_scale_uv: c.adc_full_scale_uv,
-    };
-    let node = RcNode::new(divider, 0.0).map_err(|e| format!("RC: {e:?}"))?;
-    let ads = AdsTiming::new(0, [node; 4], [phase; 2])
-        .with_floating_dividers()
-        .map_err(|e| format!("ADS: {e:?}"))?
-        .with_pin_monitor(PinLimits {
-            min_v: -0.3,
-            max_v: 3.6,
-        })
-        .map_err(|e| format!("ADS monitor: {e:?}"))?;
-    let config = BenchConfig {
+fn bench_config(c: &BenchProfile, gain: Gain, adc: SarAdc, ads: Config) -> BenchConfig<'static> {
+    BenchConfig {
         period_ns: u64::from(c.period_ns),
         max_hold_ns: u64::from(c.max_hold_ns),
         current_guard_ns: u64::from(c.current_guard_ns),
@@ -420,11 +369,66 @@ fn acquisition(c: &BenchProfile) -> Result<(AdsTiming, BenchConfig<'static>), St
             c.parent_max_age_ns,
         ),
         parent_max_delta: c.parent_max_delta,
-        ads: Config { pga, rate },
+        ads,
         ads_read_ns: u64::from(c.ads_read_ns),
         ads_max_age_ns: u64::from(c.ads_max_age_ns),
         brake_rail: BrakeRail::Low,
+    }
+}
+
+fn acquisition(c: &BenchProfile) -> Result<(AdsTiming, BenchConfig<'static>), String> {
+    let gain = match c.ina_gain {
+        20 => Gain::A1,
+        50 => Gain::A2,
+        100 => Gain::A3,
+        200 => Gain::A4,
+        _ => return Err("Invalid INA240 gain".into()),
     };
+    let pga = match c.ads_pga_uv {
+        6_144_000 => Pga::Fsr6_144,
+        4_096_000 => Pga::Fsr4_096,
+        2_048_000 => Pga::Fsr2_048,
+        1_024_000 => Pga::Fsr1_024,
+        512_000 => Pga::Fsr0_512,
+        256_000 => Pga::Fsr0_256,
+        _ => return Err("Invalid ADS1115 PGA".into()),
+    };
+    let rate = match c.ads_sps {
+        8 => DataRate::Sps8,
+        16 => DataRate::Sps16,
+        32 => DataRate::Sps32,
+        64 => DataRate::Sps64,
+        128 => DataRate::Sps128,
+        250 => DataRate::Sps250,
+        475 => DataRate::Sps475,
+        860 => DataRate::Sps860,
+        _ => return Err("Invalid ADS1115 rate".into()),
+    };
+    validate_acquisition(c, rate)?;
+    let divider = RcDivider {
+        r_high_ohm: c.phase_high_ohm,
+        r_low_ohm: c.phase_low_ohm,
+        c_pf: c.phase_c_pf,
+    };
+    let phase = PhaseVoltage {
+        divider,
+        pin_min_uv: c.phase_min_uv,
+        pin_max_uv: c.phase_max_uv,
+    };
+    let adc = SarAdc {
+        bits: c.adc_bits,
+        full_scale_uv: c.adc_full_scale_uv,
+    };
+    let node = RcNode::new(divider, 0.0).map_err(|e| format!("RC: {e:?}"))?;
+    let ads = AdsTiming::new(0, [node; 4], [phase; 2])
+        .with_floating_dividers()
+        .map_err(|e| format!("ADS: {e:?}"))?
+        .with_pin_monitor(PinLimits {
+            min_v: -0.3,
+            max_v: 3.6,
+        })
+        .map_err(|e| format!("ADS monitor: {e:?}"))?;
+    let config = bench_config(c, gain, adc, Config { pga, rate });
     Ok((ads, config))
 }
 
