@@ -34,9 +34,9 @@ dialog .modal-heading button{flex:none;min-height:44px;min-width:88px;white-spac
 #scope-display .legend label{margin:0}#scope-cursor{display:block;min-height:1.5em;font-variant-numeric:tabular-nums}
 #refinement-status:empty{display:none}#scope-legend{font-size:11px;line-height:1.35}
 #scope-stats table{table-layout:auto}#scope-stats td{font-variant-numeric:tabular-nums}
-#physical-scope #horizontal-scale-label{display:none}
+#physical-scope #horizontal-scale-label{display:block}
 #physical-scope #scope-zoom{grid-template-columns:repeat(2,minmax(0,1fr))}
-#physical-scope #scope-zoom label:last-child{grid-column:span 2}
+
 </style><main><header><div><h1>NeuraBeWI Lab</h1><small>SIM-08C2 · Banc virtuel configurable · Observateur</small></div><small id="status">Connexion…</small></header>
 <section><div class="row"><button data-action="start">Démarrer</button><button data-action="pause">Pause</button><button data-action="reset">Réinitialiser</button><button id="open-config">Configuration du banc</button><button id="open-diagnostic">Diagnostic matériel</button></div><div class="grid"><div><small>Temps virtuel</small><div class="metric" id="time">—</div></div><div><small>Cycles PWM</small><div class="metric" id="cycles">—</div></div><div><small>Facteur calcul (dernier lot)</small><div class="metric" id="factor">—</div></div></div><div id="error" role="alert"></div></section>
 <div class="workbench"><article><h2>Superviseur — actionneur virtuel</h2><svg viewBox="0 0 240 240" aria-label="Angle du rotor"><rect x="45" y="12" width="150" height="150" rx="12" fill="#334155"/><circle cx="120" cy="87" r="63" fill="#101720" stroke="#64748b"/><rect x="105" y="29" width="30" height="24" rx="4" fill="#2dd4bf"/><rect x="154" y="72" width="24" height="30" rx="4" fill="#fbbf24"/><circle cx="120" cy="87" r="29" fill="#475569"/><g id="target-arm" visibility="hidden"><path d="M120 87 V187" stroke="#fbbf24" stroke-width="8" stroke-dasharray="6 5"/><circle cx="120" cy="187" r="9" stroke="#fbbf24" stroke-width="2" fill="none"/></g><g id="arm"><rect x="115" y="87" width="10" height="100" fill="#cbd5e1"/><rect x="100" y="180" width="40" height="25" rx="4" fill="#94a3b8"/></g><circle cx="120" cy="87" r="6" fill="#e2e8f0"/></svg><div id="angle">—</div><table class="supervisor-controls"><tbody>
@@ -47,7 +47,7 @@ dialog .modal-heading button{flex:none;min-height:44px;min-width:88px;white-spac
 <div id="instrument-tabs" class="row" role="tablist" aria-label="Instrumentation physique"></div>
 <div id="physical-scope" role="tabpanel" aria-labelledby="tab-0"></div><small id="trace-status" role="status">En attente des traces électriques…</small></article></div>
 <section><h2>Perceptions enfant</h2><small>Codes natifs · Publications numériques · Cliquer pour agrandir</small><small id="perception-status" role="status" style="display:block;margin:8px 0">En attente des perceptions…</small><div id="child-charts" class="grid"></div></section><section><h2>Perceptions superviseur</h2><small>Position et delta du tracker, en codes natifs</small><div id="parent-charts" class="grid"></div></section><section><h2>Validation et export</h2><small>Prévu pour SIM-08D : aucune validation ou export fictif dans ce candidat.</small></section>
-<dialog id="diagnostic" aria-labelledby="diagnostic-title"><div class="modal-heading"><h2 id="diagnostic-title">Diagnostic matériel — excitations manuelles</h2><button id="close-diagnostic" type="button">× Fermer</button></div><label>Phase A <output id="av">0 %</output><input id="a" type="range" min="-100" max="100" value="0"></label><select id="am"><option value="coast">Roue libre</option><option value="brake">Freinage</option><option value="slow">PWM lente</option><option value="fast">PWM rapide</option></select><label>Phase B <output id="bv">0 %</output><input id="b" type="range" min="-100" max="100" value="0"></label><select id="bm"><option value="coast">Roue libre</option><option value="brake">Freinage</option><option value="slow">PWM lente</option><option value="fast">PWM rapide</option></select><button id="apply">Appliquer les commandes</button><button id="sync-command">Synchroniser</button><div id="active-command" aria-live="polite"></div><small id="draft-status"></small></dialog><dialog id="detail" aria-labelledby="detail-title"><div class="modal-heading"><h2 id="detail-title"></h2><button id="close" type="button" aria-label="Fermer l’oscilloscope">× Fermer</button></div><div id="scope-body"><div class="row scope-tools"><label for="resolution">Résolution</label><select id="resolution"><option value="long">Échantillons · 200 cycles</option><option value="fast">Échantillons · 1 cycle</option><option value="detail">Courbe physique · segments</option><option value="native" hidden>Publications natives · 128 cycles</option></select></div><div id="scope-display"><div class="scope-screen-head"><small id="scope-info" role="status"></small><small id="scope-scale"></small></div><canvas id="large" aria-label="Oscilloscope"></canvas><div id="scope-channels" class="legend"></div><small id="scope-cursor"></small></div><div class="row scope-tools scope-acquisition"><button id="freeze">Figer la vue</button><button id="capture">Nouvelle capture</button><button id="native-oldest" hidden>Début historique</button><button id="previous">Page précédente</button><button id="next">Page suivante</button></div><div class="grid" id="scope-zoom"><label id="horizontal-scale-label">Échelle horizontale <output id="zxv">×1</output><input id="zx" type="range" min="1" max="20" step="0.5" value="1"></label><label id="vertical-scale-label">Échelle verticale <output id="zyv">×1</output><input id="zy" type="range" min="1" max="10" step="0.5" value="1"></label><label>Position horizontale<input id="px" type="range" min="0" max="100" value="100"></label><label>Position verticale<input id="py" type="range" min="0" max="100" value="50"></label></div><div class="row"><button id="zoom-reset">Échelle automatique</button><button id="zoom-more" type="button">Temps/div −</button><button id="zoom-less" type="button">Temps/div +</button><small id="refinement-status" role="status"></small></div><div id="scope-legend" class="legend"></div><div id="scope-stats"></div><div id="scope-pin-stats" hidden></div></div></dialog><dialog id="configuration" aria-labelledby="configuration-title"><div class="modal-heading"><h2 id="configuration-title">Configuration du banc</h2><button id="close-config" type="button" aria-label="Fermer la configuration">× Fermer</button></div><small>Application uniquement en pause : crée une nouvelle génération à t=0, efface commandes et historiques. Le reset conserve la configuration active. Les historiques restent bornés en nombre de cycles : leur durée dépend du PWM. La table de calibration NTC reste fixe (0, 25, 50 °C), indépendante du modèle physique. VM et NTC sont des mesures statiques sans dynamique RC. Les unités du formulaire sont adaptées aux composants ; les fichiers JSON conservent les unités natives. La validation à la construction ne garantit pas la stabilité en fonctionnement : les paramètres expérimentaux peuvent provoquer un arrêt numérique.</small><div class="row" style="margin-top:12px"><button id="config-nominal">Profil nominal</button><button id="config-reload">Recharger l'actif</button><button id="config-refresh-generation">Actualiser la génération</button><button id="config-export">Exporter le brouillon JSON</button><label>Importer JSON <input type="file" id="config-import" accept=".json,application/json"></label></div><form id="config-form"><div id="config-fields"></div><button id="config-apply" type="submit">Appliquer et réinitialiser</button></form><p id="config-status" role="status"></p></dialog></main>
+<dialog id="diagnostic" aria-labelledby="diagnostic-title"><div class="modal-heading"><h2 id="diagnostic-title">Diagnostic matériel — excitations manuelles</h2><button id="close-diagnostic" type="button">× Fermer</button></div><label>Phase A <output id="av">0 %</output><input id="a" type="range" min="-100" max="100" value="0"></label><select id="am"><option value="coast">Roue libre</option><option value="brake">Freinage</option><option value="slow">PWM lente</option><option value="fast">PWM rapide</option></select><label>Phase B <output id="bv">0 %</output><input id="b" type="range" min="-100" max="100" value="0"></label><select id="bm"><option value="coast">Roue libre</option><option value="brake">Freinage</option><option value="slow">PWM lente</option><option value="fast">PWM rapide</option></select><button id="apply">Appliquer les commandes</button><button id="sync-command">Synchroniser</button><div id="active-command" aria-live="polite"></div><small id="draft-status"></small></dialog><dialog id="detail" aria-labelledby="detail-title"><div class="modal-heading"><h2 id="detail-title"></h2><button id="close" type="button" aria-label="Fermer l’oscilloscope">× Fermer</button></div><div id="scope-body"><div class="row scope-tools"><label for="resolution">Résolution</label><select id="resolution"><option value="long">Échantillons · 200 cycles</option><option value="fast">Échantillons · 1 cycle</option><option value="detail">Courbe physique · segments</option><option value="native" hidden>Publications natives · 128 cycles</option></select></div><div id="scope-display"><div class="scope-screen-head"><small id="scope-info" role="status"></small><small id="scope-scale"></small></div><canvas id="large" aria-label="Oscilloscope"></canvas><div id="scope-channels" class="legend"></div><small id="scope-cursor"></small></div><div class="row scope-tools scope-acquisition"><button id="freeze">Figer la vue</button><button id="capture">Nouvelle capture</button><button id="native-oldest" hidden>Début historique</button><button id="previous">Page précédente</button><button id="next">Page suivante</button></div><div class="grid" id="scope-zoom"><label id="horizontal-scale-label"><span id="horizontal-label">Cycles affichés</span> <output id="zxv">—</output><input id="zx" type="range" min="1" max="128" step="1" value="1"></label><label id="vertical-scale-label">Échelle verticale <output id="zyv">×1</output><input id="zy" type="range" min="1" max="10" step="0.5" value="1"></label><label>Position horizontale<input id="px" type="range" min="0" max="100" value="100"></label><label>Position verticale<input id="py" type="range" min="0" max="100" value="50"></label></div><div class="row"><button id="zoom-reset">Échelle automatique</button><button id="zoom-more" type="button">Temps/div −</button><button id="zoom-less" type="button">Temps/div +</button><small id="refinement-status" role="status"></small></div><div id="scope-legend" class="legend"></div><div id="scope-stats"></div><div id="scope-pin-stats" hidden></div></div></dialog><dialog id="configuration" aria-labelledby="configuration-title"><div class="modal-heading"><h2 id="configuration-title">Configuration du banc</h2><button id="close-config" type="button" aria-label="Fermer la configuration">× Fermer</button></div><small>Application uniquement en pause : crée une nouvelle génération à t=0, efface commandes et historiques. Le reset conserve la configuration active. Les historiques restent bornés en nombre de cycles : leur durée dépend du PWM. La table de calibration NTC reste fixe (0, 25, 50 °C), indépendante du modèle physique. VM et NTC sont des mesures statiques sans dynamique RC. Les unités du formulaire sont adaptées aux composants ; les fichiers JSON conservent les unités natives. La validation à la construction ne garantit pas la stabilité en fonctionnement : les paramètres expérimentaux peuvent provoquer un arrêt numérique.</small><div class="row" style="margin-top:12px"><button id="config-nominal">Profil nominal</button><button id="config-reload">Recharger l'actif</button><button id="config-refresh-generation">Actualiser la génération</button><button id="config-export">Exporter le brouillon JSON</button><label>Importer JSON <input type="file" id="config-import" accept=".json,application/json"></label></div><form id="config-form"><div id="config-fields"></div><button id="config-apply" type="submit">Appliquer et réinitialiser</button></form><p id="config-status" role="status"></p></dialog></main>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -319,7 +319,7 @@ function redraw(){
 function openScope(i){
  if(specs[i].kind!=="perception"){selectPhysical(i);return;}
  if($("detail").open)return;
- savedPhysical=scope?{scope,zoom:readZoom(),max:$("zx").max}:null;
+ savedPhysical=scope?{scope,zoom:readZoom(),max:$("zx").max,raw:$("zx").value}:null;
  if(savedPhysical){savedPhysical.scope.loading=false;savedPhysical.scope.lastFollowCycle=-1;}
  $("detail").append($("scope-body"));
  beginScope(i);$("detail").showModal();refreshNativeScope();
@@ -336,27 +336,62 @@ function refreshNativeScope(){
 }
 let scopePlot=null,scopePointer=null,refinementToken=0;
 function clearRefinement(){refinementToken++;if(scope){scope.refined=null;scope.refinementStatus="";}}
+// Physical time window is independent of the retained sample resolution.
+// A value at the rightmost slider position means the complete capture.
+function cycleWindow(total,requested){
+ const available=Math.max(0,total);
+ const span=Math.min(available,Math.max(1,requested));
+ return {span,x:span>0?available/span:1,canPan:available>span+1e-9};
+}
+function syncCycleControl(data){
+ const native=scope?.level==="native",z=$("zx");
+ setText("horizontal-label",native?"Zoom horizontal":"Cycles affichés");
+ if(native){z.min=1;z.step=.5;z.disabled=false;return;}
+ const total=Math.max(0,(data.end-data.start)/PERIOD),max=Math.max(1,Math.ceil(total));
+ const oldValue=Number(z.value),all=scope?.allCycles??true;
+ z.min=1;z.step=1;z.max=max;z.value=all?max:Math.min(max,oldValue);
+ z.disabled=total<=1;
+}
 function readZoom(){
- const x=Number($("zx").value),y=Number($("zy").value);
- setText("zxv","×"+x);if(!scope||specs[scope.index].kind==="perception")setText("zyv","×"+y);
- $("px").disabled=x===1;$("py").disabled=y===1;
+ const native=!scope||scope.level==="native",y=Number($("zy").value);
+ let x=Number($("zx").value);
+ if(native){setText("zxv","×"+x);setText("zyv","×"+y);$("px").disabled=x===1;}
+ else{
+  const data=model(specs[scope.index],scope.rows,scope.level,scope.seed);
+  const c=cycleWindow((data.end-data.start)/PERIOD,x);
+  x=c.x;setText("zxv",Number(c.span.toFixed(3))+" cycles");$("px").disabled=!c.canPan;
+ }
+ $("py").disabled=y===1;
  return {x,y,px:Number($("px").value),py:Number($("py").value)};
 }
 function resetZoom(){
- $("zx").max=20;$("zx").value=1;$("zy").value=1;$("px").value=100;$("py").value=50;readZoom();
+ $("zx").min=1;$("zx").max=20;$("zx").step=.5;$("zx").value=1;$("zx").disabled=false;
+ $("zy").value=1;$("px").value=100;$("py").value=50;
+ if(scope)scope.allCycles=true;
 }
-for(const id of ["zx","px"])$(id).oninput=()=>{if(scope&&scope.level!=="native"&&scope.level!=="long"){scopeToken++;scope.loading=false;scope.frozen=true;}clearRefinement();drawScope();};
+function editHorizontal(){
+ if(scope&&scope.level!=="native"){
+  if(scope.level!=="long"){scopeToken++;scope.loading=false;}
+  scope.frozen=true;
+ }
+ clearRefinement();drawScope();
+}
+$("zx").oninput=()=>{if(scope&&scope.level!=="native")scope.allCycles=Number($("zx").value)===Number($("zx").max);editHorizontal();};
+$("px").oninput=editHorizontal;
 for(const id of ["zx","px"])$(id).onchange=()=>refineScope();
 for(const id of ["zy","py"])$(id).oninput=()=>drawScope();
 $("zoom-reset").onclick=()=>{clearRefinement();resetZoom();drawScope();};
 function changeZoom(factor){
  if(!scope)return;
- if(scope.level!=="native"&&scope.level!=="long"){scopeToken++;scope.loading=false;scope.frozen=true;}
+ if(scope.level!=="native"){
+  const z=$("zx"),value=Math.max(1,Math.min(Number(z.max),Math.round(Number(z.value)/factor)));
+  z.value=value;scope.allCycles=value===Number(z.max);editHorizontal();refineScope();return;
+ }
  clearRefinement();
  const data=model(specs[scope.index],scope.rows,scope.level,scope.seed);
- const max=Math.max(20,Math.ceil((data.end-data.start)/1));
+ const max=Math.max(20,Math.ceil(data.end-data.start));
  const x=Math.min(max,Math.max(1,Number($("zx").value)*factor));
- $("zx").max=Math.max(20,x);$("zx").value=x;drawScope();refineScope();
+ $("zx").max=Math.max(20,x);$("zx").value=x;drawScope();
 }
 $("zoom-more").onclick=()=>changeZoom(2);
 $("zoom-less").onclick=()=>changeZoom(.5);
@@ -367,7 +402,7 @@ async function refineScope(){
  const target=scope;
  if(!target||target.loading||target.level==="native"||target.level==="detail"||specs[target.index].kind!=="electrical")return;
  const zoom=readZoom(),base=model(specs[target.index],target.rows,target.level,target.seed);
- if(!target.rows.length)return;
+ if(!target.rows.length||zoom.x===1)return;
  const span=(base.end-base.start)/zoom.x,start=base.start+(base.end-base.start-span)*zoom.px/100,end=start+span;
  const first=Math.floor(start/PERIOD)+1,last=Math.ceil(end/PERIOD),count=last-first+1;
  const level=count<=64?"detail":target.level==="long"&&count<=512?"fast":null;
@@ -497,6 +532,7 @@ function scopeUnit(value,unit){
 function drawScope(){
  if(!scope)return;
  const s=specs[scope.index],data=model(s,scope.rows,scope.level,scope.seed);
+ syncCycleControl(data);
  const zoom=readZoom();
  scopePlot=plot($("large"),scope.refined??data,scope.visible,true,s.v[1],scope.refined?{...zoom,x:1,px:0}:zoom);
  const warning=[scope.gap?"Discontinuité de l’historique":null,/indisponible|incomplète|expiré|HTTP|429|occupé|Error|non actualisées|remplacé/i.test(scope.status??"")?scope.status:null,/indisponible|incomplète|expiré|HTTP|429|occupé|Error/i.test(scope.refinementStatus??"")?scope.refinementStatus:null].filter(Boolean).join(" · ");
@@ -559,7 +595,7 @@ $("detail").onclose=()=>{
  $("physical-scope").append($("scope-body"));
  const saved=savedPhysical;savedPhysical=null;
  if(saved&&saved.scope.generation===generation){
-  scope=saved.scope;scopeControls();$("zx").max=saved.max;$("zx").value=saved.zoom.x;$("zy").value=saved.zoom.y;$("px").value=saved.zoom.px;$("py").value=saved.zoom.py;
+  scope=saved.scope;scopeControls();$("zx").max=saved.max;$("zx").value=saved.raw;$("zy").value=saved.zoom.y;$("px").value=saved.zoom.px;$("py").value=saved.zoom.py;
   if(scope.level==="long"&&!scope.frozen)refreshScopeFromLive();else drawScope();followPhysical();
  }else selectPhysical(activePhysical);
 };
@@ -567,7 +603,7 @@ function resetTraces(){
  savedPhysical=null;
  long={records:[],partial:null,after:null,generation,gap:false};traceMessage="Nouvelle génération · en attente";
  perception={rows:[],seed:[],generation,status:"Nouvelle génération",gap:false};$("perception-status").textContent=perception.status;
- if(scope){clearRefinement();scopeToken++;scopePointer=null;scope.loading=false;scope.rows=[];scope.seed=[];scope.generation=generation;scope.previous=[];scope.more=false;scope.gap=false;scope.status="Réinitialisation · ancienne capture supprimée";scope.lastFollowCycle=-1;if(scope.level!=="native")scope.frozen=false;drawScope();}
+ if(scope){clearRefinement();scopeToken++;scopePointer=null;scope.loading=false;scope.rows=[];scope.seed=[];scope.generation=generation;scope.previous=[];scope.more=false;scope.gap=false;scope.status="Réinitialisation · ancienne capture supprimée";scope.lastFollowCycle=-1;scope.allCycles=true;if(scope.level!=="native")scope.frozen=false;drawScope();}
 }
 function mergeLong(p){
  if(p.generation!==generation)return;
