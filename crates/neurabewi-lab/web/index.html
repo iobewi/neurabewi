@@ -150,16 +150,18 @@ function channelStats(series,mode){
 // Keep temporal precision; reduce tick density only if measured labels
 // cannot fit. Endpoint labels are aligned inward, interior labels centered.
 function timeTicks(ctx,data,left,right){
- const span=Math.max(1,data.end-data.start);
- const digits=data.mode==="segments"?9:Math.min(9,Math.max(3,Math.ceil(-Math.log10(Math.max(1,span/4)/1e9))+1));
+ const span=Math.max(0,data.end-data.start);
  const relative=data.mode!=="steps";
+ const digits=data.mode==="segments"?9:Math.min(9,Math.max(3,Math.ceil(-Math.log10(Math.max(1,span/4)/1e9))+1));
  const factor=span<1e3?1:span<1e6?1e3:span<1e9?1e6:1e9;
  const suffix=factor===1?"ns":factor===1e3?"µs":factor===1e6?"ms":"s";
- const label=t=>relative?axisNumber((t-data.start)/factor,span/4/factor)+" "+suffix:(t/1e9).toFixed(digits)+" s";
- for(const divisions of [4,2,1]){
+ // Derive relative labels directly from the left-to-right screen fraction,
+ // not by subtracting large absolute timestamps. A degenerate window
+ // has one label at the left, never two zero labels.
+ const label=f=>relative?axisNumber(span*f/factor,Math.max(1e-12,span/4/factor))+" "+suffix:((data.start+span*f)/1e9).toFixed(digits)+" s";
+ for(const divisions of span>0?[4,2,1]:[]){
   const ticks=Array.from({length:divisions+1},(_,i)=>{
-   const x=left+(right-left)*i/divisions;
-   const text=label(data.start+(data.end-data.start)*i/divisions);
+   const f=i/divisions,x=left+(right-left)*f,text=label(f);
    const width=ctx.measureText(text).width;
    const align=i===0?"left":i===divisions?"right":"center";
    const a=align==="left"?x:align==="right"?x-width:x-width/2;
@@ -167,9 +169,7 @@ function timeTicks(ctx,data,left,right){
   });
   if(ticks.every((t,i)=>t.a>=left-.01&&t.b<=right+.01&&(i===0||t.a>=ticks[i-1].b+8)))return ticks;
  }
- // Extremely narrow canvas: keep one exact label if it fits, rather
- // than overlapping endpoints. The cursor still reports the full time.
- const text=label(data.start);
+ const text=label(0);
  return ctx.measureText(text).width<=right-left?[{x:left,text,align:"left"}]:[];
 }
 // Oscilloscope ranges follow 1, 2, 5 times powers of ten.
