@@ -138,7 +138,8 @@ function plot(canvas,data,visible,large=false,unit="",zoom=null){
  let lo=Infinity,hi=-Infinity;
  stats.forEach((s,i)=>{if(visible[i]&&s.known){lo=Math.min(lo,s.min);hi=Math.max(hi,s.max);}});
  if(!finite(lo)||!finite(hi)){if(data.mode==="steps"&&data.end>data.start&&visible.some(Boolean)){lo=0;hi=1;}else{ctx.fillStyle="#94a3b8";ctx.font="12px system-ui";ctx.fillText("Aucune donnée disponible",8,22);return null;}}
- if(lo===hi){const p=data.mode==="steps"?1:Math.max(Math.abs(lo)*.01,.000001);lo-=p;hi+=p;}
+ if(data.mode==="steps"){const p=Math.max(1,(hi-lo)*.05);lo-=p;hi+=p;}
+ else if(lo===hi){const p=Math.max(Math.abs(lo)*.01,.000001);lo-=p;hi+=p;}
  if(zoom){
   const full=data.end-data.start, width=full/zoom.x, start=data.start+(full-width)*zoom.px/100;
   data={...data,start,end:start+width};
@@ -171,7 +172,7 @@ function plot(canvas,data,visible,large=false,unit="",zoom=null){
     if(p.b<data.start||p.a>data.end){previous=p;continue;}
     const a=xp(Math.max(p.a,data.start)),b=xp(Math.min(p.b,data.end));
     if(finite(p.v)){
-     ctx.strokeStyle=colors[j];ctx.setLineDash(p.quality==="stale"?[4,3]:[]);ctx.beginPath();
+     ctx.strokeStyle=colors[j];ctx.setLineDash(p.quality==="stale"?[4,3]:p.quality==="unknown"?[1,3]:[]);ctx.beginPath();
      if(previous&&previous.b===p.a&&finite(previous.v)&&p.a>=data.start){ctx.moveTo(a,yp(previous.v));ctx.lineTo(a,yp(p.v));}
      ctx.moveTo(a,yp(p.v));ctx.lineTo(b,yp(p.v));ctx.stroke();
     }else{ctx.fillStyle=p.quality==="missing"?"#64748b":"#f87171";ctx.fillRect(a,bottom-3-j*4,Math.max(1,b-a),3);}
@@ -228,6 +229,7 @@ function resetZoom(){
 }
 for(const id of ["zx","zy","px","py"])$(id).oninput=()=>drawScope();
 $("zoom-reset").onclick=()=>{resetZoom();drawScope();};
+function qualityLabel(q){return ({fresh:"fraîche",stale:"périmée",invalid:"invalide",missing:"absente",unknown:"indéterminée"})[q]??"indéterminée";}
 function updateScopeCursor(){
  const p=scopePlot;
  if(!p||scopePointer===null){$("scope-cursor").textContent="";return;}
@@ -238,7 +240,7 @@ function updateScopeCursor(){
  $("scope-cursor").textContent=p.origin!==0||scope?.level==="detail"?"Temps relatif : "+(t/1e9).toFixed(9)+" s · Temps virtuel : "+((p.origin+t)/1e9).toFixed(9)+" s":"Temps du curseur : "+(t/1e9).toFixed(9)+" s";
  if(scope?.level==="native"){
   const spec=specs[scope.index],data=perceptionModel(scope.rows,spec.v[2],scope.seed);
-  const details=data.series.map((series,j)=>{if(!scope.visible[j])return null;const p=series.find((p,i)=>t>=p.a&&(t<p.b||(i===series.length-1&&t===p.b)));return spec.v[3][j]+": "+(p?.v??"—")+" · "+(p?.quality??"missing")+(p?.event?" · séq. "+p.event.sequence+" · publication "+p.event.t_available+" ns":"");}).filter(Boolean);
+  const details=data.series.map((series,j)=>{if(!scope.visible[j])return null;const p=series.find((p,i)=>t>=p.a&&(t<p.b||(i===series.length-1&&t===p.b)));return spec.v[3][j]+": "+(p?.v??"—")+" · "+qualityLabel(p?.quality??"missing")+(p?.event?" · séq. "+p.event.sequence+" · publication "+p.event.t_available+" ns":"");}).filter(Boolean);
   $("scope-cursor").textContent+=" · "+details.join(" | ");
  }
 }
@@ -248,7 +250,7 @@ function drawScope(){
  scopePlot=plot($("large"),data,scope.visible,true,s.v[1],readZoom());
  $("scope-info").textContent=(scope.frozen?"Vue figée":"Suivi")+" · génération "+scope.generation+" · "+(scope.level==="native"?"publications natives":scope.level==="detail"?"segments, axe relatif à la capture, interpolation visuelle locale":scope.level==="fast"?"enveloppes 50 µs":"résolution 10 ms")+(scope.gap?" · Discontinuité / données sautées signalées.":"")+(scope.status?" · "+scope.status:"")+(scope.rows.length?" · "+((data.end-data.start)/1e6).toFixed(3)+" ms disponibles"+(scopePlot?" · "+((scopePlot.end-scopePlot.start)/1e6).toFixed(6)+" ms affichées":""):" · aucune donnée");
  $("scope-stats").textContent=s.kind==="perception"?s.v[3].map((name,j)=>{const channel=s.v[2][j]===7?6:s.v[2][j];const count=scope.rows.filter(r=>r.events[channel]).length;return name+" : "+count+" publications dans la page";}).join("\n"):"Statistiques de la capture complète (indépendantes du zoom)\n"+data.series.map((series,j)=>{const p=channelStats(series,data.mode);return s.v[3][j]+" : min "+fmt(p.min)+" / max "+fmt(p.max)+" "+s.v[1]+" · connues "+p.known+" · inconnues "+p.unknown;}).join("\n");
- $("scope-legend").textContent=s.kind==="perception"?"Escaliers : codes natifs. Pointillés : qualité périmée observée en fin de cycle. Rouge : invalide ou code indisponible. Gris : absent. Qualité intra-cycle non déterminée.":scope.level==="detail"&&s.v[2][0]===9?"Codes logiques : 0 roue libre · 1 avant · 2 arrière · 3 freinage. Pas de chemin diode.":"Rouge en bas : extrémités inconnues. Min/max des valeurs observées, non certifiés continus.";
+ $("scope-legend").textContent=s.kind==="perception"?"Escaliers : codes natifs. Tirets : qualité périmée observée en fin de cycle. Pointillés courts : qualité indéterminée. Rouge : invalide ou code indisponible. Gris : absent. Qualité intra-cycle non déterminée.":scope.level==="detail"&&s.v[2][0]===9?"Codes logiques : 0 roue libre · 1 avant · 2 arrière · 3 freinage. Pas de chemin diode.":"Rouge en bas : extrémités inconnues. Min/max des valeurs observées, non certifiés continus.";
  $("freeze").textContent=(scope.level==="long"||scope.level==="native")?(scope.frozen?"Reprendre le suivi":"Figer la vue"):"Capture figée";
  $("freeze").disabled=scope.loading||!(scope.level==="long"||scope.level==="native");
  $("capture").disabled=scope.loading||scope.level==="long";
@@ -359,10 +361,22 @@ async function pollPerceptions(){
  try{
   if(gen<0||busy||perceptionBusy)return;
   perceptionBusy=true;
-  const p=await perceptionGet(gen);
+  const cursor=perception.generation===gen?(perception.rows.at(-1)?.cycle??null):null;
+  const p=await perceptionGet(gen,cursor,true);
   if(gen!==generation||started!==epoch||busy||p.generation!==gen)return;
-  const previous=perception.rows.at(-1)?.cycle,first=p.records[0]?.cycle;
-  perception={rows:p.records,seed:p.seed??[],generation:gen,gap:previous!==undefined&&first!==undefined&&first>previous+1,status:"Aperçu intermittent · dernière page · "+p.records.length+" cycles"};
+  if(!p.replace&&!p.records.length){
+   // An empty delta is unchanged, not an empty acquisition.
+   $("perception-status").textContent=perception.status+(perception.gap?" · cycles intermédiaires non affichés":"");
+   return;
+  }
+  let rows=p.records,seed=p.seed??[];
+  if(!p.replace&&cursor!==null){
+   rows=perception.rows.concat(rows);
+   const trim=Math.max(0,rows.length-128);
+   seed=endSeed(perception.seed,rows.slice(0,trim));
+   rows=rows.slice(trim);
+  }
+  perception={rows,seed,generation:gen,gap:cursor!==null&&p.gap,status:"Aperçu intermittent · dernière page · "+rows.length+" cycles"};
   $("perception-status").textContent=perception.status+(perception.gap?" · cycles intermédiaires non affichés":"");
   for(let i=9;i<specs.length;i++)compact(i);
   refreshNativeScope();
