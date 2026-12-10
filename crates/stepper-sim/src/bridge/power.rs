@@ -582,6 +582,9 @@ impl PoweredMotor {
             &mut |a, b, paths, duration| {
                 segments.push(TerminalSegment {
                     duration,
+                    current: [[a.motor.current_a, a.motor.current_b], [b.motor.current_a, b.motor.current_b]],
+                    bus: [a.bus_voltage_v, b.bus_voltage_v],
+                    voltage: std::array::from_fn(|i| [plant.phase_voltage(a, paths[i], i), plant.phase_voltage(b, paths[i], i)]),
                     floating_emf: std::array::from_fn(|i| {
                         if matches!(paths[i], Path::Open) && floating_common_v[i].is_none() {
                             Some(f64::midpoint(phase(a, i).1, phase(b, i).1))
@@ -637,9 +640,29 @@ impl PoweredMotor {
 /// Fixed-path segment of the accepted physical trajectory.
 pub(crate) struct TerminalSegment {
     pub(crate) duration: f64,
+    pub(crate) current: [[f64; 2]; 2],
+    pub(crate) bus: [f64; 2],
+    pub(crate) voltage: [[f64; 2]; 2],
     pub(crate) floating_emf: [Option<f64>; 2],
     pub(crate) start: [Option<[f64; 2]>; 2],
     pub(crate) end: [Option<[f64; 2]>; 2],
+}
+
+impl Model {
+    // The differential winding voltage is defined even on an open path;
+    // its common mode is not needed. Use the same electrical boundary
+    // equations as the accepted physical path.
+    fn phase_voltage(self, s: PoweredState, path: Path, index: usize) -> f64 {
+        let (current, emf) = phase(s, index);
+        match path {
+            Path::Forward => s.bus_voltage_v - self.bridge.drive_resistance_ohm * current,
+            Path::Reverse => -s.bus_voltage_v - self.bridge.drive_resistance_ohm * current,
+            Path::Brake => -self.bridge.brake_resistance_ohm * current,
+            Path::Positive => -(s.bus_voltage_v + 2.0 * self.bridge.diodes.forward_drop_v),
+            Path::Negative => s.bus_voltage_v + 2.0 * self.bridge.diodes.forward_drop_v,
+            Path::Open => emf,
+        }
+    }
 }
 
 fn terminal_pairs(
