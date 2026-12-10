@@ -132,7 +132,18 @@ fn config() -> BenchConfig<'static> {
     }
 }
 
-
 pub(crate) fn build() -> Bench<'static> {
-    Bench::new(plant(), ads().with_floating_dividers().unwrap().with_pin_monitor(PinLimits { min_v: -0.3, max_v: 3.6 }).unwrap(), config()).unwrap()
+    Bench::new(
+        plant(),
+        ads()
+            .with_floating_dividers()
+            .unwrap()
+            .with_pin_monitor(PinLimits {
+                min_v: -0.3,
+                max_v: 3.6,
+            })
+            .unwrap(),
+        config(),
+    )
+    .unwrap()
 }
