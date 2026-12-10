@@ -140,11 +140,11 @@ struct Request {
     reply: oneshot::Sender<StatusCode>,
 }
 
-fn mutate(s: &mut Session, generation: &mut u64, mutation: Mutation) -> StatusCode {
+fn mutate(s: &mut Session, generation: &mut u64, mutation: &Mutation) -> StatusCode {
     match mutation {
         Mutation::Command(c) => {
             if !c.valid() { return StatusCode::UNPROCESSABLE_ENTITY; }
-            s.command = c;
+            s.command = *c;
             // A disabled phase has no meaningful duty.
             for phase in [&mut s.command.a, &mut s.command.b] {
                 if matches!(phase.mode, Mode::Coast | Mode::Brake) { phase.duty = 0; }
@@ -162,7 +162,7 @@ fn mutate(s: &mut Session, generation: &mut u64, mutation: Mutation) -> StatusCo
     StatusCode::NO_CONTENT
 }
 
-fn worker(mut s: Session, mut rx: mpsc::Receiver<Request>, tx: watch::Sender<Arc<String>>) {
+fn worker(mut s: Session, mut rx: mpsc::Receiver<Request>, tx: &watch::Sender<Arc<String>>) {
     let mut generation = 0;
     let mut published = Instant::now();
     loop {
@@ -174,7 +174,7 @@ fn worker(mut s: Session, mut rx: mpsc::Receiver<Request>, tx: watch::Sender<Arc
                 Err(mpsc::error::TryRecvError::Empty) => break,
                 Err(mpsc::error::TryRecvError::Disconnected) => return,
             };
-            let status = mutate(&mut s, &mut generation, req.mutation);
+            let status = mutate(&mut s, &mut generation, &req.mutation);
             if status.is_success() {
                 tx.send_replace(encode(&s, generation));
                 published = Instant::now();
@@ -191,7 +191,7 @@ fn worker(mut s: Session, mut rx: mpsc::Receiver<Request>, tx: watch::Sender<Arc
         } else {
             // No busy polling when paused. Wake immediately for a command.
             let Some(req) = rx.blocking_recv() else { return; };
-            let status = mutate(&mut s, &mut generation, req.mutation);
+            let status = mutate(&mut s, &mut generation, &req.mutation);
             if status.is_success() {
                 tx.send_replace(encode(&s, generation));
                 published = Instant::now();
@@ -226,7 +226,7 @@ async fn main() {
     let session = Session::new();
     let (tx, snapshots) = watch::channel(encode(&session, 0));
     let (requests, rx) = mpsc::channel(QUEUE_CAPACITY);
-    std::thread::spawn(move || worker(session, rx, tx));
+    std::thread::spawn(move || worker(session, rx, &tx));
     let s = Shared { requests, snapshots };
     let app = Router::new().route("/", get(|| async { Html(include_str!("../web/index.html")) }))
         .route("/api/state", get(snapshot)).route("/api/command", post(command))
@@ -258,8 +258,8 @@ mod tests {
         let mut s = Session::new();
         let mut generation = 0;
         s.error = Some("injected test fault".into());
-        assert_eq!(mutate(&mut s, &mut generation, Mutation::Control(Action::Start)), StatusCode::CONFLICT);
-        assert_eq!(mutate(&mut s, &mut generation, Mutation::Control(Action::Reset)), StatusCode::NO_CONTENT);
+        assert_eq!(mutate(&mut s, &mut generation, &Mutation::Control(Action::Start)), StatusCode::CONFLICT);
+        assert_eq!(mutate(&mut s, &mut generation, &Mutation::Control(Action::Reset)), StatusCode::NO_CONTENT);
         assert_eq!(generation, 1);
         assert_eq!(s.cycles, 0);
         assert!(!s.running && s.error.is_none());
@@ -273,7 +273,7 @@ mod tests {
         let s = Session::new();
         let (tx, snapshots) = watch::channel(encode(&s, 0));
         let (requests, rx) = mpsc::channel(QUEUE_CAPACITY);
-        let thread = std::thread::spawn(move || worker(s, rx, tx));
+        let thread = std::thread::spawn(move || worker(s, rx, &tx));
         let shared = Shared { requests, snapshots };
         assert_eq!(submit(shared.clone(), Mutation::Control(Action::Start)).await, StatusCode::NO_CONTENT);
         assert_eq!(submit(shared.clone(), Mutation::Control(Action::Pause)).await, StatusCode::NO_CONTENT);
