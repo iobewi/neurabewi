@@ -232,7 +232,8 @@ impl Published {
         }
         for (cycle, trace) in s.pending.drain(..) { self.collector.record(cycle, &trace); }
         let after = self.samples.back().map(|p| p.time_ns);
-        for sample in s.history.iter().rev().take_while(|p| after.is_none_or(|n| p.time_ns > n)).rev() {
+        let start = s.history.partition_point(|p| after.is_some_and(|n| p.time_ns <= n));
+        for sample in s.history.iter().skip(start) {
             if self.samples.len() == HISTORY { self.samples.pop_front(); }
             self.samples.push_back(*sample);
         }
