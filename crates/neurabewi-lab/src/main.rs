@@ -1,10 +1,11 @@
 //! Local virtual laboratory. No browser-side plant model.
 #![forbid(unsafe_code)]
 mod profile;
+mod collector;
 
 use axum::{
     Json, Router,
-    extract::State,
+    extract::{State, Query},
     http::StatusCode,
     response::Html,
     routing::{get, post},
@@ -114,6 +115,7 @@ struct Session {
     cycles: u64,
     error: Option<String>,
     history: VecDeque<Sample>,
+    collector: collector::Collector,
     factor: f64,
 }
 impl Session {
@@ -125,6 +127,7 @@ impl Session {
             cycles: 0,
             error: None,
             history: VecDeque::with_capacity(HISTORY),
+            collector: collector::Collector::new(),
             factor: 0.0,
         };
         s.record();
@@ -163,12 +166,16 @@ impl Session {
                 parent_torque_nm: self.command.torque_mnm * 0.001,
                 gravity_nm: 0.001,
             };
-            if let Err(e) = self.bench.run_cycle(cmd, load, Environment::default()) {
-                self.error = Some(format!("{e:?}"));
-                self.running = false;
-                break;
-            }
+            let trace = match self.bench.run_cycle_observed(cmd, load, Environment::default()) {
+                Ok(trace) => trace,
+                Err(e) => {
+                    self.error = Some(format!("{e:?}"));
+                    self.running = false;
+                    break;
+                }
+            };
             self.cycles += 1;
+            self.collector.record(self.cycles, &trace);
             completed += 1;
             self.record();
         }
@@ -181,9 +188,9 @@ impl Session {
 #[derive(Clone)]
 struct Shared {
     requests: mpsc::Sender<Request>,
-    snapshots: watch::Receiver<Arc<String>>,
+    snapshots: watch::Receiver<Arc<Snapshot>>,
 }
-#[derive(Serialize)]
+// Publish immutable typed values, never JSON, on the physics thread.
 struct Snapshot {
     generation: u64,
     running: bool,
@@ -192,26 +199,54 @@ struct Snapshot {
     error: Option<String>,
     command: Command,
     samples: Vec<Sample>,
-    child: String,
-    parent: String,
-    pins: String,
+    child: stepper_sim::bench::ChildFrame,
+    parent: stepper_sim::bench::ParentFrame,
+    pins: Option<[stepper_sim::monitoring::PinStats; 4]>,
+    // Publish a bounded live window; larger histories are queried separately
+    // through the same immutable snapshot.
+    fast: Vec<collector::Bucket>,
+    long: Vec<collector::Bucket>,
+    pending: Option<collector::Bucket>,
+    detail: Vec<collector::Detail>,
 }
-fn encode(s: &Session, generation: u64) -> Arc<String> {
-    Arc::new(
-        serde_json::to_string(&Snapshot {
-            generation,
-            running: s.running,
-            cycles: s.cycles,
-            factor: s.factor,
-            error: s.error.clone(),
-            command: s.command,
-            samples: s.history.iter().copied().collect(),
-            child: format!("{:#?}", s.bench.child_frame()),
-            parent: format!("{:#?}", s.bench.parent_frame()),
-            pins: format!("{:#?}", s.bench.pin_stats()),
-        })
-        .expect("serializable snapshot"),
-    )
+fn capture(s: &Session, generation: u64) -> Arc<Snapshot> {
+    Arc::new(Snapshot {
+        generation, running: s.running, cycles: s.cycles, factor: s.factor,
+        error: s.error.clone(), command: s.command,
+        samples: s.history.iter().copied().collect(),
+        child: s.bench.child_frame(), parent: s.bench.parent_frame(), pins: s.bench.pin_stats(),
+        fast: s.collector.fast.iter().copied().collect(),
+        long: s.collector.long.iter().copied().collect(),
+        pending: s.collector.pending,
+        detail: s.collector.detail.iter().cloned().collect(),
+    })
+}
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cursor {
+    generation: Option<u64>,
+    after: Option<u64>,
+}
+#[derive(Serialize)]
+struct StateResponse<'a> {
+    generation: u64, running: bool, cycles: u64, factor: f64,
+    error: &'a Option<String>, command: Command,
+    samples: &'a [Sample], latest: Sample, replace: bool,
+    child: String, parent: String, pins: String,
+}
+fn state_json(s: &Snapshot, cursor: &Cursor) -> String {
+    let oldest = s.samples[0].time_ns / 50_000;
+    let replace = cursor.generation != Some(s.generation)
+        || cursor.after.is_none_or(|n| n > s.cycles || n.saturating_add(1) < oldest);
+    let start = if replace { 0 } else {
+        s.samples.partition_point(|p| p.time_ns / 50_000 <= cursor.after.unwrap())
+    };
+    serde_json::to_string(&StateResponse {
+        generation: s.generation, running: s.running, cycles: s.cycles, factor: s.factor,
+        error: &s.error, command: s.command, samples: &s.samples[start..],
+        latest: *s.samples.last().unwrap(), replace,
+        child: format!("{:#?}", s.child), parent: format!("{:#?}", s.parent), pins: format!("{:#?}", s.pins),
+    }).expect("serializable state")
 }
 
 #[derive(Deserialize)]
@@ -262,7 +297,7 @@ fn mutate(s: &mut Session, generation: &mut u64, mutation: &Mutation) -> StatusC
     StatusCode::NO_CONTENT
 }
 
-fn worker(mut s: Session, mut rx: mpsc::Receiver<Request>, tx: &watch::Sender<Arc<String>>) {
+fn worker(mut s: Session, mut rx: mpsc::Receiver<Request>, tx: &watch::Sender<Arc<Snapshot>>) {
     let mut generation = 0;
     let mut published = Instant::now();
     loop {
@@ -276,7 +311,7 @@ fn worker(mut s: Session, mut rx: mpsc::Receiver<Request>, tx: &watch::Sender<Ar
             };
             let status = mutate(&mut s, &mut generation, &req.mutation);
             if status.is_success() {
-                tx.send_replace(encode(&s, generation));
+                tx.send_replace(capture(&s, generation));
                 published = Instant::now();
             }
             // An acknowledged reset/pause always has a corresponding snapshot.
@@ -285,7 +320,7 @@ fn worker(mut s: Session, mut rx: mpsc::Receiver<Request>, tx: &watch::Sender<Ar
         if s.running {
             s.tick();
             if !s.running || published.elapsed() >= PUBLISH_INTERVAL {
-                tx.send_replace(encode(&s, generation));
+                tx.send_replace(capture(&s, generation));
                 published = Instant::now();
             }
         } else {
@@ -295,7 +330,7 @@ fn worker(mut s: Session, mut rx: mpsc::Receiver<Request>, tx: &watch::Sender<Ar
             };
             let status = mutate(&mut s, &mut generation, &req.mutation);
             if status.is_success() {
-                tx.send_replace(encode(&s, generation));
+                tx.send_replace(capture(&s, generation));
                 published = Instant::now();
             }
             let _ = req.reply.send(status);
@@ -303,15 +338,51 @@ fn worker(mut s: Session, mut rx: mpsc::Receiver<Request>, tx: &watch::Sender<Ar
     }
 }
 
-async fn snapshot(State(s): State<Shared>) -> impl axum::response::IntoResponse {
+fn json_response(body: String) -> impl axum::response::IntoResponse {
+    ([(axum::http::header::CONTENT_TYPE, "application/json"),
+      (axum::http::header::CACHE_CONTROL, "no-store")], body)
+}
+async fn snapshot(State(s): State<Shared>, Query(cursor): Query<Cursor>) -> impl axum::response::IntoResponse {
     let data = s.snapshots.borrow().clone();
-    (
-        [
-            (axum::http::header::CONTENT_TYPE, "application/json"),
-            (axum::http::header::CACHE_CONTROL, "no-store"),
-        ],
-        data.as_str().to_owned(),
-    )
+    json_response(state_json(&data, &cursor))
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Level { Fast, Long, Detail }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TraceQuery {
+    level: Level,
+    generation: Option<u64>,
+    after: Option<u64>,
+}
+#[derive(Serialize)]
+struct TraceResponse<'a, T> {
+    generation: u64, cycles: u64, replace: bool,
+    oldest_cycle: Option<u64>, next_after: u64,
+    records: &'a [T], partial: Option<collector::Bucket>,
+}
+fn trace_json<T: Serialize>(s: &Snapshot, query: &TraceQuery, records: &[T],
+    cycle: impl Fn(&T) -> u64, last_cycle: impl Fn(&T) -> u64,
+    partial: Option<collector::Bucket>, stride: u64) -> String {
+    let oldest = records.first().map(&cycle);
+    let newest = records.last().map_or(0, last_cycle);
+    let replace = query.generation != Some(s.generation)
+        || query.after.is_none_or(|n| n > newest || oldest.is_some_and(|first| n.saturating_add(stride) < first));
+    let start = if replace { 0 } else { records.partition_point(|r| cycle(r) <= query.after.unwrap()) };
+    serde_json::to_string(&TraceResponse {
+        generation: s.generation, cycles: s.cycles, replace, oldest_cycle: oldest,
+        next_after: newest, records: &records[start..], partial,
+    }).expect("serializable trace")
+}
+async fn trace(State(s): State<Shared>, Query(q): Query<TraceQuery>) -> impl axum::response::IntoResponse {
+    let data = s.snapshots.borrow().clone();
+    let body = match q.level {
+        Level::Fast => trace_json(&data, &q, &data.fast, |b| b.first_cycle, |b| b.last_cycle, None, 1),
+        Level::Long => trace_json(&data, &q, &data.long, |b| b.first_cycle, |b| b.last_cycle, data.pending, 1),
+        Level::Detail => trace_json(&data, &q, &data.detail, |b| b.cycle, |b| b.cycle, None, 1),
+    };
+    json_response(body)
 }
 async fn submit(s: Shared, mutation: Mutation) -> StatusCode {
     let (reply, result) = oneshot::channel();
@@ -333,7 +404,7 @@ async fn control(State(s): State<Shared>, Json(a): Json<Action>) -> StatusCode {
 #[tokio::main]
 async fn main() {
     let session = Session::new();
-    let (tx, snapshots) = watch::channel(encode(&session, 0));
+    let (tx, snapshots) = watch::channel(capture(&session, 0));
     let (requests, rx) = mpsc::channel(QUEUE_CAPACITY);
     std::thread::spawn(move || worker(session, rx, &tx));
     let s = Shared {
@@ -346,6 +417,7 @@ async fn main() {
             get(|| async { Html(include_str!("../web/index.html")) }),
         )
         .route("/api/state", get(snapshot))
+        .route("/api/trace", get(trace))
         .route("/api/command", post(command))
         .route("/api/control", post(control))
         .with_state(s);
@@ -389,7 +461,7 @@ mod tests {
         assert_eq!(generation, 1);
         assert_eq!(s.cycles, 0);
         assert!(!s.running && s.error.is_none());
-        let snapshot: serde_json::Value = serde_json::from_str(&encode(&s, generation)).unwrap();
+        let snapshot: serde_json::Value = serde_json::from_str(&state_json(&capture(&s, generation), &Cursor::default())).unwrap();
         assert_eq!(snapshot["generation"], 1);
         assert_eq!(snapshot["command"]["torque_mnm"], 0.0);
     }
@@ -397,7 +469,7 @@ mod tests {
     #[tokio::test]
     async fn acknowledged_mutations_publish_before_reply() {
         let s = Session::new();
-        let (tx, snapshots) = watch::channel(encode(&s, 0));
+        let (tx, snapshots) = watch::channel(capture(&s, 0));
         let (requests, rx) = mpsc::channel(QUEUE_CAPACITY);
         let thread = std::thread::spawn(move || worker(s, rx, &tx));
         let shared = Shared {
@@ -417,12 +489,31 @@ mod tests {
             StatusCode::NO_CONTENT
         );
         let v: serde_json::Value =
-            serde_json::from_str(shared.snapshots.borrow().as_str()).unwrap();
+            serde_json::from_str(&state_json(&shared.snapshots.borrow(), &Cursor::default())).unwrap();
         assert_eq!(v["generation"], 1);
         assert_eq!(v["cycles"], 0);
         assert_eq!(v["running"], false);
         drop(shared);
         thread.join().unwrap();
+    }
+
+    #[test]
+    fn delta_and_generation_recovery() {
+        let mut s = Session::new();
+        s.running = true;
+        s.tick();
+        let data = capture(&s, 3);
+        let cursor = Cursor { generation: Some(3), after: Some(s.cycles - 1) };
+        let v: serde_json::Value = serde_json::from_str(&state_json(&data, &cursor)).unwrap();
+        assert_eq!(v["replace"], false);
+        assert_eq!(v["samples"].as_array().unwrap().len(), 1);
+        let cursor = Cursor { generation: Some(2), after: Some(s.cycles) };
+        let v: serde_json::Value = serde_json::from_str(&state_json(&data, &cursor)).unwrap();
+        assert_eq!(v["replace"], true);
+        assert_eq!(data.fast.len(), BATCH);
+        let q = TraceQuery { level: Level::Detail, generation: Some(3), after: Some(s.cycles - 1) };
+        let v: serde_json::Value = serde_json::from_str(&trace_json(&data, &q, &data.detail, |b| b.cycle, |b| b.cycle, None, 1)).unwrap();
+        assert!(v["records"].as_array().unwrap().iter().all(|r| r["cycle"] == s.cycles));
     }
 
     #[test]
