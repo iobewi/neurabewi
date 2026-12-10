@@ -994,10 +994,7 @@ mod tests {
             ..c.clone()
         };
         assert!(Session::configured(invalid).is_err());
-        let invalid = profile::BenchProfile {
-            period_ns: 1,
-            ..c
-        };
+        let invalid = profile::BenchProfile { period_ns: 1, ..c };
         assert!(Session::configured(invalid).is_err());
     }
 
