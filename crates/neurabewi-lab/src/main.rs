@@ -1,6 +1,7 @@
 //! Local virtual laboratory. No browser-side plant model.
 #![forbid(unsafe_code)]
 mod collector;
+mod perception;
 mod profile;
 
 use axum::{
@@ -117,6 +118,8 @@ struct Session {
     error: Option<String>,
     history: VecDeque<Sample>,
     pending: Vec<(u64, Vec<stepper_sim::bench::ElectricalSegment>)>,
+    perception_observer: perception::Observer,
+    perception_pending: Vec<perception::Record>,
     latest: Option<Sample>,
     factor: f64,
 }
@@ -130,6 +133,8 @@ impl Session {
             error: None,
             history: VecDeque::with_capacity(HISTORY),
             pending: Vec::with_capacity(BATCH),
+            perception_observer: perception::Observer::default(),
+            perception_pending: Vec::with_capacity(BATCH),
             latest: None,
             factor: 0.0,
         };
@@ -186,6 +191,11 @@ impl Session {
             };
             self.cycles += 1;
             self.pending.push((self.cycles, trace));
+            self.perception_pending.push(self.perception_observer.record(
+                self.cycles,
+                &self.bench.child_frame(),
+                &self.bench.parent_frame(),
+            ));
             completed += 1;
             self.record();
         }
@@ -218,6 +228,7 @@ struct Published {
     state: Snapshot,
     samples: VecDeque<Sample>,
     collector: collector::Collector,
+    perceptions: perception::History,
 }
 fn capture(s: &Session, generation: u64) -> Snapshot {
     Snapshot {
@@ -239,15 +250,20 @@ impl Published {
             state: capture(s, 0),
             samples: s.history.clone(),
             collector: collector::Collector::new(),
+            perceptions: perception::History::new(),
         }
     }
     fn update(&mut self, s: &mut Session, generation: u64) {
         if self.state.generation != generation {
             self.collector = collector::Collector::new();
+            self.perceptions = perception::History::new();
             self.samples.clear();
         }
         for (cycle, trace) in s.pending.drain(..) {
             self.collector.record(cycle, &trace);
+        }
+        for record in s.perception_pending.drain(..) {
+            self.perceptions.record(record);
         }
         let after = self.samples.back().map(|p| p.time_ns);
         let start = s
@@ -565,6 +581,28 @@ async fn trace(State(s): State<Shared>, Query(q): Query<TraceQuery>) -> axum::re
         _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
+async fn perceptions(
+    State(s): State<Shared>,
+    Query(q): Query<perception::Query>,
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let Ok(permit) = s.trace_slots.clone().try_acquire_owned() else {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    };
+    let result = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        let page = {
+            let p = s.published.lock().unwrap();
+            p.perceptions.page(p.state.generation, &q)
+        };
+        serde_json::to_string(&page)
+    })
+    .await;
+    match result {
+        Ok(Ok(body)) => json_response(body).into_response(),
+        _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
 async fn submit(s: Shared, mutation: Mutation) -> StatusCode {
     let (reply, result) = oneshot::channel();
     match s.requests.try_send(Request { mutation, reply }) {
@@ -601,6 +639,7 @@ async fn main() {
         )
         .route("/api/state", get(snapshot))
         .route("/api/trace", get(trace))
+        .route("/api/perceptions", get(perceptions))
         .route("/api/command", post(command))
         .route("/api/control", post(control))
         .with_state(s);
