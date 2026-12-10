@@ -46,7 +46,7 @@ Registre unique de l'état des sujets. Le détail et la justification sont dans 
 
 ## Matériel
 
-**Figé :** ESP32-P4 ; nouveau NEMA17 4,1 V/1,5 A ; deux HR8833 avec ponts parallèles ; shunts 25 mΩ ; INA240A1 ×2 ; ADS1115 réservé aux tensions différentielles ; quatre diviseurs 47 kΩ/10 kΩ avec 100 nF ; AS5600 réservé au parent ; NTC 10 kΩ (observation enfant) ; rail logique 3,3 V et alimentation moteur de laboratoire indépendante ; horodatage ADS1115 via ALERT/RDY.
+**Figé :** ESP32-P4 ; [17HS3401, NEMA17 4,1 V/1,5 A](../04-materiel/03-actionneur/01-nema17.md) ; deux HR8833 avec ponts parallèles ; shunts 25 mΩ ; INA240A1 ×2 ; ADS1115 réservé aux tensions différentielles ; quatre diviseurs 47 kΩ/10 kΩ avec 100 nF ; AS5600 réservé au parent ; NTC 10 kΩ (observation enfant) ; rail logique 3,3 V et alimentation moteur de laboratoire indépendante ; horodatage ADS1115 via ALERT/RDY.
 
 | Sujet | État |
 |---|---|
@@ -54,7 +54,7 @@ Registre unique de l'état des sujets. Le détail et la justification sont dans 
 | Mesure de tension et observabilité électrique | Architecture retenue ; [observabilité à démontrer](../05-qualification/01-observabilite.md) |
 | Calibration NTC | À qualifier |
 | Couplage parental | À concevoir et qualifier ; encodeur solidaire de l'enfant même désaccouplé |
-| Référence exacte du moteur, brochage réel | À relever |
+| Brochage réel du moteur | À relever |
 | VM et limite CC définitives, découplage, isolation USB | À décider |
 | Acquisition du bus VM, ADC courant, référence analogique INA240 | À décider et qualifier |
 | Méthode de synchronisation ADC/PWM, paramètres PWM, cadences, seuils | À qualifier |
