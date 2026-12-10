@@ -297,6 +297,27 @@ struct Cursor {
     after: Option<u64>,
 }
 #[derive(Serialize)]
+struct PinSummary {
+    min_v: Option<f64>,
+    max_v: Option<f64>,
+    excursions: u64,
+    flagged_segment_s: f64,
+    unknown_s: f64,
+}
+
+impl From<stepper_sim::monitoring::PinStats> for PinSummary {
+    fn from(p: stepper_sim::monitoring::PinStats) -> Self {
+        Self {
+            min_v: p.min_v,
+            max_v: p.max_v,
+            excursions: p.excursions,
+            flagged_segment_s: p.flagged_segment_s,
+            unknown_s: p.unknown_s,
+        }
+    }
+}
+
+#[derive(Serialize)]
 struct StateResponse {
     period_ns: u32,
     generation: u64,
@@ -312,6 +333,7 @@ struct StateResponse {
     child: String,
     parent: String,
     pins: String,
+    pin_stats: Option<[PinSummary; 4]>,
 }
 fn state_json(p: &Published, cursor: &Cursor) -> StateResponse {
     let s = &p.state;
@@ -343,6 +365,7 @@ fn state_json(p: &Published, cursor: &Cursor) -> StateResponse {
         child: format!("{:#?}", s.child),
         parent: format!("{:#?}", s.parent),
         pins: format!("{:#?}", s.pins),
+        pin_stats: s.pins.map(|pins| pins.map(PinSummary::from)),
     }
 }
 

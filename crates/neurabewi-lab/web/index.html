@@ -8,14 +8,19 @@ button:disabled{opacity:.5;cursor:default}.chart h3{font-size:14px}.chart small{
 dialog .modal-heading{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:nowrap;background:#192430;padding:8px 0 12px;border-bottom:1px solid #475569;margin-bottom:12px}
 dialog .modal-heading h2{margin:0;min-width:0;overflow-wrap:anywhere}
 dialog .modal-heading button{flex:none;min-height:44px;min-width:88px;white-space:nowrap}
+#scope-stats,#scope-pin-stats{margin:12px 0;font-size:13px;white-space:normal}
+.stats-scroll{overflow-x:auto}.stats-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.stats-table th,.stats-table td{padding:7px 9px;border-bottom:1px solid #334155;text-align:right;white-space:nowrap}
+.stats-table th:first-child,.stats-table td:first-child{text-align:left}
+.stats-table th{color:#94a3b8;font-weight:500}.stats-heading{font-size:14px;margin:12px 0 5px}
 </style><main><header><div><h1>NeuraBeWI Lab</h1><small>SIM-08C2 · Banc virtuel configurable · Observateur</small></div><small id="status">Connexion…</small></header>
 <section><div class="row"><button data-action="start">Démarrer</button><button data-action="pause">Pause</button><button data-action="reset">Réinitialiser</button><button id="open-config">Configuration du banc</button></div><div class="grid"><div><small>Temps virtuel</small><div class="metric" id="time">—</div></div><div><small>Cycles PWM</small><div class="metric" id="cycles">—</div></div><div><small>Facteur calcul (dernier lot)</small><div class="metric" id="factor">—</div></div></div><div id="error" role="alert"></div></section>
 <div class="grid"><article><h2>Actionneur virtuel</h2><svg viewBox="0 0 240 240" aria-label="Angle du rotor"><rect x="45" y="12" width="150" height="150" rx="12" fill="#334155"/><circle cx="120" cy="87" r="63" fill="#101720" stroke="#64748b"/><rect x="105" y="29" width="30" height="24" rx="4" fill="#2dd4bf"/><rect x="154" y="72" width="24" height="30" rx="4" fill="#fbbf24"/><circle cx="120" cy="87" r="29" fill="#475569"/><g id="arm"><rect x="115" y="87" width="10" height="100" fill="#cbd5e1"/><rect x="100" y="180" width="40" height="25" rx="4" fill="#94a3b8"/></g><circle cx="120" cy="87" r="6" fill="#e2e8f0"/></svg><div id="angle">—</div></article>
 <article><h2>Excitations manuelles</h2><label>Phase A <output id="av">0 %</output><input id="a" type="range" min="-100" max="100" value="0"></label><select id="am"><option value="coast">Roue libre</option><option value="brake">Freinage</option><option value="slow">PWM lente</option><option value="fast">PWM rapide</option></select><label>Phase B <output id="bv">0 %</output><input id="b" type="range" min="-100" max="100" value="0"></label><select id="bm"><option value="coast">Roue libre</option><option value="brake">Freinage</option><option value="slow">PWM lente</option><option value="fast">PWM rapide</option></select><label>Couple parental (mNm)<output id="tv">0</output><input id="torque" type="range" min="-50" max="50" step="any" value="0"></label><button id="apply">Appliquer les commandes</button><button id="release">Relâcher le couple</button><button id="sync-command">Synchroniser</button><div id="active-command" aria-live="polite"></div><small id="draft-status"></small></article></div>
 <section><h2>Perceptions enfant</h2><small>Codes natifs · Publications numériques · Cliquer pour agrandir</small><small id="perception-status" role="status" style="display:block;margin:8px 0">En attente des perceptions…</small><div id="child-charts" class="grid"></div></section><section><h2>Perceptions parent</h2><small>Position et delta du tracker, en codes natifs</small><div id="parent-charts" class="grid"></div></section><h2 style="margin-top:20px">Instrumentation · cliquer pour agrandir</h2><small id="instrumentation-cadence">Électricité : valeurs physiques aux extrémités des intervalles (200 cycles). Mécanique, thermique et énergie : échantillons tous les 200 cycles. Les extrema ne sont pas des bornes continues certifiées.</small><small id="trace-status" role="status">En attente des traces électriques…</small><div id="charts" class="grid"></div><section><h2>Instrumentation complémentaire</h2><div id="extra-charts" class="grid"></div></section>
-<section><h2>Surveillance des broches ADS</h2><pre id="pins"></pre></section>
+
 <section><h2>Validation et export</h2><small>Prévu pour SIM-08D : aucune validation ou export fictif dans ce candidat.</small></section>
-<dialog id="detail" aria-labelledby="detail-title"><div class="modal-heading"><h2 id="detail-title"></h2><button id="close" type="button" aria-label="Fermer l’oscilloscope">× Fermer</button></div><div class="row scope-tools"><label for="resolution">Résolution</label><select id="resolution"><option value="long">Échantillons · 200 cycles</option><option value="fast">Échantillons · 1 cycle</option><option value="detail">Courbe physique · segments</option><option value="native" hidden>Publications natives · 128 cycles</option></select><button id="freeze">Figer la vue</button><button id="capture">Nouvelle capture</button><button id="native-oldest" hidden>Début historique</button><button id="previous">Page précédente</button><button id="next">Page suivante</button></div><div id="scope-channels" class="legend"></div><div class="grid" id="scope-zoom"><label>Zoom X <output id="zxv">×1</output><input id="zx" type="range" min="1" max="20" step="0.5" value="1"></label><label>Zoom Y <output id="zyv">×1</output><input id="zy" type="range" min="1" max="10" step="0.5" value="1"></label><label>Position X<input id="px" type="range" min="0" max="100" value="100"></label><label>Position Y<input id="py" type="range" min="0" max="100" value="50"></label></div><div class="row"><button id="zoom-reset">Échelle automatique</button><button id="zoom-more" type="button">Zoom X +</button><button id="zoom-less" type="button">Zoom X −</button><small id="refinement-status" role="status"></small></div><small id="scope-info" role="status"></small><canvas id="large" aria-label="Oscilloscope"></canvas><div id="scope-legend" class="legend"></div><pre id="scope-stats"></pre><small id="scope-cursor"></small></dialog><dialog id="configuration" aria-labelledby="configuration-title"><div class="modal-heading"><h2 id="configuration-title">Configuration du banc</h2><button id="close-config" type="button" aria-label="Fermer la configuration">× Fermer</button></div><small>Application uniquement en pause : crée une nouvelle génération à t=0, efface commandes et historiques. Le reset conserve la configuration active. Les historiques restent bornés en nombre de cycles : leur durée dépend du PWM. La table de calibration NTC reste fixe (0, 25, 50 °C), indépendante du modèle physique. VM et NTC sont des mesures statiques sans dynamique RC. Les unités du formulaire sont adaptées aux composants ; les fichiers JSON conservent les unités natives. La validation à la construction ne garantit pas la stabilité en fonctionnement : les paramètres expérimentaux peuvent provoquer un arrêt numérique.</small><div class="row" style="margin-top:12px"><button id="config-nominal">Profil nominal</button><button id="config-reload">Recharger l'actif</button><button id="config-refresh-generation">Actualiser la génération</button><button id="config-export">Exporter le brouillon JSON</button><label>Importer JSON <input type="file" id="config-import" accept=".json,application/json"></label></div><form id="config-form"><div id="config-fields"></div><button id="config-apply" type="submit">Appliquer et réinitialiser</button></form><p id="config-status" role="status"></p></dialog></main>
+<dialog id="detail" aria-labelledby="detail-title"><div class="modal-heading"><h2 id="detail-title"></h2><button id="close" type="button" aria-label="Fermer l’oscilloscope">× Fermer</button></div><div class="row scope-tools"><label for="resolution">Résolution</label><select id="resolution"><option value="long">Échantillons · 200 cycles</option><option value="fast">Échantillons · 1 cycle</option><option value="detail">Courbe physique · segments</option><option value="native" hidden>Publications natives · 128 cycles</option></select><button id="freeze">Figer la vue</button><button id="capture">Nouvelle capture</button><button id="native-oldest" hidden>Début historique</button><button id="previous">Page précédente</button><button id="next">Page suivante</button></div><div id="scope-channels" class="legend"></div><div class="grid" id="scope-zoom"><label>Zoom X <output id="zxv">×1</output><input id="zx" type="range" min="1" max="20" step="0.5" value="1"></label><label>Zoom Y <output id="zyv">×1</output><input id="zy" type="range" min="1" max="10" step="0.5" value="1"></label><label>Position X<input id="px" type="range" min="0" max="100" value="100"></label><label>Position Y<input id="py" type="range" min="0" max="100" value="50"></label></div><div class="row"><button id="zoom-reset">Échelle automatique</button><button id="zoom-more" type="button">Zoom X +</button><button id="zoom-less" type="button">Zoom X −</button><small id="refinement-status" role="status"></small></div><small id="scope-info" role="status"></small><canvas id="large" aria-label="Oscilloscope"></canvas><div id="scope-legend" class="legend"></div><div id="scope-stats"></div><div id="scope-pin-stats" hidden></div><small id="scope-cursor"></small></dialog><dialog id="configuration" aria-labelledby="configuration-title"><div class="modal-heading"><h2 id="configuration-title">Configuration du banc</h2><button id="close-config" type="button" aria-label="Fermer la configuration">× Fermer</button></div><small>Application uniquement en pause : crée une nouvelle génération à t=0, efface commandes et historiques. Le reset conserve la configuration active. Les historiques restent bornés en nombre de cycles : leur durée dépend du PWM. La table de calibration NTC reste fixe (0, 25, 50 °C), indépendante du modèle physique. VM et NTC sont des mesures statiques sans dynamique RC. Les unités du formulaire sont adaptées aux composants ; les fichiers JSON conservent les unités natives. La validation à la construction ne garantit pas la stabilité en fonctionnement : les paramètres expérimentaux peuvent provoquer un arrêt numérique.</small><div class="row" style="margin-top:12px"><button id="config-nominal">Profil nominal</button><button id="config-reload">Recharger l'actif</button><button id="config-refresh-generation">Actualiser la génération</button><button id="config-export">Exporter le brouillon JSON</button><label>Importer JSON <input type="file" id="config-import" accept=".json,application/json"></label></div><form id="config-form"><div id="config-fields"></div><button id="config-apply" type="submit">Appliquer et réinitialiser</button></form><p id="config-status" role="status"></p></dialog></main>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -48,7 +53,7 @@ let PERIOD=50000;
 const LONG_STRIDE=200, LONG_LIMIT=6000, STATE_LIMIT=2000;
 let samples=[],initialized=false,generation=-1,after=0,epoch=0,busy=false;
 let long={records:[],partial:null,after:null,generation:-1,gap:false};
-let latest=null,scope=null,scopeToken=0,traceBusy=false,traceMessage="";
+let latest=null,scope=null,scopeToken=0,traceBusy=false,traceMessage="",pinStats=null;
 let perception={rows:[],seed:[],generation:-1,status:"En attente",gap:false},perceptionBusy=false;
 function finite(v){return typeof v==="number"&&Number.isFinite(v);}
 function fmt(v){return finite(v)?v.toPrecision(5):"—";}
@@ -58,7 +63,7 @@ function stateModel(rows,keys){
 function bucketModel(rows,keys){
  // Only actual first/last endpoint values are retained at this resolution.
  // Do not manufacture a waveform from extrema or join across unknown coverage.
- return {mode:"sampled",series:keys.map(k=>rows.map(r=>({a:(r.first_cycle-1)*PERIOD,b:r.last_cycle*PERIOD,first:r.channels[k].first,last:r.channels[k].last,unknown:r.channels[k].unknown}))),start:rows.length?(rows[0].first_cycle-1)*PERIOD:0,end:rows.length?rows.at(-1).last_cycle*PERIOD:0};
+ return {mode:"sampled",series:keys.map(k=>rows.map(r=>({a:(r.first_cycle-1)*PERIOD,b:r.last_cycle*PERIOD,first:r.channels[k].first,last:r.channels[k].last,min:r.channels[k].min,max:r.channels[k].max,known:r.channels[k].known,unknown:r.channels[k].unknown}))),start:rows.length?(rows[0].first_cycle-1)*PERIOD:0,end:rows.length?rows.at(-1).last_cycle*PERIOD:0};
 }
 function endpoint(r,k,e){
  if(k<2)return r.current_a[e][k];
@@ -319,6 +324,69 @@ function updateScopeCursor(){
   $("scope-cursor").textContent+=" · "+details.join(" | ");
  }
 }
+function statsTable(container,title,headers,rows,description){
+ const heading=document.createElement("h3");heading.className="stats-heading";heading.textContent=title;
+ const wrapper=document.createElement("div");wrapper.className="stats-scroll";
+ const table=document.createElement("table");table.className="stats-table";
+ const head=table.createTHead().insertRow();
+ for(const label of headers){const th=document.createElement("th");th.scope="col";th.textContent=label;head.append(th);}
+ const body=table.createTBody();
+ for(const row of rows){
+  const tr=body.insertRow();
+  row.cells.forEach((value,i)=>{const td=tr.insertCell();td.textContent=value;if(i===0&&row.color)td.style.color=row.color;});
+ }
+ wrapper.append(table);container.append(heading,wrapper);
+ if(description){const note=document.createElement("small");note.textContent=description;container.append(note);}
+}
+function observedStats(series,mode,window=null){
+ let min=Infinity,max=-Infinity,known=0,unknown=0;
+ const add=v=>{if(finite(v)){min=Math.min(min,v);max=Math.max(max,v);known++;}else unknown++;};
+ const inside=t=>!window||(t>=window.start&&t<=window.end);
+ for(const p of series){
+  if(mode==="points"){if(inside(p.t))add(p.v);continue;}
+  if(mode==="steps"){if(!window||(p.b>window.start&&p.a<window.end))add(p.v);continue;}
+  if(mode==="sampled"&&(!window||(p.a>=window.start&&p.b<=window.end))){
+   if(finite(p.min))min=Math.min(min,p.min);
+   if(finite(p.max))max=Math.max(max,p.max);
+   known+=p.known;unknown+=p.unknown;continue;
+  }
+  // Cropped buckets/segments: only actual endpoints inside the window,
+  // never extrema of a partly visible bucket or interpolated values.
+  if(inside(p.a))add(p.first);
+  if(inside(p.b))add(p.last);
+ }
+ return {min:known?min:null,max:known?max:null,known,unknown};
+}
+function drawStatistics(spec,base,shown,viewport){
+ const root=$("scope-stats");root.replaceChildren();
+ const isNative=spec.kind==="perception",isDrive=spec.v[2][0]===9;
+ const makeRows=(data,window)=>data.series.map((series,j)=>{
+  const stat=observedStats(series,data.mode,window);
+  const number=v=>finite(v)?(isNative||isDrive?String(v):fmt(v)):"—";
+  return {color:colors[j],cells:[spec.v[3][j],number(stat.min),number(stat.max),String(stat.known),String(stat.unknown)]};
+ });
+ const headers=["Voie","Min. ("+spec.v[1]+")","Max. ("+spec.v[1]+")",isNative?"Paliers valides":"Valeurs connues",isNative?"Paliers sans valeur":"Valeurs inconnues"];
+ const note=isNative?"Codes natifs des paliers, pas un nombre de publications.":isDrive?"Codes logiques, pas des tensions.":base.mode==="sampled"?"Extrema observés des intervalles complets conservés ; pas des bornes continues.":"Valeurs physiques observées, sans extrema interpolés.";
+ statsTable(root,"Capture complète",headers,makeRows(base,null),note);
+ if(viewport){
+  const window={start:viewport.start,end:viewport.end};
+  statsTable(root,"Fenêtre temporelle affichée",headers,makeRows(shown,window),
+   shown.mode==="sampled"?"Extrema des intervalles entièrement inclus ; seuls les points de bord effectivement présents sont comptés pour les intervalles partiels.":isNative?"Valeurs des paliers recouvrant la fenêtre.":"Extrémités ou échantillons réellement présents dans la fenêtre ; indépendamment du zoom vertical.");
+ }
+}
+function drawPinStats(){
+ const root=$("scope-pin-stats");root.replaceChildren();
+ root.hidden=!scope||specs[scope.index].v[2][0]!==5;
+ if(root.hidden)return;
+ if(!pinStats){root.textContent="Surveillance ADS : aucune donnée disponible.";return;}
+ const rows=pinStats.map((p,j)=>({color:colors[j],cells:[
+  ["A+","A−","B+","B−"][j],fmt(p.min_v),fmt(p.max_v),String(p.excursions),
+  fmt(p.flagged_segment_s*1000),fmt(p.unknown_s*1000)
+ ]}));
+ statsTable(root,"Surveillance ADS depuis le démarrage de la génération",
+  ["Broche","Min. (V)","Max. (V)","Épisodes","Segments signalés (ms)","Inconnus (ms)"],rows,
+  "Limites surveillées : −0,3 V à +3,6 V. Durée des segments dont une extrémité dépasse les limites, pas la durée exacte hors plage. Statistiques cumulées, même si la capture est figée.");
+}
 function drawScope(){
  if(!scope)return;
  const s=specs[scope.index],data=model(s,scope.rows,scope.level,scope.seed);
@@ -326,7 +394,8 @@ function drawScope(){
  scopePlot=plot($("large"),scope.refined??data,scope.visible,true,s.v[1],scope.refined?{...zoom,x:1,px:0}:zoom);
  $("refinement-status").textContent=scope.refinementStatus??"";
  $("scope-info").textContent=(scope.frozen?"Vue figée":"Suivi")+" · génération "+scope.generation+" · "+(scope.level==="native"?"publications natives":scope.refined?.mode==="segments"?"segments physiques, axe relatif à la capture":scope.refined?"échantillons par cycle":scope.level==="detail"?"segments, axe relatif à la capture, interpolation visuelle locale":scope.level==="fast"?"échantillons "+(PERIOD/1000)+" µs":"résolution "+(LONG_STRIDE*PERIOD/1e6)+" ms")+(scope.gap?" · Discontinuité / données sautées signalées.":"")+(scope.status?" · "+scope.status:"")+(scope.rows.length?" · "+((data.end-data.start)/1e6).toFixed(3)+" ms disponibles"+(scopePlot?" · "+((scopePlot.end-scopePlot.start)/1e6).toFixed(6)+" ms affichées":""):" · aucune donnée");
- $("scope-stats").textContent=s.kind==="perception"?s.v[3].map((name,j)=>{const channel=s.v[2][j]===7?6:s.v[2][j];const count=scope.rows.filter(r=>r.events[channel]).length;return name+" : "+count+" publications dans la page";}).join("\n"):"Statistiques de la capture complète (indépendantes du zoom)\n"+data.series.map((series,j)=>{const p=channelStats(series,data.mode);return s.v[3][j]+" : min "+fmt(p.min)+" / max "+fmt(p.max)+" "+s.v[1]+" · connues "+p.known+" · inconnues "+p.unknown;}).join("\n");
+ drawStatistics(s,data,scope.refined??data,scopePlot);
+ drawPinStats();
  $("scope-legend").textContent=s.kind==="perception"?"Escaliers : codes natifs. Tirets : qualité périmée observée en fin de cycle. Pointillés courts : qualité indéterminée. Rouge : invalide ou code indisponible. Gris : absent. Qualité intra-cycle non déterminée.":scope.level==="detail"&&s.v[2][0]===9?"Codes logiques : 0 roue libre · 1 avant · 2 arrière · 3 freinage. Pas de chemin diode.":"Courbes des valeurs observées. Entre extrémités : interpolation linéaire visuelle, pas une mesure supplémentaire. Les vues échantillonnées peuvent masquer des variations rapides.";
  $("freeze").textContent=(scope.level==="long"||scope.level==="native")?(scope.frozen?"Reprendre le suivi":"Figer la vue"):"Capture figée";
  $("freeze").disabled=scope.loading||!(scope.level==="long"||scope.level==="native");
@@ -503,7 +572,7 @@ function apply(){return mutate("/api/command",draftCommand());}
 $("sync-command").onclick=()=>{if(activeCommand)sync(activeCommand);};
 $("apply").onclick=apply;$("release").onclick=()=>mutate("/api/control","release_torque");document.querySelectorAll("[data-action]").forEach(b=>b.onclick=()=>mutate("/api/control",b.dataset.action,b.dataset.action==="reset"));
 function stateUrl(){return generation<0||!samples.length?"/api/state":"/api/state?generation="+generation+"&after="+after;}
-function render(s){PERIOD=s.period_ns;const changed=s.generation!==generation;if(changed){generation=s.generation;initialized=false;resetTraces();}if(s.replace||changed){samples=s.samples;}else{samples=samples.concat(s.samples).slice(-STATE_LIMIT);}after=s.next_after;const p=s.latest;latest=p;$("status").textContent=s.running?"En cours":"En pause";$("error").textContent=s.error||"";$("time").textContent=(p.time_ns/1e9).toFixed(4)+" s";$("cycles").textContent=s.cycles;$("factor").textContent=s.factor.toFixed(2)+" ×";$("arm").setAttribute("transform","rotate("+(-p.angle_rad*180/Math.PI)+" 120 87)");$("angle").textContent=(p.angle_rad*180/Math.PI).toFixed(3)+" °";$("pins").textContent=s.pins;activeCommand=s.command;if(!initialized){sync(s.command);initialized=true;}updateCommandStatus();redraw();}
+function render(s){PERIOD=s.period_ns;const changed=s.generation!==generation;if(changed){generation=s.generation;initialized=false;pinStats=null;resetTraces();}if(s.replace||changed){samples=s.samples;}else{samples=samples.concat(s.samples).slice(-STATE_LIMIT);}after=s.next_after;const p=s.latest;latest=p;$("status").textContent=s.running?"En cours":"En pause";$("error").textContent=s.error||"";$("time").textContent=(p.time_ns/1e9).toFixed(4)+" s";$("cycles").textContent=s.cycles;$("factor").textContent=s.factor.toFixed(2)+" ×";$("arm").setAttribute("transform","rotate("+(-p.angle_rad*180/Math.PI)+" 120 87)");$("angle").textContent=(p.angle_rad*180/Math.PI).toFixed(3)+" °";pinStats=s.pin_stats??null;activeCommand=s.command;if(!initialized){sync(s.command);initialized=true;}updateCommandStatus();redraw();if(scope&&specs[scope.index].v[2][0]===5)drawPinStats();}
 async function refresh(){const started=epoch;try{if(busy)return;const r=await fetch(stateUrl(),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const s=await r.json();if(!busy&&started===epoch)render(s);}catch(e){if(!busy&&started===epoch){$("status").textContent="Déconnecté";report(e);}}finally{setTimeout(refresh,200);}}
 // Observe CSS dimensions, not the canvas backing-store dimensions.
  // A resize is a presentation-only operation, including frozen scopes.
