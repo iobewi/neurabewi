@@ -133,7 +133,7 @@ impl History {
         }
     }
 
-    pub(crate) fn record(&mut self, record: Record) {
+    pub(crate) fn record(&mut self, record: &Record) {
         if self.records.len() == CAPACITY {
             let removed = self.records.pop_front().unwrap();
             for (slot, event) in self.before.iter_mut().zip(removed.events) {
@@ -142,7 +142,7 @@ impl History {
                 }
             }
         }
-        self.records.push_back(record);
+        self.records.push_back(*record);
     }
 
     pub(crate) fn page(&self, generation: u64, query: &Query) -> Page {
@@ -166,9 +166,11 @@ impl History {
         } else {
             start
         };
-        let skipped = !invalid && start > self.records.partition_point(|r| {
-            r.cycle <= query.after.unwrap()
-        });
+        let skipped = !invalid
+            && start
+                > self
+                    .records
+                    .partition_point(|r| r.cycle <= query.after.unwrap());
         let replace = invalid || skipped;
         let records: Vec<_> = self.records.iter().skip(start).take(PAGE).copied().collect();
         let next_after = records.last().map_or(newest, |r| r.cycle);
@@ -232,11 +234,11 @@ pub(crate) struct Page {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use hw_hr8833::Excitation;
     use stepper_sim::{
         Load,
         bench::{ChildCommand, Environment},
     };
-    use hw_hr8833::Excitation;
 
     #[test]
     fn nominal_publications_are_complete_and_native() {
@@ -247,8 +249,14 @@ mod tests {
         for cycle in 1..=200 {
             bench
                 .run_cycle(
-                    ChildCommand { a: Excitation::Coast, b: Excitation::Coast },
-                    Load { parent_torque_nm: 0.0, gravity_nm: 0.001 },
+                    ChildCommand {
+                        a: Excitation::Coast,
+                        b: Excitation::Coast,
+                    },
+                    Load {
+                        parent_torque_nm: 0.0,
+                        gravity_nm: 0.001,
+                    },
                     Environment::default(),
                 )
                 .unwrap();
@@ -264,8 +272,25 @@ mod tests {
                     previous[i] = Some(e);
                 }
             }
-            assert_eq!(previous[0].unwrap().raw, child.current[0].observation.unwrap().value.ok().map(|v| i64::from(v.adc.raw)));
-            assert_eq!(previous[6].unwrap().raw, parent.angle.observation.unwrap().value.ok().and_then(|v| v.position));
+            assert_eq!(
+                previous[0].unwrap().raw,
+                child.current[0]
+                    .observation
+                    .unwrap()
+                    .value
+                    .ok()
+                    .map(|v| i64::from(v.adc.raw))
+            );
+            assert_eq!(
+                previous[6].unwrap().raw,
+                parent
+                    .angle
+                    .observation
+                    .unwrap()
+                    .value
+                    .ok()
+                    .and_then(|v| v.position)
+            );
         }
         assert_eq!(counts[0], 200);
         assert_eq!(counts[1], 200);
@@ -289,19 +314,51 @@ mod tests {
                 delta: None,
                 valid: true,
             });
-            history.record(Record { cycle, events, quality: [State::Fresh; 7] });
+            history.record(&Record {
+                cycle,
+                events,
+                quality: [State::Fresh; 7],
+            });
         }
-        let page = history.page(3, &Query { generation: Some(3), after: Some(1), live: false });
+        let page = history.page(
+            3,
+            &Query {
+                generation: Some(3),
+                after: Some(1),
+                live: false,
+            },
+        );
         assert!(page.replace && page.gap && page.more);
         assert_eq!(page.records.len(), PAGE);
         assert_eq!(page.records[0].cycle, 11);
         assert_eq!(page.seed.unwrap()[0].unwrap().sequence, 10);
-        let next = history.page(3, &Query { generation: Some(3), after: Some(page.next_after), live: false });
+        let next = history.page(
+            3,
+            &Query {
+                generation: Some(3),
+                after: Some(page.next_after),
+                live: false,
+            },
+        );
         assert!(!next.replace && !next.gap);
         assert_eq!(next.records[0].cycle, page.next_after + 1);
-        let live = history.page(3, &Query { generation: Some(3), after: Some(page.next_after), live: true });
+        let live = history.page(
+            3,
+            &Query {
+                generation: Some(3),
+                after: Some(page.next_after),
+                live: true,
+            },
+        );
         assert!(live.replace && live.gap && !live.more);
-        let reset = History::new().page(4, &Query { generation: Some(3), after: Some(live.next_after), live: true });
+        let reset = History::new().page(
+            4,
+            &Query {
+                generation: Some(3),
+                after: Some(live.next_after),
+                live: true,
+            },
+        );
         assert!(reset.replace && !reset.gap && reset.records.is_empty());
     }
 }

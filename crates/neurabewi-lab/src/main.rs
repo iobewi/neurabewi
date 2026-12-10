@@ -191,11 +191,12 @@ impl Session {
             };
             self.cycles += 1;
             self.pending.push((self.cycles, trace));
-            self.perception_pending.push(self.perception_observer.record(
-                self.cycles,
-                &self.bench.child_frame(),
-                &self.bench.parent_frame(),
-            ));
+            self.perception_pending
+                .push(self.perception_observer.record(
+                    self.cycles,
+                    &self.bench.child_frame(),
+                    &self.bench.parent_frame(),
+                ));
             completed += 1;
             self.record();
         }
@@ -263,7 +264,7 @@ impl Published {
             self.collector.record(cycle, &trace);
         }
         for record in s.perception_pending.drain(..) {
-            self.perceptions.record(record);
+            self.perceptions.record(&record);
         }
         let after = self.samples.back().map(|p| p.time_ns);
         let start = s
