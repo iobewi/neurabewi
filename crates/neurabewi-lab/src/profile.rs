@@ -227,7 +227,9 @@ pub(crate) fn build_profile(c: &BenchProfile) -> Result<Bench<'static>, String> 
         || c.source_resistance_ohm <= 0.0
         || c.ambient_c <= -273.15
     {
-        return Err("Invalid profile version, gravity, source resistance or ambient temperature".into());
+        return Err(
+            "Invalid profile version, gravity, source resistance or ambient temperature".into(),
+        );
     }
     Bench::new(
         plant(c)?,
