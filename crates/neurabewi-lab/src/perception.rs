@@ -82,7 +82,9 @@ impl Observer {
         child: &ChildFrame,
         parent: &ParentFrame,
     ) -> Record {
-        let current = child.current.map(|r| event(r, |v| (Some(i64::from(v.adc.raw)), None)));
+        let current = child
+            .current
+            .map(|r| event(r, |v| (Some(i64::from(v.adc.raw)), None)));
         let voltage = child
             .voltage
             .map(|r| event(r, |v| (Some(i64::from(v.conversion.raw)), None)));
@@ -172,7 +174,13 @@ impl History {
                     .records
                     .partition_point(|r| r.cycle <= query.after.unwrap());
         let replace = invalid || skipped;
-        let records: Vec<_> = self.records.iter().skip(start).take(PAGE).copied().collect();
+        let records: Vec<_> = self
+            .records
+            .iter()
+            .skip(start)
+            .take(PAGE)
+            .copied()
+            .collect();
         let next_after = records.last().map_or(newest, |r| r.cycle);
         // Seed only on replacement. Walk backward until each channel's
         // latest preceding publication has been found (bounded by capacity).
