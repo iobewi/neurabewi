@@ -650,20 +650,24 @@ impl<'a> Bench<'a> {
         )?;
         let alert = if let Some(trace) = trace {
             let mut offset_s = 0.0;
-            self.ads.advance_segments_observed(next, &segments, &mut |segment, duration_s, pins| {
-                trace.push(ElectricalSegment {
-                    origin_ns: now,
-                    interval_end_ns: next,
-                    offset_s,
-                    duration_s,
-                    drives: modes,
-                    current_a: segment.current,
-                    voltage_v: segment.voltage,
-                    bus_v: segment.bus,
-                    ads_pins_v: pins,
-                });
-                offset_s += duration_s;
-            })?
+            self.ads.advance_segments_observed(
+                next,
+                &segments,
+                &mut |segment, duration_s, pins| {
+                    trace.push(ElectricalSegment {
+                        origin_ns: now,
+                        interval_end_ns: next,
+                        offset_s,
+                        duration_s,
+                        drives: modes,
+                        current_a: segment.current,
+                        voltage_v: segment.voltage,
+                        bus_v: segment.bus,
+                        ads_pins_v: pins,
+                    });
+                    offset_s += duration_s;
+                },
+            )?
         } else {
             self.ads.advance_segments(next, &segments)?
         };

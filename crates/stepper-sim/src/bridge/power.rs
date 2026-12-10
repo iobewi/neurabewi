@@ -582,9 +582,17 @@ impl PoweredMotor {
             &mut |a, b, paths, duration| {
                 segments.push(TerminalSegment {
                     duration,
-                    current: [[a.motor.current_a, a.motor.current_b], [b.motor.current_a, b.motor.current_b]],
+                    current: [
+                        [a.motor.current_a, a.motor.current_b],
+                        [b.motor.current_a, b.motor.current_b],
+                    ],
                     bus: [a.bus_voltage_v, b.bus_voltage_v],
-                    voltage: std::array::from_fn(|i| [plant.phase_voltage(a, paths[i], i), plant.phase_voltage(b, paths[i], i)]),
+                    voltage: std::array::from_fn(|i| {
+                        [
+                            plant.phase_voltage(a, paths[i], i),
+                            plant.phase_voltage(b, paths[i], i),
+                        ]
+                    }),
                     floating_emf: std::array::from_fn(|i| {
                         if matches!(paths[i], Path::Open) && floating_common_v[i].is_none() {
                             Some(f64::midpoint(phase(a, i).1, phase(b, i).1))

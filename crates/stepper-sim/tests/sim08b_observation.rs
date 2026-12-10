@@ -136,13 +136,21 @@ fn config() -> BenchConfig<'static> {
     }
 }
 
-
 fn bench() -> Bench<'static> {
-    Bench::new(plant(0.002, 1.0), ads().with_floating_dividers().unwrap(), config()).unwrap()
+    Bench::new(
+        plant(0.002, 1.0),
+        ads().with_floating_dividers().unwrap(),
+        config(),
+    )
+    .unwrap()
 }
 
 fn pwm(direction: Direction, decay: Decay, duty: u16) -> Excitation {
-    Excitation::Pwm { direction, decay, duty: Duty(duty) }
+    Excitation::Pwm {
+        direction,
+        decay,
+        duty: Duty(duty),
+    }
 }
 
 #[test]
@@ -151,23 +159,51 @@ fn observed_cycles_preserve_plant_and_sensor_frames() {
     let mut observed = plain.clone();
     for i in 0..600 {
         let command = match i / 100 {
-            0 | 3 => ChildCommand { a: pwm(Direction::Forward, Decay::Fast, 32767), b: pwm(Direction::Reverse, Decay::Fast, 32767) },
-            1 | 4 => ChildCommand { a: pwm(Direction::Reverse, Decay::Slow, 45000), b: Excitation::Brake },
-            _ => ChildCommand { a: Excitation::Coast, b: Excitation::Coast },
+            0 | 3 => ChildCommand {
+                a: pwm(Direction::Forward, Decay::Fast, 32767),
+                b: pwm(Direction::Reverse, Decay::Fast, 32767),
+            },
+            1 | 4 => ChildCommand {
+                a: pwm(Direction::Reverse, Decay::Slow, 45000),
+                b: Excitation::Brake,
+            },
+            _ => ChildCommand {
+                a: Excitation::Coast,
+                b: Excitation::Coast,
+            },
         };
-        let load = Load { parent_torque_nm: 0.001, gravity_nm: 0.001 };
-        plain.run_cycle(command, load, Environment::default()).unwrap();
-        let trace = observed.run_cycle_observed(command, load, Environment::default()).unwrap();
+        let load = Load {
+            parent_torque_nm: 0.001,
+            gravity_nm: 0.001,
+        };
+        plain
+            .run_cycle(command, load, Environment::default())
+            .unwrap();
+        let trace = observed
+            .run_cycle_observed(command, load, Environment::default())
+            .unwrap();
         assert_eq!(plain.child_frame(), observed.child_frame());
         assert_eq!(plain.parent_frame(), observed.parent_frame());
         let a = plain.observe();
         let b = observed.observe();
-        let fields = |p: stepper_sim::bridge::PoweredState| [
-            p.motor.current_a, p.motor.current_b, p.motor.angle_rad, p.motor.velocity_rad_s,
-            p.motor.temperature_c, p.case_temperature_c.unwrap(), p.bus_voltage_v,
-            p.energy.source_work_j, p.energy.source_loss_j, p.energy.switch_loss_j,
-            p.energy.diode_loss_j, p.energy.bus_drawn_j, p.energy.bus_returned_j,
-        ].map(f64::to_bits);
+        let fields = |p: stepper_sim::bridge::PoweredState| {
+            [
+                p.motor.current_a,
+                p.motor.current_b,
+                p.motor.angle_rad,
+                p.motor.velocity_rad_s,
+                p.motor.temperature_c,
+                p.case_temperature_c.unwrap(),
+                p.bus_voltage_v,
+                p.energy.source_work_j,
+                p.energy.source_loss_j,
+                p.energy.switch_loss_j,
+                p.energy.diode_loss_j,
+                p.energy.bus_drawn_j,
+                p.energy.bus_returned_j,
+            ]
+            .map(f64::to_bits)
+        };
         assert_eq!(fields(a), fields(b));
         assert_eq!(trace.first().unwrap().origin_ns, i * PERIOD);
         assert_eq!(trace.last().unwrap().interval_end_ns, (i + 1) * PERIOD);
@@ -175,8 +211,20 @@ fn observed_cycles_preserve_plant_and_sensor_frames() {
         assert!((duration - 50e-6).abs() < 1e-14);
         for s in &trace {
             assert!(s.duration_s > 0.0 && s.offset_s >= 0.0);
-            assert!(s.current_a.iter().flatten().chain(s.voltage_v.iter().flatten()).chain(s.bus_v.iter()).all(|v| v.is_finite()));
-            assert!(s.ads_pins_v.iter().flatten().all(|v| v.is_some_and(f64::is_finite)));
+            assert!(
+                s.current_a
+                    .iter()
+                    .flatten()
+                    .chain(s.voltage_v.iter().flatten())
+                    .chain(s.bus_v.iter())
+                    .all(|v| v.is_finite())
+            );
+            assert!(
+                s.ads_pins_v
+                    .iter()
+                    .flatten()
+                    .all(|v| v.is_some_and(f64::is_finite))
+            );
         }
         for pair in trace.windows(2) {
             if pair[0].origin_ns == pair[1].origin_ns {
@@ -191,10 +239,24 @@ fn observed_cycles_preserve_plant_and_sensor_frames() {
 
 #[test]
 fn fast_decay_exposes_current_hidden_by_cycle_end() {
-    let mut b = Bench::new(plant(0.0, 1.0), ads().with_floating_dividers().unwrap(), config()).unwrap();
-    let command = ChildCommand { a: pwm(Direction::Forward, Decay::Fast, 16384), b: Excitation::Brake };
-    let trace = b.run_cycle_observed(command, Load::default(), Environment::default()).unwrap();
-    let peak = trace.iter().flat_map(|s| s.current_a).map(|p| p[0].abs()).fold(0.0_f64, f64::max);
+    let mut b = Bench::new(
+        plant(0.0, 1.0),
+        ads().with_floating_dividers().unwrap(),
+        config(),
+    )
+    .unwrap();
+    let command = ChildCommand {
+        a: pwm(Direction::Forward, Decay::Fast, 16384),
+        b: Excitation::Brake,
+    };
+    let trace = b
+        .run_cycle_observed(command, Load::default(), Environment::default())
+        .unwrap();
+    let peak = trace
+        .iter()
+        .flat_map(|s| s.current_a)
+        .map(|p| p[0].abs())
+        .fold(0.0_f64, f64::max);
     assert!(peak > 0.001);
     assert!(b.observe().motor.current_a.abs() < peak * 0.1);
     assert!(trace.iter().any(|s| s.voltage_v[0][0] > 1.0));
@@ -205,18 +267,46 @@ fn fast_decay_exposes_current_hidden_by_cycle_end() {
 fn rejected_cycle_does_not_commit_trace_or_state() {
     let mut b = bench();
     let before = b.child_frame();
-    let command = ChildCommand { a: Excitation::Coast, b: Excitation::Coast };
-    assert!(b.run_cycle_observed(command, Load { parent_torque_nm: f64::NAN, gravity_nm: 0.0 }, Environment::default()).is_err());
+    let command = ChildCommand {
+        a: Excitation::Coast,
+        b: Excitation::Coast,
+    };
+    assert!(
+        b.run_cycle_observed(
+            command,
+            Load {
+                parent_torque_nm: f64::NAN,
+                gravity_nm: 0.0
+            },
+            Environment::default()
+        )
+        .is_err()
+    );
     assert_eq!(b.child_frame(), before);
-    let trace = b.run_cycle_observed(command, Load::default(), Environment::default()).unwrap();
+    let trace = b
+        .run_cycle_observed(command, Load::default(), Environment::default())
+        .unwrap();
     assert_eq!(trace.first().unwrap().origin_ns, 0);
 }
 
 #[test]
 fn unknown_analog_history_is_not_zero_filled() {
     let mut b = Bench::new(plant(0.0, 1.0), ads(), config()).unwrap();
-    let command = ChildCommand { a: Excitation::Coast, b: Excitation::Brake };
-    let trace = b.run_cycle_observed(command, Load::default(), Environment::default()).unwrap();
-    assert!(trace.iter().any(|s| s.ads_pins_v[1][0].is_none() && s.ads_pins_v[1][1].is_none()));
-    assert!(trace.iter().all(|s| s.ads_pins_v[1][2].is_some() && s.ads_pins_v[1][3].is_some()));
+    let command = ChildCommand {
+        a: Excitation::Coast,
+        b: Excitation::Brake,
+    };
+    let trace = b
+        .run_cycle_observed(command, Load::default(), Environment::default())
+        .unwrap();
+    assert!(
+        trace
+            .iter()
+            .any(|s| s.ads_pins_v[1][0].is_none() && s.ads_pins_v[1][1].is_none())
+    );
+    assert!(
+        trace
+            .iter()
+            .all(|s| s.ads_pins_v[1][2].is_some() && s.ads_pins_v[1][3].is_some())
+    );
 }
