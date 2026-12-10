@@ -321,6 +321,7 @@ enum Action {
     Start,
     Pause,
     Reset,
+    ReleaseTorque,
 }
 
 enum Mutation {
@@ -352,6 +353,7 @@ fn mutate(s: &mut Session, generation: &mut u64, mutation: &Mutation) -> StatusC
             s.running = false;
             s.factor = 0.0;
         }
+        Mutation::Control(Action::ReleaseTorque) => s.command.torque_mnm = 0.0,
         Mutation::Control(Action::Reset) => {
             let Some(next) = generation.checked_add(1) else {
                 return StatusCode::CONFLICT;
@@ -785,6 +787,21 @@ mod tests {
         );
         assert!(v.replace && v.gap && !v.more);
         assert_eq!(v.records.len(), 128);
+    }
+
+    #[test]
+    fn release_torque_preserves_active_phases() {
+        let mut s = Session::new();
+        let mut generation = 0;
+        s.command.a = Phase { duty: 42, mode: Mode::Fast };
+        s.command.b = Phase { duty: -23, mode: Mode::Slow };
+        s.command.torque_mnm = 17.0;
+        assert_eq!(mutate(&mut s, &mut generation, &Mutation::Control(Action::ReleaseTorque)), StatusCode::NO_CONTENT);
+        assert_eq!(s.command.a.duty, 42);
+        assert_eq!(s.command.b.duty, -23);
+        assert!(matches!(s.command.a.mode, Mode::Fast));
+        assert!(matches!(s.command.b.mode, Mode::Slow));
+        assert_eq!(s.command.torque_mnm.to_bits(), 0.0_f64.to_bits());
     }
 
     #[test]
