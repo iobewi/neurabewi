@@ -1,0 +1,13 @@
+[package]
+name = "neural-core"
+version = "0.1.0"
+edition = "2021"
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "Experimental integer recurrent neural dynamics"
+
+[dependencies]
+
+[lints]
+workspace = true
