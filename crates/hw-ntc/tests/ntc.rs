@@ -1,0 +1,225 @@
+//! Tests de `hw-ntc` (API publique uniquement).
+
+use hw_ntc::*;
+
+/// Données de test : NTC 10 kΩ à 25 °C, B = 3950 K, −20 à 150 °C par pas
+/// de 5 °C (valeurs Beta arrondies à l'ohm).
+#[allow(clippy::unreadable_literal)] // table générée
+const B3950_10K: [Point; 35] = [
+    Point {
+        ohm: 105385,
+        centi_c: -2000,
+    },
+    Point {
+        ohm: 77898,
+        centi_c: -1500,
+    },
+    Point {
+        ohm: 58246,
+        centi_c: -1000,
+    },
+    Point {
+        ohm: 44026,
+        centi_c: -500,
+    },
+    Point {
+        ohm: 33621,
+        centi_c: 0,
+    },
+    Point {
+        ohm: 25925,
+        centi_c: 500,
+    },
+    Point {
+        ohm: 20175,
+        centi_c: 1000,
+    },
+    Point {
+        ohm: 15837,
+        centi_c: 1500,
+    },
+    Point {
+        ohm: 12535,
+        centi_c: 2000,
+    },
+    Point {
+        ohm: 10000,
+        centi_c: 2500,
+    },
+    Point {
+        ohm: 8037,
+        centi_c: 3000,
+    },
+    Point {
+        ohm: 6506,
+        centi_c: 3500,
+    },
+    Point {
+        ohm: 5301,
+        centi_c: 4000,
+    },
+    Point {
+        ohm: 4348,
+        centi_c: 4500,
+    },
+    Point {
+        ohm: 3588,
+        centi_c: 5000,
+    },
+    Point {
+        ohm: 2978,
+        centi_c: 5500,
+    },
+    Point {
+        ohm: 2486,
+        centi_c: 6000,
+    },
+    Point {
+        ohm: 2086,
+        centi_c: 6500,
+    },
+    Point {
+        ohm: 1760,
+        centi_c: 7000,
+    },
+    Point {
+        ohm: 1492,
+        centi_c: 7500,
+    },
+    Point {
+        ohm: 1270,
+        centi_c: 8000,
+    },
+    Point {
+        ohm: 1087,
+        centi_c: 8500,
+    },
+    Point {
+        ohm: 934,
+        centi_c: 9000,
+    },
+    Point {
+        ohm: 805,
+        centi_c: 9500,
+    },
+    Point {
+        ohm: 698,
+        centi_c: 10000,
+    },
+    Point {
+        ohm: 606,
+        centi_c: 10500,
+    },
+    Point {
+        ohm: 529,
+        centi_c: 11000,
+    },
+    Point {
+        ohm: 463,
+        centi_c: 11500,
+    },
+    Point {
+        ohm: 407,
+        centi_c: 12000,
+    },
+    Point {
+        ohm: 359,
+        centi_c: 12500,
+    },
+    Point {
+        ohm: 317,
+        centi_c: 13000,
+    },
+    Point {
+        ohm: 281,
+        centi_c: 13500,
+    },
+    Point {
+        ohm: 250,
+        centi_c: 14000,
+    },
+    Point {
+        ohm: 223,
+        centi_c: 14500,
+    },
+    Point {
+        ohm: 200,
+        centi_c: 15000,
+    },
+];
+const T: NtcTable<'static> = match NtcTable::new(&B3950_10K) {
+    Some(t) => t,
+    None => panic!("table invalide"),
+};
+/// Données de test : NTC côté masse, 10 kΩ de polarisation, 3,3 V,
+/// 100 nF de filtrage.
+const BRIDGE: SensorDivider = SensorDivider {
+    sensor_arm: Arm::Low,
+    fixed_ohm: 10_000,
+    supply_uv: 3_300_000,
+    c_pf: 100_000,
+};
+
+#[test]
+fn default_table_is_valid() {
+    assert!(NtcTable::new(T.points()).is_some());
+    assert!(NtcTable::new(&[Point { ohm: 1, centi_c: 0 }, Point { ohm: 2, centi_c: 1 }]).is_none());
+}
+
+#[test]
+fn exact_and_interpolated() {
+    assert_eq!(T.temperature(10_000), Temperature::Centi(2_500));
+    // ≈ 27,5 °C ; la valeur Beta exacte de 9 000 Ω est 27,69 °C.
+    let Temperature::Centi(c) = T.temperature(9_000) else {
+        panic!()
+    };
+    assert!((2_740..=2_780).contains(&c), "{c}");
+}
+
+#[test]
+fn out_of_range() {
+    assert_eq!(T.temperature(200_000), Temperature::BelowRange);
+    assert_eq!(T.temperature(100), Temperature::AboveRange);
+}
+
+#[test]
+fn end_to_end_both_arms() {
+    for bridge in [
+        BRIDGE,
+        SensorDivider {
+            sensor_arm: Arm::High,
+            ..BRIDGE
+        },
+    ] {
+        let v = bridge.output_uv(4_348);
+        assert_eq!(
+            temperature_from_output(&bridge, &T, v),
+            Ok(Temperature::Centi(4_500))
+        );
+    }
+}
+
+#[test]
+fn rail_fault() {
+    assert_eq!(temperature_from_output(&BRIDGE, &T, 0), Err(RailFault));
+    assert_eq!(
+        temperature_from_output(&BRIDGE, &T, 3_300_000),
+        Err(RailFault)
+    );
+}
+
+#[test]
+fn filter_slows_down_when_cold() {
+    // τ = (Rfixe ∥ Rntc) × C : plus lent à froid (NTC plus résistive).
+    let cold = BRIDGE.at(33_621).time_constant_ns(); // 0 °C
+    let hot = BRIDGE.at(1_760).time_constant_ns(); // 70 °C
+    assert!(cold > 2 * hot, "{cold} vs {hot}");
+}
+
+#[cfg(feature = "beta")]
+#[test]
+fn beta_matches_default_table() {
+    let mut pts = [Point::default(); 35];
+    beta::fill_table(&mut pts, 10_000, 3_950, -2_000, 500);
+    assert_eq!(&pts[..], T.points());
+}

@@ -1,0 +1,19 @@
+[package]
+name = "hw-ntc"
+description = "Pont NTC : tension → résistance → température, interpolation entière sur table."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[features]
+## Génération de tables à partir du modèle Beta (flottants via libm, no_std).
+beta = ["dep:libm"]
+
+[dependencies]
+hw-rc-divider.workspace = true
+libm = { workspace = true, optional = true }
+
+[lints]
+workspace = true

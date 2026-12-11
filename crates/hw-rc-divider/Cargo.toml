@@ -1,0 +1,11 @@
+[package]
+name = "hw-rc-divider"
+description = "Diviseur résistif avec condensateur de filtrage : reconstruction de tension, Thévenin, constante de temps, coupure."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
