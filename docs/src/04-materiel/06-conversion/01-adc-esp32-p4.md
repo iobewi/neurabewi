@@ -19,7 +19,7 @@ Convertisseur SAR intégré à l'ESP32-P4 du [calculateur](../02-calculateur.md)
 | Voie | Mesure | Exigence |
 |---|---|---|
 | 2 voies rapides | Courants de phase A et B | Synchronisées au PWM |
-| 1 voie | Tension du bus VM | Lente |
+| 1 voie | [Tension du bus VM](../05-conditionnement/02-diviseurs-rc.md#tension-du-bus-vm) | Lente, atténuation 12 dB (ATTEN3) |
 | 1 voie | Température (pont NTC) | Lente |
 | 1 voie optionnelle | Vref INA240 | Si mesure directe retenue |
 
