@@ -38,10 +38,7 @@ dialog .modal-heading button{flex:none;min-height:44px;min-width:88px;white-spac
 #physical-scope #scope-zoom{grid-template-columns:repeat(2,minmax(0,1fr))}
 
 #resolution-row[hidden]{display:none}
-#physical-scope #large{touch-action:none;cursor:crosshair}
-#physical-scope #large[data-axis="x"]{cursor:ew-resize}
-#physical-scope #large[data-axis="y"]{cursor:ns-resize}
-#physical-scope #large[data-axis="drag"]{cursor:grabbing}
+#physical-scope #large{cursor:crosshair}
 </style><main><header><div><h1>NeuraBeWI Lab</h1><small>SIM-08C2 · Banc virtuel configurable · Observateur</small></div><small id="status">Connexion…</small></header>
 <section><div class="row"><button data-action="start">Démarrer</button><button data-action="pause">Pause</button><button data-action="reset">Réinitialiser</button><button id="open-config">Configuration du banc</button><button id="open-diagnostic">Diagnostic matériel</button></div><div class="grid"><div><small>Temps virtuel</small><div class="metric" id="time">—</div></div><div><small>Cycles PWM</small><div class="metric" id="cycles">—</div></div><div><small>Facteur calcul (dernier lot)</small><div class="metric" id="factor">—</div></div></div><div id="error" role="alert"></div></section>
 <div class="workbench"><article><h2>Superviseur — actionneur virtuel</h2><svg viewBox="0 0 240 240" aria-label="Angle du rotor"><rect x="45" y="12" width="150" height="150" rx="12" fill="#334155"/><circle cx="120" cy="87" r="63" fill="#101720" stroke="#64748b"/><rect x="105" y="29" width="30" height="24" rx="4" fill="#2dd4bf"/><rect x="154" y="72" width="24" height="30" rx="4" fill="#fbbf24"/><circle cx="120" cy="87" r="29" fill="#475569"/><g id="target-arm" visibility="hidden"><path d="M120 87 V187" stroke="#fbbf24" stroke-width="8" stroke-dasharray="6 5"/><circle cx="120" cy="187" r="9" stroke="#fbbf24" stroke-width="2" fill="none"/></g><g id="arm"><rect x="115" y="87" width="10" height="100" fill="#cbd5e1"/><rect x="100" y="180" width="40" height="25" rx="4" fill="#94a3b8"/></g><circle cx="120" cy="87" r="6" fill="#e2e8f0"/></svg><div id="angle">—</div><table class="supervisor-controls"><tbody>
@@ -584,12 +581,11 @@ function drawScope(){
  $("next").disabled=scope.loading||scope.level==="long"||!scope.more;
  updateScopeCursor();
 }
-// Mouse interaction is limited to the physical scopes. Native views retain
-// their existing measurement cursor and controls.
+// Physical scopes: independent wheel axes, regardless of pointer position.
+// Ctrl+vertical wheel is the single-wheel fallback for time zoom.
 const scopeCanvas=$("large");
-let drag=null,gestureTimer=null;
+let gestureTimer=null;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function physicalGesture(){return scope&&scope.level!=="native"&&scopePlot;}
 function freezeGesture(horizontal){
  if(!scope||scope.level==="native")return;
  if(scope.level!=="long"){scopeToken++;scope.loading=false;}
@@ -599,113 +595,56 @@ function freezeGesture(horizontal){
 function scheduleGestureRefinement(){
  clearTimeout(gestureTimer);
  const target=scope,gen=generation;
- gestureTimer=setTimeout(()=>{if(scope===target&&generation===gen&&scope.frozen&&!drag)refineScope();},120);
+ gestureTimer=setTimeout(()=>{if(scope===target&&generation===gen&&scope.frozen)refineScope();},120);
 }
-function pointerFraction(e,p){
- const b=scopeCanvas.getBoundingClientRect();
- return {x:clamp((e.clientX-b.left-p.left)/(p.right-p.left),0,1),
- y:clamp((p.bottom-(e.clientY-b.top))/(p.bottom-p.top),0,1)};
+function wheelAxes(dx,dy,ctrl){
+ return ctrl?{x:dx||dy,y:0}:{x:dx,y:dy};
 }
-function gestureAxis(e,p){
- const b=scopeCanvas.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;
- return x<p.left&&y<=p.bottom?"y":y>=p.bottom?"x":"plot";
+function centeredPosition(total,oldSpan,newSpan,position){
+ const center=(total-oldSpan)*position/100+oldSpan/2;
+ const travel=total-newSpan;
+ return travel>0?clamp((center-newSpan/2)/travel*100,0,100):100;
 }
-function horizontalGeometry(){
- const data=model(specs[scope.index],scope.rows,scope.level,scope.seed),z=readZoom();
- const total=Math.max(0,data.end-data.start),span=total/z.x;
- return {total,span,start:(total-span)*z.px/100};
+function wheelFactor(delta,mode){
+ const unit=mode===1?16:mode===2?400:1;
+ return Math.exp(clamp(-delta*unit/240,-1.2,1.2));
 }
-function horizontalWindow(total,span,start){
- const cycles=clamp(Math.round(span/PERIOD),1,Math.max(1,Math.ceil(total/PERIOD)));
- const width=Math.min(total,cycles*PERIOD),travel=total-width;
- return {cycles,px:travel>0?clamp(start/travel*100,0,100):100};
+function wheelZoomX(delta,mode){
+ const data=model(specs[scope.index],scope.rows,scope.level,scope.seed),z=$("zx");
+ const total=Math.max(0,data.end-data.start),old=Number(z.value),max=Number(z.max);
+ const factor=wheelFactor(delta,mode);
+ let next=clamp(Math.round(old/factor),1,max);
+ if(next===old&&factor!==1)next=clamp(old+(factor>1?-1:1),1,max);
+ if(next===old)return false;
+ const pos=centeredPosition(total,Math.min(total,old*PERIOD),Math.min(total,next*PERIOD),Number($("px").value));
+ freezeGesture(true);
+ z.value=next;scope.requestedCycles=next;scope.allCycles=next===max;$("px").value=pos;
+ return true;
 }
-function setHorizontalWindow(total,span,start){
- const w=horizontalWindow(total,span,start);
- $("zx").value=w.cycles;scope.requestedCycles=w.cycles;
- scope.allCycles=w.cycles>=Number($("zx").max);$("px").value=w.px;
-}
-function verticalPosition(range,height,center){
- const full=range[1]-range[0],travel=full-height;
- return travel>0?clamp(50+100*(center-(range[0]+range[1])/2)/travel,0,100):50;
-}
-function zoomVertical(p,f,factor){
- const z=$("zy"),old=Number(z.value),next=clamp(Math.round(old*factor*2)/2,1,10);
+function wheelZoomY(delta,mode,p){
+ const z=$("zy"),old=Number(z.value),factor=wheelFactor(delta,mode);
+ let next=clamp(Math.round(old*factor*2)/2,1,10);
+ if(next===old&&factor!==1)next=clamp(old+(factor>1?.5:-.5),1,10);
  if(next===old)return false;
  const range=scope.manualRange??p.autoRange;
- scope.manualRange=next===1?null:range;
  const height=4*niceFloor((range[1]-range[0])/4/next);
- const anchor=p.lo+(p.hi-p.lo)*f;
- z.value=next;$("py").value=verticalPosition(range,height,anchor+(0.5-f)*height);
+ const travel=range[1]-range[0]-height;
+ const center=(p.lo+p.hi)/2;
+ freezeGesture(false);
+ scope.manualRange=next===1?null:range;
+ z.value=next;$("py").value=travel>0&&next!==1?clamp(50+100*(center-(range[0]+range[1])/2)/travel,0,100):50;
  return true;
 }
 scopeCanvas.addEventListener("wheel",e=>{
- if(!physicalGesture())return;
- // deltaX is always an independent time-axis input. deltaY uses the
- // hovered axis. Browsers cannot identify the physical wheel count.
+ if(!scope||scope.level==="native"||!scopePlot)return;
  e.preventDefault();
- const p=scopePlot,f=pointerFraction(e,p),axis=gestureAxis(e,p);
- const unit=e.deltaMode===1?16:e.deltaMode===2?400:1;
- const factor=d=>Math.exp(clamp(-d*unit/240,-1.2,1.2));
- const dx=e.deltaX,dy=e.deltaY;
- let horizontal=false,vertical=false;
- if(dx||dy&&axis!=="y"){
-  const g=horizontalGeometry(),k=factor(dx||dy);
-  let desired=clamp(Math.round(g.span/k/PERIOD),1,Math.max(1,Math.ceil(g.total/PERIOD)));
-  const old=Number($("zx").value);
-  if(desired===old&&k!==1)desired=clamp(old+(k>1?-1:1),1,Number($("zx").max));
-  const width=Math.min(g.total,desired*PERIOD);
-  if(width!==g.span){freezeGesture(true);setHorizontalWindow(g.total,width,g.start+(g.span-width)*f.x);horizontal=true;}
- }
- if(dy&&(axis==="y"||dx)){
-  vertical=zoomVertical(p,f.y,factor(dy));
-  if(vertical)freezeGesture(false);
- }
+ const p=scopePlot,{x,y}=wheelAxes(e.deltaX,e.deltaY,e.ctrlKey);
+ const horizontal=x!==0&&wheelZoomX(x,e.deltaMode);
+ const vertical=y!==0&&wheelZoomY(y,e.deltaMode,p);
  if(horizontal||vertical){drawScope();if(horizontal||!scope.refined)scheduleGestureRefinement();}
 },{passive:false});
-scopeCanvas.onpointerdown=e=>{
- if(!physicalGesture()||e.button!==0||gestureAxis(e,scopePlot)!=="plot")return;
- const p=scopePlot,g=horizontalGeometry();
- drag={target:scope,gen:generation,id:e.pointerId,x:e.clientX,y:e.clientY,g,p,py:Number($("py").value),moved:false};
- scopeCanvas.setPointerCapture(e.pointerId);
-};
-scopeCanvas.onpointermove=e=>{
- scopePointer={x:e.clientX,y:e.clientY};
- if(drag&&drag.id===e.pointerId){
-  if(scope!==drag.target||generation!==drag.gen){drag=null;return;}
-  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-  if(!drag.moved&&Math.hypot(dx,dy)<3)return;
-  drag.moved=true;scopeCanvas.dataset.axis="drag";
-  const {p,g}=drag;
-  const horizontal=g.total>g.span&&dx!==0;
-  const vertical=Number($("zy").value)>1&&dy!==0;
-  if(horizontal||vertical){
-   freezeGesture(horizontal);
-   if(horizontal)setHorizontalWindow(g.total,g.span,g.start-dx*g.span/(p.right-p.left));
-   if(vertical){const range=scope.manualRange??p.autoRange;scope.manualRange=range;
-    const h=p.hi-p.lo,center=(p.hi+p.lo)/2+dy*h/(p.bottom-p.top);
-    $("py").value=verticalPosition(range,h,center);}
-   drawScope();
-  }
-  return;
- }
- if(physicalGesture())scopeCanvas.dataset.axis=gestureAxis(e,scopePlot);
- updateScopeCursor();
-};
-function finishDrag(e){
- if(!drag||drag.id!==e.pointerId)return;
- const moved=drag.moved,target=drag.target;drag=null;
- delete scopeCanvas.dataset.axis;
- if(moved&&scope===target)scheduleGestureRefinement();
-}
-scopeCanvas.onpointerup=finishDrag;
-scopeCanvas.onpointercancel=finishDrag;
-scopeCanvas.onlostpointercapture=finishDrag;
-scopeCanvas.onpointerleave=()=>{if(!drag){delete scopeCanvas.dataset.axis;scopePointer=null;updateScopeCursor();}};
-scopeCanvas.ondblclick=e=>{
- if(!physicalGesture())return;
- e.preventDefault();freezeGesture(true);resetZoom();drawScope();scheduleGestureRefinement();
-};
+scopeCanvas.onpointermove=e=>{scopePointer={x:e.clientX,y:e.clientY};updateScopeCursor();};
+scopeCanvas.onpointerleave=()=>{scopePointer=null;updateScopeCursor();};
 async function traceGet(level,gen,cursor,live){
  const q=new URLSearchParams({level,live:String(live)});
  if(gen>=0&&cursor!==null){q.set("generation",gen);q.set("after",cursor);}
