@@ -11,6 +11,7 @@ pub mod hardware;
 mod integration;
 mod mechanical;
 pub mod monitoring;
+mod position;
 pub mod sensors;
 mod thermal;
 pub mod validation;
@@ -125,7 +126,8 @@ pub struct State {
     pub voltage_a: f64,
     /// Phase B terminal voltage (averaged or switched), in volt.
     pub voltage_b: f64,
-    /// Mechanical rotor angle, in radian (unwrapped).
+    /// Mechanical rotor angle, in radians (unwrapped). At large magnitudes
+    /// the spacing of this observation grows with the number of turns.
     pub angle_rad: f64,
     /// Mechanical rotor velocity, in rad/s.
     pub velocity_rad_s: f64,
@@ -156,10 +158,27 @@ pub enum Error {
     NumericalFailure,
 }
 
+/// Internal snapshot for RK4 and the transactional bridge solvers.
+#[derive(Clone, Copy)]
+struct IntegratedState {
+    // All the physical fields of State, with angle_rad stored in [-π, π).
+    local: State,
+    turns: i64,
+}
+
+impl IntegratedState {
+    fn observe(self) -> State {
+        State {
+            angle_rad: position::unwrapped(self.turns, self.local.angle_rad),
+            ..self.local
+        }
+    }
+}
+
 /// Simulated motor: parameters plus privileged ground-truth state.
 pub struct Motor {
     params: Parameters,
-    state: State,
+    state: IntegratedState,
 }
 
 impl Motor {
@@ -168,28 +187,30 @@ impl Motor {
     /// # Errors
     ///
     /// [`Error::InvalidParameters`] if `params` is invalid, and
-    /// [`Error::InvalidInitialAngle`] if the angle is non-finite or outside ±1000 rad.
+    /// [`Error::InvalidInitialAngle`] if the angle is non-finite or has a
+    /// magnitude of at least 2^50 turns (the input is an unwrapped `f64`).
     pub fn new(params: Parameters, initial_angle_rad: f64) -> Result<Self, Error> {
         if !params.valid() {
             return Err(Error::InvalidParameters);
         }
-        if !initial_angle_rad.is_finite() || initial_angle_rad.abs() > integration::MAX_ANGLE_RAD {
-            return Err(Error::InvalidInitialAngle);
-        }
+        let (turns, angle_rad) = position::from_radians(initial_angle_rad)?;
         Ok(Self {
             params,
-            state: State {
-                time_s: 0.0,
-                current_a: 0.0,
-                current_b: 0.0,
-                voltage_a: 0.0,
-                voltage_b: 0.0,
-                angle_rad: initial_angle_rad,
-                velocity_rad_s: 0.0,
-                temperature_c: params.ambient_c,
-                torque_nm: 0.0,
-                back_emf_a_v: 0.0,
-                back_emf_b_v: 0.0,
+            state: IntegratedState {
+                turns,
+                local: State {
+                    time_s: 0.0,
+                    current_a: 0.0,
+                    current_b: 0.0,
+                    voltage_a: 0.0,
+                    voltage_b: 0.0,
+                    angle_rad,
+                    velocity_rad_s: 0.0,
+                    temperature_c: params.ambient_c,
+                    torque_nm: 0.0,
+                    back_emf_a_v: 0.0,
+                    back_emf_b_v: 0.0,
+                },
             },
         })
     }
@@ -203,7 +224,7 @@ impl Motor {
     /// Privileged observer interface, separate from electrical perceptions.
     #[must_use]
     pub fn observe(&self) -> State {
-        self.state
+        self.state.observe()
     }
 
     /// Advance with constant averaged voltage and parent torque over dt.
@@ -213,7 +234,7 @@ impl Motor {
     ///
     /// [`Error::InvalidStep`] for a non-finite or non-positive `dt_s`, an
     /// invalid load, or more than 100 000 substeps; [`Error::NumericalFailure`]
-    /// if the integration leaves the finite domain; [`Error::UnstableStep`]
+    /// if the integration leaves the finite domain or the turn counter overflows; [`Error::UnstableStep`]
     /// if a stage exceeds the supported local numerical envelope.
     pub fn step(&mut self, drive: Drive, load: Load, dt_s: f64) -> Result<(), Error> {
         self.step_voltages(
@@ -243,16 +264,16 @@ impl Motor {
         let h = dt_s / f64::from(count);
         let p = self.params;
         let mut s = self.state;
-        s.voltage_a = va;
-        s.voltage_b = vb;
+        s.local.voltage_a = va;
+        s.local.voltage_b = vb;
         for _ in 0..count {
             s = integration::advance(&p, s, load, h)?;
         }
-        let end_time = self.state.time_s + dt_s;
-        if !end_time.is_finite() || end_time <= self.state.time_s {
+        let end_time = self.state.local.time_s + dt_s;
+        if !end_time.is_finite() || end_time <= self.state.local.time_s {
             return Err(Error::NumericalFailure);
         }
-        s.time_s = end_time;
+        s.local.time_s = end_time;
         self.state = s;
         Ok(())
     }
@@ -260,6 +281,6 @@ impl Motor {
     /// Ideal quantized perception of the electrical state, without privileged angle.
     #[must_use]
     pub fn perceive(&self, scale: &sensors::SensorScale) -> sensors::Perception {
-        scale.sample(&self.state, self.params.supply_v)
+        scale.sample(&self.state.local, self.params.supply_v)
     }
 }

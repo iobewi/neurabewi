@@ -34,3 +34,13 @@ before mutations and synchronizes from acknowledged state. Disabled modes
 canonicalize duty to zero. Plot labels explicitly identify cycle-end current;
 full intra-cycle instrumentation remains SIM-08B. HTTP still transfers full
 bounded history; incremental transport remains pending. Workspace lints enabled.
+
+
+## Continuous rotation
+
+The position display and physical position trace report accumulated angle.
+The rotor drawing and the position command use the local angle in `[-π, π)`.
+The latest local angle is available as `rotor_angle_rad` in `GET /api/state`.
+The historical `angle_rad` sample and the child and parent perception formats
+keep their existing meanings. The parent position and displacement traces
+still come from AS5600 observations at the configured sample cadence.

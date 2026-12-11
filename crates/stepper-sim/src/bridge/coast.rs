@@ -3,7 +3,7 @@
 //! Very brief unbracketed grazing excursions are not guaranteed detectable.
 
 use crate::integration::{self, Boundary};
-use crate::{Error, Load, Motor, Parameters, State, electrical};
+use crate::{Error, IntegratedState, Load, Motor, Parameters, State, electrical};
 use hw_hr8833::Drive;
 
 /// Constant forward drop of one body diode; two diodes conduct in coast.
@@ -98,7 +98,7 @@ struct Segment<'a> {
 }
 
 impl Segment<'_> {
-    fn advance(&self, s: State, h: f64) -> Result<State, Error> {
+    fn advance(&self, s: IntegratedState, h: f64) -> Result<IntegratedState, Error> {
         integration::advance_boundaries(
             self.p,
             s,
@@ -168,14 +168,14 @@ fn refresh(p: &Parameters, s: &mut State, paths: [Path; 2], clamp: f64) {
 
 fn substep(
     p: &Parameters,
-    mut s: State,
+    mut s: IntegratedState,
     load: Load,
     modes: [Drive; 2],
     clamp: f64,
     h: f64,
-) -> Result<State, Error> {
+) -> Result<IntegratedState, Error> {
     let mut paths = std::array::from_fn(|i| {
-        let (current, emf) = phase(s, i);
+        let (current, emf) = phase(s.local, i);
         Path::select(modes[i], current, emf, clamp)
     });
     let mut remaining = h;
@@ -190,7 +190,7 @@ fn substep(
         let (end, events) = scan_events(
             remaining,
             |dt| segment.advance(s, dt),
-            |state, i| segment.crossed(state, i),
+            |state, i| segment.crossed(state.local, i),
         )?;
         let first = events[0].min(events[1]);
         if !first.is_finite() {
@@ -202,14 +202,14 @@ fn substep(
         for (i, event) in events.iter().enumerate() {
             if *event - first <= remaining * 1e-12 {
                 if i == 0 {
-                    at.current_a = 0.0;
+                    at.local.current_a = 0.0;
                 } else {
-                    at.current_b = 0.0;
+                    at.local.current_b = 0.0;
                 }
-                paths[i] = paths[i].after_event(phase(at, i).1, clamp);
+                paths[i] = paths[i].after_event(phase(at.local, i).1, clamp);
             }
         }
-        refresh(p, &mut at, paths, clamp);
+        refresh(p, &mut at.local, paths, clamp);
         s = at;
         remaining -= first;
         if remaining <= 0.0 {
@@ -245,11 +245,11 @@ pub(super) fn step(
     for _ in 0..count {
         pending = substep(&motor.params, pending, load, modes, clamp, h)?;
     }
-    let end_time = motor.state.time_s + dt_s;
-    if !end_time.is_finite() || end_time <= motor.state.time_s {
+    let end_time = motor.state.local.time_s + dt_s;
+    if !end_time.is_finite() || end_time <= motor.state.local.time_s {
         return Err(Error::NumericalFailure);
     }
-    pending.time_s = end_time;
+    pending.local.time_s = end_time;
     motor.state = pending;
     Ok(())
 }

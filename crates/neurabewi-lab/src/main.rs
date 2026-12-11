@@ -203,7 +203,9 @@ impl Session {
             };
             let motor = self.bench.observe().motor;
             let load = Load {
-                parent_torque_nm: self.command.supervisor_torque(motor.angle_rad, motor.velocity_rad_s),
+                parent_torque_nm: self
+                    .command
+                    .supervisor_torque(self.bench.rotor_angle_rad(), motor.velocity_rad_s),
                 gravity_nm: self.configuration.gravity_nm,
             };
             let trace = match self
@@ -251,6 +253,7 @@ struct Snapshot {
     error: Option<String>,
     command: Command,
     latest: Sample,
+    rotor_angle_rad: f64,
     child: stepper_sim::bench::ChildFrame,
     parent: stepper_sim::bench::ParentFrame,
     pins: Option<[stepper_sim::monitoring::PinStats; 4]>,
@@ -271,6 +274,7 @@ fn capture(s: &Session, generation: u64) -> Snapshot {
         error: s.error.clone(),
         command: s.command,
         latest: s.latest.unwrap(),
+        rotor_angle_rad: s.bench.rotor_angle_rad(),
         child: s.bench.child_frame(),
         parent: s.bench.parent_frame(),
         pins: s.bench.pin_stats(),
@@ -348,6 +352,7 @@ struct StateResponse {
     command: Command,
     samples: Vec<Sample>,
     latest: Sample,
+    rotor_angle_rad: f64,
     replace: bool,
     next_after: u64,
     child: String,
@@ -380,6 +385,7 @@ fn state_json(p: &Published, cursor: &Cursor) -> StateResponse {
         command: s.command,
         samples: p.samples.iter().skip(start).copied().collect(),
         latest: s.latest,
+        rotor_angle_rad: s.rotor_angle_rad,
         replace,
         next_after: newest,
         child: format!("{:#?}", s.child),

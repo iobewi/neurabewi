@@ -1,10 +1,7 @@
 //! Classical RK4 on the complete coupled plant; all stages share one state.
 //! Local scale guard is deliberately conservative, not a global stability proof.
-use crate::{Error, Load, Parameters, State, electrical, mechanical, thermal};
+use crate::{Error, IntegratedState, Load, Parameters, electrical, mechanical, position, thermal};
 
-/// Supported unwrapped angle range for the finite-duration actuator lab.
-/// Beyond this range, use a separate turn counter rather than a larger float.
-pub(crate) const MAX_ANGLE_RAD: f64 = 1e3;
 const MAX_SCALE: f64 = 0.1;
 
 pub(crate) fn static_envelope(p: &Parameters) -> bool {
@@ -83,7 +80,7 @@ impl Plant<'_> {
     fn derivative(&self, x: Vector) -> Result<Vector, Error> {
         let [ia, ib, angle, omega, temperature] = x;
         let p = self.p;
-        if !x.iter().all(|v| v.is_finite()) || angle.abs() > MAX_ANGLE_RAD {
+        if !x.iter().all(|v| v.is_finite()) {
             return Err(Error::NumericalFailure);
         }
         let r = thermal::resistance(p, temperature);
@@ -167,29 +164,37 @@ pub(crate) fn rk4<const N: usize>(
     Ok(next)
 }
 
-pub(crate) fn advance(p: &Parameters, s: State, load: Load, h: f64) -> Result<State, Error> {
+pub(crate) fn advance(
+    p: &Parameters,
+    s: IntegratedState,
+    load: Load,
+    h: f64,
+) -> Result<IntegratedState, Error> {
     advance_boundaries(
         p,
         s,
         load,
         h,
-        [Boundary::Fixed(s.voltage_a), Boundary::Fixed(s.voltage_b)],
+        [
+            Boundary::Fixed(s.local.voltage_a),
+            Boundary::Fixed(s.local.voltage_b),
+        ],
     )
 }
 
 pub(crate) fn advance_boundaries(
     p: &Parameters,
-    s: State,
+    s: IntegratedState,
     load: Load,
     h: f64,
     boundaries: [Boundary; 2],
-) -> Result<State, Error> {
+) -> Result<IntegratedState, Error> {
     let x = [
-        s.current_a,
-        s.current_b,
-        s.angle_rad,
-        s.velocity_rad_s,
-        s.temperature_c,
+        s.local.current_a,
+        s.local.current_b,
+        s.local.angle_rad,
+        s.local.velocity_rad_s,
+        s.local.temperature_c,
     ];
     let next = rk4(x, h, |x| plant_derivative(p, load, h, boundaries, x))?;
     finish_state(p, s, next, boundaries)
@@ -198,31 +203,36 @@ pub(crate) fn advance_boundaries(
 /// Refresh all observed electrical and mechanical outputs from one accepted state.
 pub(crate) fn finish_state(
     p: &Parameters,
-    mut s: State,
+    mut s: IntegratedState,
     next: Vector,
     boundaries: [Boundary; 2],
-) -> Result<State, Error> {
+) -> Result<IntegratedState, Error> {
     let [ia, ib, angle, omega, temperature] = next;
+    // Keep the RK stages on the same continuous angle coordinate. Rebase
+    // only the candidate endpoint, after the RK and finite-state checks.
+    let (turns, angle) = position::normalize(s.turns, angle)?;
+    s.turns = turns;
+    let local = &mut s.local;
     let phi = electrical::angle(angle, p.electrical_cycles_per_rev);
-    s.current_a = ia;
-    s.current_b = ib;
-    s.angle_rad = angle;
-    s.velocity_rad_s = omega;
-    s.temperature_c = temperature;
-    s.torque_nm = electrical::torque(
+    local.current_a = ia;
+    local.current_b = ib;
+    local.angle_rad = angle;
+    local.velocity_rad_s = omega;
+    local.temperature_c = temperature;
+    local.torque_nm = electrical::torque(
         p.torque_constant,
         electrical::Currents { a: ia, b: ib },
         phi,
     );
-    (s.back_emf_a_v, s.back_emf_b_v) = electrical::back_emf(p.torque_constant, omega, phi);
-    s.voltage_a = boundaries[0].voltage(ia, s.back_emf_a_v);
-    s.voltage_b = boundaries[1].voltage(ib, s.back_emf_b_v);
+    (local.back_emf_a_v, local.back_emf_b_v) = electrical::back_emf(p.torque_constant, omega, phi);
+    local.voltage_a = boundaries[0].voltage(ia, local.back_emf_a_v);
+    local.voltage_b = boundaries[1].voltage(ib, local.back_emf_b_v);
     if ![
-        s.torque_nm,
-        s.back_emf_a_v,
-        s.back_emf_b_v,
-        s.voltage_a,
-        s.voltage_b,
+        local.torque_nm,
+        local.back_emf_a_v,
+        local.back_emf_b_v,
+        local.voltage_a,
+        local.voltage_b,
     ]
     .iter()
     .all(|v| v.is_finite())

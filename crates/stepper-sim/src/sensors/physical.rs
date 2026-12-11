@@ -421,6 +421,10 @@ pub fn parent_raw_angle(angle_rad: f64) -> Result<u16, SensorError> {
     if !angle_rad.is_finite() {
         return Err(SensorError::Input);
     }
+    Ok(raw_encoder_code(angle_rad))
+}
+
+pub(crate) fn raw_encoder_code(angle_rad: f64) -> u16 {
     let fraction = angle_rad.rem_euclid(std::f64::consts::TAU) / std::f64::consts::TAU;
     #[allow(
         clippy::cast_possible_truncation,
@@ -428,7 +432,8 @@ pub fn parent_raw_angle(angle_rad: f64) -> Result<u16, SensorError> {
         clippy::cast_precision_loss
     )]
     let raw = (fraction * hw_as5600::CODES_PER_REV as f64).floor() as u16;
-    Ok(raw & 0x0fff)
+    // A tiny negative angle may round to TAU during rem_euclid.
+    raw.min(0x0fff)
 }
 
 /// Advance the two measurement capacitors for a floating winding with a

@@ -4,7 +4,7 @@
 use super::coast::{Diodes, Path, scan_events};
 use super::for_intervals;
 use crate::integration::{self, Boundary};
-use crate::{Error, Load, Motor, Parameters, State};
+use crate::{Error, IntegratedState, Load, Motor, Parameters, State};
 use hw_hr8833::{Drive, Excitation};
 
 /// Effective resistances of the complete logical bridge current paths.
@@ -127,6 +127,14 @@ pub struct PoweredState {
     pub energy: Energy,
 }
 
+#[derive(Clone, Copy)]
+struct PoweredPlantState {
+    case_temperature_c: Option<f64>,
+    motor: IntegratedState,
+    bus_voltage_v: f64,
+    energy: Energy,
+}
+
 type Vector = [f64; 12];
 
 fn motor_vector(s: State) -> [f64; 5] {
@@ -139,8 +147,8 @@ fn motor_vector(s: State) -> [f64; 5] {
     ]
 }
 
-fn pack(s: PoweredState) -> Vector {
-    let [ia, ib, angle, omega, temperature] = motor_vector(s.motor);
+fn pack(s: PoweredPlantState) -> Vector {
+    let [ia, ib, angle, omega, temperature] = motor_vector(s.motor.local);
     let e = s.energy;
     [
         ia,
@@ -158,11 +166,11 @@ fn pack(s: PoweredState) -> Vector {
     ]
 }
 
-fn phase(s: PoweredState, index: usize) -> (f64, f64) {
+fn phase(s: PoweredPlantState, index: usize) -> (f64, f64) {
     if index == 0 {
-        (s.motor.current_a, s.motor.back_emf_a_v)
+        (s.motor.local.current_a, s.motor.local.back_emf_a_v)
     } else {
-        (s.motor.current_b, s.motor.back_emf_b_v)
+        (s.motor.local.current_b, s.motor.local.back_emf_b_v)
     }
 }
 
@@ -275,11 +283,11 @@ impl Model {
 
     fn advance(
         self,
-        s: PoweredState,
+        s: PoweredPlantState,
         load: Load,
         paths: [Path; 2],
         h: f64,
-    ) -> Result<PoweredState, Error> {
+    ) -> Result<PoweredPlantState, Error> {
         let (x, case_temperature_c) = if let Some(case) = self.case {
             let initial = s.case_temperature_c.ok_or(Error::NumericalFailure)?;
             let original = pack(s);
@@ -329,7 +337,7 @@ impl Model {
             [ia, ib, angle, omega, temperature],
             self.boundaries(paths, voltage)?,
         )?;
-        Ok(PoweredState {
+        Ok(PoweredPlantState {
             case_temperature_c,
             motor,
             bus_voltage_v: voltage,
@@ -346,12 +354,12 @@ impl Model {
 
     fn substep(
         self,
-        mut s: PoweredState,
+        mut s: PoweredPlantState,
         load: Load,
         modes: [Drive; 2],
         h: f64,
-        visit: &mut impl FnMut(PoweredState, PoweredState, [Path; 2], f64),
-    ) -> Result<PoweredState, Error> {
+        visit: &mut impl FnMut(PoweredPlantState, PoweredPlantState, [Path; 2], f64),
+    ) -> Result<PoweredPlantState, Error> {
         let mut paths = std::array::from_fn(|i| {
             let (current, emf) = phase(s, i);
             Path::select(modes[i], current, emf, self.clamp(s.bus_voltage_v))
@@ -364,7 +372,7 @@ impl Model {
         let mut remaining = h;
         for _ in 0..16 {
             let advance = |dt| self.advance(s, load, paths, dt);
-            let crossed = |state: PoweredState, i: usize| {
+            let crossed = |state: PoweredPlantState, i: usize| {
                 let (current, emf) = phase(state, i);
                 paths[i].crossed(current, emf, self.clamp(state.bus_voltage_v))
             };
@@ -379,9 +387,9 @@ impl Model {
             for (i, event) in events.iter().enumerate() {
                 if *event - first <= remaining * 1e-12 {
                     if i == 0 {
-                        at.motor.current_a = 0.0;
+                        at.motor.local.current_a = 0.0;
                     } else {
-                        at.motor.current_b = 0.0;
+                        at.motor.local.current_b = 0.0;
                     }
                     paths[i] = paths[i].after_event(phase(at, i).1, self.clamp(at.bus_voltage_v));
                 }
@@ -389,7 +397,7 @@ impl Model {
             at.motor = integration::finish_state(
                 &self.motor,
                 at.motor,
-                motor_vector(at.motor),
+                motor_vector(at.motor.local),
                 self.boundaries(paths, at.bus_voltage_v)?,
             )?;
             s = at;
@@ -403,22 +411,22 @@ impl Model {
 
     fn step(
         self,
-        s: PoweredState,
+        s: PoweredPlantState,
         modes: [Drive; 2],
         load: Load,
         dt_s: f64,
-    ) -> Result<PoweredState, Error> {
+    ) -> Result<PoweredPlantState, Error> {
         self.step_segments(s, modes, load, dt_s, &mut |_, _, _, _| {})
     }
 
     fn step_segments(
         self,
-        mut s: PoweredState,
+        mut s: PoweredPlantState,
         modes: [Drive; 2],
         load: Load,
         dt_s: f64,
-        visit: &mut impl FnMut(PoweredState, PoweredState, [Path; 2], f64),
-    ) -> Result<PoweredState, Error> {
+        visit: &mut impl FnMut(PoweredPlantState, PoweredPlantState, [Path; 2], f64),
+    ) -> Result<PoweredPlantState, Error> {
         if !dt_s.is_finite()
             || dt_s <= 0.0
             || !load.parent_torque_nm.is_finite()
@@ -434,14 +442,14 @@ impl Model {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let count = (count as u32).max(1);
         let h = dt_s / f64::from(count);
-        let end_time = s.motor.time_s + dt_s;
-        if !end_time.is_finite() || end_time <= s.motor.time_s {
+        let end_time = s.motor.local.time_s + dt_s;
+        if !end_time.is_finite() || end_time <= s.motor.local.time_s {
             return Err(Error::NumericalFailure);
         }
         for _ in 0..count {
             s = self.substep(s, load, modes, h, visit)?;
         }
-        s.motor.time_s = end_time;
+        s.motor.local.time_s = end_time;
         Ok(s)
     }
 }
@@ -460,7 +468,7 @@ pub enum BrakeRail {
 #[derive(Clone)]
 pub struct PoweredMotor {
     model: Model,
-    state: PoweredState,
+    state: PoweredPlantState,
 }
 
 impl PoweredMotor {
@@ -502,9 +510,9 @@ impl PoweredMotor {
                 bus,
                 case: None,
             },
-            state: PoweredState {
+            state: PoweredPlantState {
                 case_temperature_c: None,
-                motor: motor.observe(),
+                motor: motor.state,
                 bus_voltage_v: bus.initial_voltage_v,
                 energy: Energy::default(),
             },
@@ -520,7 +528,7 @@ impl PoweredMotor {
         mut self,
         case: crate::autonomous::CaseThermal,
     ) -> Result<Self, Error> {
-        if self.state.motor.time_s.to_bits() != 0.0_f64.to_bits()
+        if self.state.motor.local.time_s.to_bits() != 0.0_f64.to_bits()
             || self.model.motor.ambient_c <= -273.15
             || !case.valid(self.model.motor)
         {
@@ -534,7 +542,18 @@ impl PoweredMotor {
     /// Privileged motor, bus voltage and integrated work observation.
     #[must_use]
     pub fn observe(&self) -> PoweredState {
-        self.state
+        PoweredState {
+            case_temperature_c: self.state.case_temperature_c,
+            motor: self.state.motor.observe(),
+            bus_voltage_v: self.state.bus_voltage_v,
+            energy: self.state.energy,
+        }
+    }
+
+    /// Privileged mechanical angle in radians, in [-π, π).
+    #[must_use]
+    pub fn rotor_angle_rad(&self) -> f64 {
+        self.state.motor.local.angle_rad
     }
 
     /// Right-limit terminal voltages for the commanded modes, using symmetric
@@ -583,8 +602,8 @@ impl PoweredMotor {
                 segments.push(TerminalSegment {
                     duration,
                     current: [
-                        [a.motor.current_a, a.motor.current_b],
-                        [b.motor.current_a, b.motor.current_b],
+                        [a.motor.local.current_a, a.motor.local.current_b],
+                        [b.motor.local.current_a, b.motor.local.current_b],
                     ],
                     bus: [a.bus_voltage_v, b.bus_voltage_v],
                     voltage: std::array::from_fn(|i| {
@@ -635,11 +654,11 @@ impl PoweredMotor {
             pending = self.model.step(pending, [ma, mb], load, dt)?;
             Ok(())
         })?;
-        let end = self.state.motor.time_s + period_s;
-        if !end.is_finite() || end <= self.state.motor.time_s {
+        let end = self.state.motor.local.time_s + period_s;
+        if !end.is_finite() || end <= self.state.motor.local.time_s {
             return Err(Error::NumericalFailure);
         }
-        pending.motor.time_s = end;
+        pending.motor.local.time_s = end;
         self.state = pending;
         Ok(())
     }
@@ -660,7 +679,7 @@ impl Model {
     // The differential winding voltage is defined even on an open path;
     // its common mode is not needed. Use the same electrical boundary
     // equations as the accepted physical path.
-    fn phase_voltage(self, s: PoweredState, path: Path, index: usize) -> f64 {
+    fn phase_voltage(self, s: PoweredPlantState, path: Path, index: usize) -> f64 {
         let (current, emf) = phase(s, index);
         match path {
             Path::Forward => s.bus_voltage_v - self.bridge.drive_resistance_ohm * current,
@@ -675,7 +694,7 @@ impl Model {
 
 fn terminal_pairs(
     model: Model,
-    s: PoweredState,
+    s: PoweredPlantState,
     paths: [Path; 2],
     brake_rail: BrakeRail,
     floating_common_v: [Option<f64>; 2],
