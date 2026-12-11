@@ -948,9 +948,11 @@ mod tests {
 
     #[test]
     fn supervisor_position_is_compliant_and_bounded() {
-        let mut c = Command::default();
-        c.position_deg = Some(90.0);
-        c.torque_mnm = 25.0;
+        let mut c = Command {
+            position_deg: Some(90.0),
+            torque_mnm: 25.0,
+            ..Command::default()
+        };
         assert!(c.valid());
         assert!((c.supervisor_torque(0.0, 0.0) - 0.025).abs() < 1e-12);
         assert!(c.supervisor_torque(std::f64::consts::FRAC_PI_2, 0.0).abs() < 1e-12);
