@@ -1,0 +1,15 @@
+[package]
+name = "neurabewi-embryo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+neurabewi-link = { path = "../neurabewi-link" }
+neural-core = { path = "../neural-core" }
+tokio = { version = "1", features = ["rt", "macros", "net"] }
+
+[lints]
+workspace = true

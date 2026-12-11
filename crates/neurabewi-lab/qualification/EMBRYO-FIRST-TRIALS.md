@@ -1,6 +1,6 @@
 # Premiers essais Embryon dans NeuraBeWI Lab
 
-Le Lab exécute un réseau récurrent à poids figés sur le profil nominal. Les premiers essais portent sur la circulation des perceptions jusqu’aux deux ponts H, le mouvement spontané et la réponse à une sollicitation physique. Ils utilisent le modèle et les acquisitions des qualifications précédentes.
+Le client Embryon exécute un réseau récurrent à poids figés relié au Lab sur le profil nominal. Les premiers essais portent sur la circulation des perceptions jusqu’aux deux ponts H, le mouvement spontané et la réponse à une sollicitation physique. Ils utilisent le modèle et les acquisitions des qualifications précédentes.
 
 ## Du capteur aux ponts H
 
@@ -10,7 +10,7 @@ Le Lab exécute un réseau récurrent à poids figés sur le profil nominal. Les
 | Récurrente | Six neurones à fuite, entièrement interconnectés, qui conservent leur état et reçoivent chacun du bruit interne borné |
 | Sortie | Deux neurones de lecture sans rétention, un par pont. Ils lisent l’état récurrent du tick précédent, selon le contrat de `Network::tick`. |
 
-Le tick a lieu à la frontière des cycles PWM 0, 19, 38, etc. La période nominale est de 950 µs pour un PWM de 50 µs. Avec un autre profil, elle vaut 19 fois sa période PWM. Le cycle 0 démarre avec des perceptions manquantes. Aux ticks suivants, le réseau lit les publications disponibles après le dernier cycle terminé, puis la sortie est appliquée au cycle qui démarre et maintenue durant 19 cycles. La cadence de 19 cycles parcourt les différentes phases des cadences nominales VM (2 cycles) et NTC (4 cycles). À 20 cycles, le tick retombait systématiquement après leur échéance nominale.
+Le tick a lieu à la frontière des cycles PWM 0, 19, 38, etc. pour une session démarrée à zéro. Un client connecté sur un banc déjà en pause initialise sa cadence au cycle courant. La période nominale est de 950 µs pour un PWM de 50 µs. Avec un autre profil, elle vaut 19 fois sa période PWM. Le cycle 0 démarre avec des perceptions manquantes. Aux ticks suivants, le réseau lit les publications disponibles après le dernier cycle terminé, puis la sortie est appliquée au cycle qui démarre et maintenue durant 19 cycles. La cadence de 19 cycles parcourt les différentes phases des cadences nominales VM (2 cycles) et NTC (4 cycles). À 20 cycles, le tick retombait systématiquement après leur échéance nominale.
 
 ### Codage des perceptions
 
@@ -25,32 +25,47 @@ L’ordre est `I_A, I_B, V_A, V_B, VM, T`, suivi des six codes de disponibilité
 
 Une observation publiée, valide et fraîche d’après le banc porte le code de disponibilité 4096. Le code de valeur et celui de disponibilité valent tous deux zéro pour une mesure manquante, périmée ou invalide, y compris une NTC hors table. Le réseau peut donc distinguer un zéro mesuré d’une absence. Le banc décide de la fraîcheur à partir du temps de fin de conversion et des âges maximaux du profil. L’adaptateur vérifie aussi que la publication est déjà disponible. Il n’extrapole aucune mesure. Les différents motifs d’indisponibilité restent consultables dans les observations du Lab.
 
-Le réseau reçoit uniquement `&ChildFrame`. `ParentFrame`, l’angle AS5600, les états physiques et le couple parental sont hors de son interface. Le couple est une entrée mécanique du banc. En mode Embryon, l’API refuse la consigne de position du superviseur et les excitations électriques manuelles. Elle accepte le couple physique direct dans la borne existante de ±50 mNm.
+Le Lab transmet au client les six valeurs fraîches issues de `ChildFrame`, leur disponibilité et le temps du snapshot. `ParentFrame`, l’angle AS5600, les états physiques et le couple parental restent côté Lab. Pendant que le client possède les ponts, l’API refuse les excitations électriques manuelles. Le superviseur peut appliquer un couple direct ou déplacer l’axe avec la main virtuelle, dans la borne existante de ±50 mNm.
 
 ### Sorties, limites et réinitialisation
 
 Pour chaque sortie signée `y`, le rapport cyclique en pourcentage entier vaut `min(25, max(0, |y| − 256) × 100 / 32768)`. Zéro donne la roue libre. Dans les autres cas, le signe choisit le sens et le pont utilise le PWM à décroissance lente, avec freinage pendant la partie inactive. Le couple de sorties passe par la conversion `Phase::excitation` utilisée en mode manuel, puis par `ChildCommand` et le PWM du banc. La borne expérimentale de 25 % s’applique à chaque phase. Les validations de configuration et l’arrêt sur erreur du simulateur restent indépendants du réseau. Le bras gravitaire et le couple de détente font partie du profil nominal. Ce candidat ne met en œuvre ni butée qualifiée ni coupure matérielle sur seuil de courant ou de température. En particulier, 900 mA est l’échelle de l’entrée courant.
 
-`SplitMix64` initialise les poids avec la graine fournie. Un second flux déterministe, initialisé par XOR de cette graine avec une constante, injecte dans chaque neurone récurrent un bruit compris entre −1024 et +1024 codes, en remplaçant le tirage zéro par +1. Le bruit ne va directement à aucune sortie. Le tick appelle le noyau sans modulation et les configurations synaptiques ont des taux d’apprentissage nuls. Une pause conserve l’état. Le reset et l’application d’un profil reconstruisent le banc, les poids, les états internes et le générateur de bruit avec la même graine. Le noyau existant reste en Rust entier, `no_std` et sans `unsafe`. Les adaptateurs et les essais restent dans le Lab hôte.
+`SplitMix64` initialise les poids avec la graine fournie. Un second flux déterministe, initialisé par XOR de cette graine avec une constante, injecte dans chaque neurone récurrent un bruit compris entre −1024 et +1024 codes, en remplaçant le tirage zéro par +1. Le bruit ne va directement à aucune sortie. Le tick appelle le noyau sans modulation et les configurations synaptiques ont des taux d’apprentissage nuls. Une pause conserve l’état. Le reset et l’application d’un profil reconstruisent le banc, les poids, les états internes et le générateur de bruit avec la même graine. Le noyau existant reste en Rust entier, `no_std` et sans `unsafe`. Le client encode les perceptions et calcule les sorties. Le Lab conserve le modèle physique, les capteurs et les actionneurs.
+
+Le protocole TCP local utilise des messages JSON précédés d’une longueur bornée. Le client annonce sa version et sa graine à la connexion. Le Lab attend une réponse identifiée par la génération et le cycle PWM avant d’avancer. Les commandes HTTP du superviseur restent disponibles pendant l’attente. Une réponse de la génération précédente, reçue après un reset, est écartée. Une perte de connexion, une réponse hors protocole ou une absence de réponse pendant cinq secondes rend la main au mode manuel, en pause avec les ponts en roue libre à la reprise.
 
 ## Reproduire les essais
 
 Depuis la racine du dépôt, sur hôte Linux x86-64. La campagne de référence a utilisé Rust 1.100.1.
 
+Compiler les deux exécutables :
+
 ```bash
-cargo run --locked --release -p neurabewi-lab -- --embryo-trial 42 > embryo-42.csv 2> embryo-42-profile.txt
-cargo run --locked --release -p neurabewi-lab -- --embryo-trial 42 > embryo-42-repeat.csv 2> embryo-42-repeat-profile.txt
-cmp embryo-42.csv embryo-42-repeat.csv
-cargo run --locked --release -p neurabewi-lab -- --embryo-trial 0 > embryo-0.csv 2> embryo-0-profile.txt
+cargo build --locked --release -p neurabewi-lab -p neurabewi-embryo
 ```
+
+Dans un terminal, lancer le banc d’essai, sur un port distinct du Lab interactif :
+
+```bash
+target/release/neurabewi-lab --embryo-trial 42 --controller 127.0.0.1:8083 > embryo-42.csv 2> embryo-42-profile.txt
+```
+
+Quand le journal indique le port d’écoute, démarrer le client dans un second terminal :
+
+```bash
+target/release/neurabewi-embryo 42 127.0.0.1:8083
+```
+
+Les deux processus terminent après les quatre essais. Répéter avec les mêmes arguments et un nouveau nom de fichier, puis comparer les deux CSV avec `cmp`. Pour la graine 0, remplacer 42 par 0 dans les deux commandes.
 
 Le profil nominal complet et la graine sont écrits sur stderr, après les messages éventuels de Cargo. Le CSV expérimental contient quatre essais de 300 fenêtres chacun, soit 285 ms virtuelles par essai. Les deux essais parentaux appliquent +12 mNm sur `[76,0 ms, 104,5 ms[`. Les témoins utilisent les deux phases en roue libre. Chaque ligne décrit la commande tenue sur la fenêtre et les courants de fin et pics absolus relevés aux extrémités des segments électriques. Les extrema angulaires sont relevés aux frontières PWM. Ces valeurs d’observation ne rentrent pas dans le réseau. Le masque `fresh_mask` suit l’ordre des six voies, I_A au bit de poids faible. Dans les témoins, les champs neuronaux valent zéro.
 
-Pour observer en direct, lancer `cargo run --locked --release -p neurabewi-lab -- --embryo 42` et ouvrir [le Lab](http://127.0.0.1:8080). Le panneau superviseur affiche les deux rapports cycliques. Le diagnostic matériel est accessible en lecture seule en mode Embryon et affiche les modes, les rapports cycliques et les sorties Q15 du dernier tick. L’objet `embryo` de `GET /api/state` expose le dernier tick, les entrées encodées, l’état récurrent et les sorties. Le lancement sans argument ouvre le mode manuel.
+Pour observer en direct, suivre le [démarrage du Lab et du client](../README.md#client-embryon-séparé). L’objet `embryo` de `GET /api/state` expose le dernier tick reçu, les entrées encodées, l’état récurrent et les sorties. Les commandes de supervision interactives arrivent toujours au fil des requêtes HTTP. Le journal des commandes appliquées, nécessaire à leur rejeu déterministe, relève de SIM-08D.
 
 ## Résultats
 
-Les deux traces de la graine 42 étaient identiques octet pour octet. SHA-256 du CSV de référence `2e95f28d841c3c54372352a28e082312709ec506df6102dcebf29db4aa990da4`.
+Les deux traces de la graine 42 produites avec le client séparé sont identiques octet pour octet. Leur empreinte correspond à celle du CSV de référence du réseau embarqué `2e95f28d841c3c54372352a28e082312709ec506df6102dcebf29db4aa990da4`.
 
 | Graine | Essai | PWM A / B (%) | Pics absolus A / B (mA) | Angle min à max (°) |
 | --- | --- | --- | --- | --- |
