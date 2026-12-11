@@ -46,10 +46,30 @@ keep their existing meanings. The parent position and displacement traces
 still come from AS5600 observations at the configured sample cadence.
 
 
-## Mode Embryon
+## Client Embryon séparé
 
-Le Lab démarre en mode manuel par défaut. Pour activer le réseau expérimental
-à poids figés, lancer `cargo run --locked --release -p neurabewi-lab -- --embryo 42`.
-Le superviseur peut alors appliquer un couple physique et voir les commandes
-des deux ponts. La [procédure des premiers essais](qualification/EMBRYO-FIRST-TRIALS.md)
-décrit le réseau, le lancement sans interface et les résultats des témoins.
+Démarrer le Lab et ouvrir [l’interface](http://127.0.0.1:8080).
+
+```bash
+cargo run --locked --release -p neurabewi-lab
+```
+
+Le Lab démarre en mode manuel. Pour donner les commandes des deux ponts H
+au réseau, laisser le Lab en pause et lancer dans un autre terminal :
+
+```bash
+cargo run --locked --release -p neurabewi-embryo -- 42
+```
+
+Le client reste connecté pendant les pauses et les resets. Cliquer sur
+**Démarrer** dans le Lab pour lancer la simulation. Les commandes du
+superviseur **Couple** et **Position** restent disponibles. Le diagnostic
+affiche les sorties du client en lecture seule. Déconnecter le client
+avec Ctrl+C met le banc en pause et rend les commandes électriques manuelles
+disponibles, avec les deux ponts initialement en roue libre.
+
+Le Lab écoute le client sur `127.0.0.1:8082`. Pour une autre instance, choisir
+des adresses de boucle locale avec `--http` et `--controller` côté Lab,
+puis transmettre l'adresse du contrôleur après la graine côté client.
+Le [protocole des premiers essais](qualification/EMBRYO-FIRST-TRIALS.md)
+décrit également le lancement sans interface.

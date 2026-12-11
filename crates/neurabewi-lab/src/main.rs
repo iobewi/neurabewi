@@ -1,10 +1,10 @@
 //! Local virtual laboratory. No browser-side plant model.
 #![forbid(unsafe_code)]
 mod collector;
-mod embryo;
 mod experiment;
 mod perception;
 mod profile;
+mod remote;
 
 use axum::{
     Json, Router,
@@ -14,6 +14,7 @@ use axum::{
     routing::{get, post},
 };
 use hw_hr8833::{Decay, Direction, Duty, Excitation};
+use neurabewi_link::{DEFAULT_ADDRESS, Output, Tick, TickId, local_address};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::VecDeque,
@@ -135,7 +136,8 @@ struct Sample {
 }
 struct Session {
     bench: Bench<'static>,
-    embryo: Option<embryo::Embryo>,
+    controller: Option<remote::Link>,
+    controller_notice: Option<String>,
     configuration: profile::BenchProfile,
     command: Command,
     running: bool,
@@ -151,14 +153,15 @@ struct Session {
 impl Session {
     #[cfg(test)]
     fn new() -> Self {
-        Self::configured(profile::BenchProfile::default(), None).expect("valid nominal profile")
+        Self::configured(profile::BenchProfile::default()).expect("valid nominal profile")
     }
 
-    fn configured(configuration: profile::BenchProfile, seed: Option<u64>) -> Result<Self, String> {
+    fn configured(configuration: profile::BenchProfile) -> Result<Self, String> {
         let bench = profile::build_profile(&configuration)?;
         let mut s = Self {
             bench,
-            embryo: seed.map(embryo::Embryo::new),
+            controller: None,
+            controller_notice: None,
             configuration,
             command: Command::default(),
             running: false,
@@ -196,21 +199,32 @@ impl Session {
             self.history.push_back(sample);
         }
     }
-    fn seed(&self) -> Option<u64> {
-        self.embryo
-            .as_ref()
-            .map(|controller| controller.activity.seed)
+    fn restore_controller(&mut self, previous: &mut Self) {
+        self.controller = previous.controller.take();
+        if let Some(controller) = &mut self.controller {
+            controller.reset();
+        }
+    }
+
+    fn disconnect_controller(&mut self, reason: Option<&str>) {
+        self.controller = None;
+        self.running = false;
+        self.factor = 0.0;
+        self.command.a = Phase::COAST;
+        self.command.b = Phase::COAST;
+        self.controller_notice = Some(reason.map_or_else(
+            || "Contrôleur déconnecté. Reprise manuelle disponible.".into(),
+            |reason| format!("Contrôleur déconnecté ({reason}). Reprise manuelle disponible."),
+        ));
     }
 
     fn advance_cycle(&mut self) -> Result<Vec<ElectricalSegment>, BenchError> {
-        let [a, b] = if let Some(controller) = &mut self.embryo {
-            if self.cycles % embryo::TICK_CYCLES == 0 {
-                controller.tick(&self.bench.child_frame());
-            }
-            controller.activity.phases
-        } else {
-            [self.command.a, self.command.b]
-        };
+        let [a, b] = self
+            .controller
+            .as_ref()
+            .map_or([self.command.a, self.command.b], |controller| {
+                controller.activity.phases
+            });
         let cmd = ChildCommand {
             a: a.excitation(),
             b: b.excitation(),
@@ -234,13 +248,33 @@ impl Session {
         Ok(trace)
     }
 
-    fn tick(&mut self) {
+    fn tick(&mut self, generation: u64) -> bool {
         if !self.running {
-            return;
+            return true;
         }
         let start = Instant::now();
         let mut completed = 0_u32;
+        let mut waiting = false;
         for _ in 0..BATCH {
+            if let Some(controller) = &mut self.controller {
+                match controller.gate(
+                    TickId {
+                        generation,
+                        cycle: self.cycles,
+                    },
+                    || self.bench.child_frame(),
+                ) {
+                    Ok(true) => {}
+                    Ok(false) => {
+                        waiting = true;
+                        break;
+                    }
+                    Err(()) => {
+                        self.disconnect_controller(None);
+                        break;
+                    }
+                }
+            }
             let trace = match self.advance_cycle() {
                 Ok(trace) => trace,
                 Err(e) => {
@@ -261,6 +295,7 @@ impl Session {
         }
         self.factor = f64::from(completed) * (f64::from(self.configuration.period_ns) * 1e-9)
             / start.elapsed().as_secs_f64().max(1e-9);
+        waiting
     }
 }
 // The worker owns the plant. The published store is locked only to
@@ -281,7 +316,7 @@ struct Snapshot {
     factor: f64,
     error: Option<String>,
     command: Command,
-    embryo: Option<embryo::Activity>,
+    embryo: Option<remote::Activity>,
     latest: Sample,
     rotor_angle_rad: f64,
     child: stepper_sim::bench::ChildFrame,
@@ -301,9 +336,9 @@ fn capture(s: &Session, generation: u64) -> Snapshot {
         running: s.running,
         cycles: s.cycles,
         factor: s.factor,
-        error: s.error.clone(),
+        error: s.error.clone().or_else(|| s.controller_notice.clone()),
         command: s.command,
-        embryo: s.embryo.as_ref().map(|controller| controller.activity),
+        embryo: s.controller.as_ref().map(|controller| controller.activity),
         latest: s.latest.unwrap(),
         rotor_angle_rad: s.bench.rotor_angle_rad(),
         child: s.bench.child_frame(),
@@ -381,7 +416,7 @@ struct StateResponse {
     factor: f64,
     error: Option<String>,
     command: Command,
-    embryo: Option<embryo::Activity>,
+    embryo: Option<remote::Activity>,
     samples: Vec<Sample>,
     latest: Sample,
     rotor_angle_rad: f64,
@@ -444,6 +479,19 @@ enum Mutation {
     },
     Command(Command),
     Control(Action),
+    Attach {
+        id: u64,
+        send: mpsc::Sender<Tick>,
+        seed: u64,
+    },
+    ControllerReply {
+        id: u64,
+        output: Output,
+    },
+    Detach {
+        id: u64,
+        error: Option<String>,
+    },
 }
 struct Request {
     mutation: Mutation,
@@ -462,18 +510,16 @@ fn mutate(s: &mut Session, generation: &mut u64, mutation: &Mutation) -> StatusC
             let Some(next) = generation.checked_add(1) else {
                 return StatusCode::CONFLICT;
             };
-            let Ok(candidate) = Session::configured((**profile).clone(), s.seed()) else {
+            let Ok(mut candidate) = Session::configured((**profile).clone()) else {
                 return StatusCode::UNPROCESSABLE_ENTITY;
             };
+            candidate.restore_controller(s);
             *s = candidate;
             *generation = next;
         }
         Mutation::Command(c) => {
             if !c.valid()
-                || (s.embryo.is_some()
-                    && (c.position_deg.is_some()
-                        || c.a.mode != Mode::Coast
-                        || c.b.mode != Mode::Coast))
+                || (s.controller.is_some() && (c.a.mode != Mode::Coast || c.b.mode != Mode::Coast))
             {
                 return StatusCode::UNPROCESSABLE_ENTITY;
             }
@@ -486,7 +532,10 @@ fn mutate(s: &mut Session, generation: &mut u64, mutation: &Mutation) -> StatusC
             }
         }
         Mutation::Control(Action::Start) if s.error.is_some() => return StatusCode::CONFLICT,
-        Mutation::Control(Action::Start) => s.running = true,
+        Mutation::Control(Action::Start) => {
+            s.controller_notice = None;
+            s.running = true;
+        }
         Mutation::Control(Action::Pause) => {
             s.running = false;
             s.factor = 0.0;
@@ -499,47 +548,82 @@ fn mutate(s: &mut Session, generation: &mut u64, mutation: &Mutation) -> StatusC
             let Some(next) = generation.checked_add(1) else {
                 return StatusCode::CONFLICT;
             };
-            let Ok(candidate) = Session::configured(s.configuration.clone(), s.seed()) else {
+            let Ok(mut candidate) = Session::configured(s.configuration.clone()) else {
                 return StatusCode::INTERNAL_SERVER_ERROR;
             };
+            candidate.restore_controller(s);
             *s = candidate;
             *generation = next;
+        }
+        Mutation::Attach { id, send, seed } => {
+            if s.running || s.controller.is_some() || s.error.is_some() {
+                return StatusCode::CONFLICT;
+            }
+            s.command.a = Phase::COAST;
+            s.command.b = Phase::COAST;
+            s.controller_notice = None;
+            s.controller = Some(remote::Link::new(*id, send.clone(), *seed, s.cycles));
+        }
+        Mutation::ControllerReply { id, output } => {
+            let Some(link) = s.controller.as_mut().filter(|link| link.id == *id) else {
+                return StatusCode::CONFLICT;
+            };
+            let current = TickId {
+                generation: *generation,
+                cycle: s.cycles,
+            };
+            if !link.accept(current, s.bench.child_frame().now, *output) {
+                return StatusCode::CONFLICT;
+            }
+        }
+        Mutation::Detach { id, error } => {
+            if s.controller.as_ref().is_none_or(|link| link.id != *id) {
+                return StatusCode::CONFLICT;
+            }
+            s.disconnect_controller(error.as_deref());
         }
     }
     StatusCode::NO_CONTENT
 }
 
+fn handle_request(
+    req: Request,
+    s: &mut Session,
+    generation: &mut u64,
+    published: &Mutex<Published>,
+) {
+    let status = mutate(s, generation, &req.mutation);
+    if status.is_success() {
+        published.lock().unwrap().update(s, *generation);
+    }
+    let _ = req.reply.send(status);
+}
+
 fn worker(mut s: Session, mut rx: mpsc::Receiver<Request>, published: &Mutex<Published>) {
     let mut generation = 0;
     loop {
-        // Drain at most one bounded queue per iteration: neither requests
-        // nor physics can monopolize the worker indefinitely.
+        // Drain at most one bounded queue per iteration.
         for _ in 0..QUEUE_CAPACITY {
             let req = match rx.try_recv() {
                 Ok(req) => req,
                 Err(mpsc::error::TryRecvError::Empty) => break,
                 Err(mpsc::error::TryRecvError::Disconnected) => return,
             };
-            let status = mutate(&mut s, &mut generation, &req.mutation);
-            if status.is_success() {
-                published.lock().unwrap().update(&mut s, generation);
-            }
-            // An acknowledged reset/pause always has a corresponding snapshot.
-            let _ = req.reply.send(status);
+            handle_request(req, &mut s, &mut generation, published);
         }
-        if s.running {
-            s.tick();
+        let wait = if s.running {
+            let wait = s.tick(generation);
             published.lock().unwrap().update(&mut s, generation);
+            wait
         } else {
-            // No busy polling when paused. Wake immediately for a command.
+            true
+        };
+        if wait {
+            // HTTP commands still wake the worker while awaiting a controller reply.
             let Some(req) = rx.blocking_recv() else {
                 return;
             };
-            let status = mutate(&mut s, &mut generation, &req.mutation);
-            if status.is_success() {
-                published.lock().unwrap().update(&mut s, generation);
-            }
-            let _ = req.reply.send(status);
+            handle_request(req, &mut s, &mut generation, published);
         }
     }
 }
@@ -739,6 +823,14 @@ async fn submit(s: Shared, mutation: Mutation) -> StatusCode {
         Err(mpsc::error::TrySendError::Closed(_)) => StatusCode::SERVICE_UNAVAILABLE,
     }
 }
+async fn send_request(tx: &mpsc::Sender<Request>, mutation: Mutation) -> StatusCode {
+    let (reply, result) = oneshot::channel();
+    if tx.send(Request { mutation, reply }).await.is_err() {
+        return StatusCode::SERVICE_UNAVAILABLE;
+    }
+    result.await.unwrap_or(StatusCode::SERVICE_UNAVAILABLE)
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ConfigurationRequest {
@@ -779,21 +871,39 @@ async fn control(State(s): State<Shared>, Json(a): Json<Action>) -> StatusCode {
 }
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let args: Vec<_> = std::env::args().skip(1).collect();
-    let seed = match args.as_slice() {
-        [] => None,
-        [mode, seed] if mode == "--embryo" => Some(seed.parse()?),
-        [mode, seed] if mode == "--embryo-trial" => {
-            experiment::run(seed.parse()?)?;
-            return Ok(());
+    let mut args = std::env::args().skip(1);
+    let mut http = local_address("127.0.0.1:8080")?;
+    let mut controller = local_address(DEFAULT_ADDRESS)?;
+    let mut trial = None;
+    while let Some(flag) = args.next() {
+        match flag.as_str() {
+            "--http" => http = local_address(&args.next().ok_or("missing HTTP address")?)?,
+            "--controller" => controller = local_address(&args.next().ok_or("missing controller address")?)?,
+            "--embryo-trial" => trial = Some(args.next().ok_or("missing trial seed")?.parse()?),
+            _ => return Err("Usage: neurabewi-lab [--http ADDRESS] [--controller ADDRESS] [--embryo-trial SEED]. For Embryo, start neurabewi-embryo separately.".into()),
         }
-        _ => return Err("Usage: neurabewi-lab [--embryo SEED | --embryo-trial SEED]".into()),
-    };
-    let session = Session::configured(profile::BenchProfile::default(), seed)?;
+    }
+    let controller_listener = tokio::net::TcpListener::bind(controller).await?;
+    if let Some(seed) = trial {
+        eprintln!(
+            "Contrôleur attendu sur {}",
+            controller_listener.local_addr()?
+        );
+        return experiment::run(seed, controller_listener).await;
+    }
+    let listener = tokio::net::TcpListener::bind(http).await?;
+    let session = Session::configured(profile::BenchProfile::default())?;
     let published = Arc::new(Mutex::new(Published::new(&session)));
     let (requests, rx) = mpsc::channel(QUEUE_CAPACITY);
     let worker_store = published.clone();
     std::thread::spawn(move || worker(session, rx, &worker_store));
+    let controller_requests = requests.clone();
+    println!("Contrôleur : {}", controller_listener.local_addr()?);
+    tokio::spawn(async move {
+        if let Err(error) = remote::serve(controller_listener, controller_requests).await {
+            eprintln!("Connexion contrôleur indisponible : {error}");
+        }
+    });
     let s = Shared {
         requests,
         published,
@@ -815,10 +925,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/command", post(command))
         .route("/api/control", post(control))
         .with_state(s);
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:8080")
-        .await
-        .unwrap();
-    println!("NeuraBeWI Lab: http://127.0.0.1:8080");
+    println!("NeuraBeWI Lab: http://{}", listener.local_addr()?);
     axum::serve(listener, app).await?;
     Ok(())
 }
@@ -829,15 +936,15 @@ mod tests {
     #[test]
     fn lifecycle_and_history() {
         let mut s = Session::new();
-        s.tick();
+        s.tick(0);
         assert_eq!(s.cycles, 0);
         s.running = true;
-        s.tick();
+        s.tick(0);
         assert_eq!(s.cycles, BATCH as u64);
         assert!(s.error.is_none());
         assert_eq!(s.latest.unwrap().time_ns, s.cycles * PERIOD_NS);
         s.running = false;
-        s.tick();
+        s.tick(0);
         assert_eq!(s.cycles, BATCH as u64);
     }
     #[test]
@@ -905,7 +1012,7 @@ mod tests {
         let mut p = Published::new(&s);
         s.running = true;
         for _ in 0..10 {
-            s.tick();
+            s.tick(0);
             p.update(&mut s, 0);
         }
         let cursor = Cursor {
@@ -1103,9 +1210,9 @@ mod tests {
             adc_bits: 10,
             ..profile::BenchProfile::default()
         };
-        let mut s = Session::configured(c.clone(), None).unwrap();
+        let mut s = Session::configured(c.clone()).unwrap();
         s.running = true;
-        s.tick();
+        s.tick(0);
         assert!(s.error.is_none());
         assert_eq!(s.latest.unwrap().time_ns, s.cycles * 100_000);
         let mut p = Published::new(&s);
@@ -1115,9 +1222,9 @@ mod tests {
             shunt_uohm: 0,
             ..c.clone()
         };
-        assert!(Session::configured(invalid, None).is_err());
+        assert!(Session::configured(invalid).is_err());
         let invalid = profile::BenchProfile { period_ns: 1, ..c };
-        assert!(Session::configured(invalid, None).is_err());
+        assert!(Session::configured(invalid).is_err());
     }
 
     #[test]

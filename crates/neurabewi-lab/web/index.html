@@ -961,7 +961,6 @@ function stateUrl(){return generation<0||!samples.length?"/api/state":"/api/stat
 function updateMeter(id,value,digits){const el=$(id);const str=finite(value)?value.toFixed(digits):"—";setText(id,str);el.title=str;el.style.fontSize=str.length>9?"0.85rem":str.length>7?"1.05rem":"";}
 function renderEmbryo(embryo){
  const enabled=embryo!=null;
- $("position-control").hidden=enabled;
  $("diagnostic-title").textContent=enabled?"Diagnostic matériel — Embryon":"Diagnostic matériel — excitations manuelles";
  $("diagnostic-manual").hidden=enabled;
  $("diagnostic-embryo").hidden=!enabled;
