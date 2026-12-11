@@ -56,7 +56,8 @@ Registre unique de l'état des sujets. Le détail et la justification sont dans 
 | Couplage parental | À concevoir et qualifier ; encodeur solidaire de l'enfant même désaccouplé |
 | Brochage réel du moteur | À relever |
 | VM et limite CC définitives, découplage, isolation USB | À décider |
-| Acquisition du bus VM, ADC courant, référence analogique INA240 | À décider et qualifier |
+| Acquisition du bus VM par l’ADC interne du P4 | Diviseur RC et atténuation retenus, voie et étalonnage à qualifier en HW-07 |
+| ADC courant, référence analogique INA240 | À décider et qualifier |
 | Méthode de synchronisation ADC/PWM, paramètres PWM, cadences, seuils | À qualifier |
 | Arrêt physique, dispositif régénératif, protections individuelles | À concevoir et qualifier (bloquant) |
 | Montage mécanique | À concevoir |
