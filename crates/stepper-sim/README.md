@@ -60,12 +60,22 @@ For 50 electrical cycles/rev, the speed guard alone gives 200 rad/s at 10 µs;
 other guards may be more restrictive. Static coupling and thermal products
 must be normal finite floating-point values; extreme parameters that cannot
 be represented reliably are rejected at construction.
-The supported unwrapped angle range is ±1000 rad (about 159 revolutions in
-either direction). This explicit finite-duration lab restriction excludes the
-large-angle counterexample without rejecting small increments at equilibria.
-Ordinary floating-point rounding is allowed; this is not a guarantee that
-arbitrarily small angular increments are represented. Longer continuous
-rotation experiments will require a bounded angle and separate turn counter.
+The rotor uses a local angle in `[-π, π)` and a signed 64-bit turn counter.
+RK4 stages stay in one continuous coordinate. Each candidate endpoint is
+rebased after the RK4 checks, and an overflowing turn counter rejects the step
+transactionally. The electromagnetic, detent and gravity terms depend only
+on the local angle. The old ±1000 rad cutoff has been removed.
+
+`State::angle_rad` is still the unwrapped angle in radians. Its `f64` spacing
+grows at large magnitudes, so tiny movements can disappear from this display
+even while the rotor and its encoder keep moving. Beyond 2^53 accumulated turns,
+the display projects the integer turns alone to stay monotone across wraps.
+The initial unwrapped input
+must be finite and have a magnitude below 2^50 turns. The local angle's
+spacing is at most about 4.4 × 10⁻¹⁶ rad. Integration and rounding errors can
+still accumulate with simulated time. The AS5600 samples the local angle and
+its tracker retains its independent cadence and displacement limits.
+
 These are conservative local numerical guards, not a proof of global
 stability or a physical safety limit. A rejected step leaves the state intact.
 

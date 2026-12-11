@@ -192,11 +192,10 @@ fn rejects_unrepresentable_static_products() {
 }
 
 #[test]
-fn rejects_large_unwrapped_initial_angle() {
-    assert!(matches!(
-        Motor::new(Parameters::experimental(), 99_999_999.0),
-        Err(Error::InvalidInitialAngle)
-    ));
+fn accepts_large_resolvable_initial_angle() {
+    let angle = 99_999_999.0_f64;
+    let motor = Motor::new(Parameters::experimental(), angle).unwrap();
+    assert_eq!(motor.observe().angle_rad.to_bits(), angle.to_bits());
 }
 
 #[test]

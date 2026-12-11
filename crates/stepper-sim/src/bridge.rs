@@ -127,11 +127,11 @@ fn period_impl(
             step_static(&mut pending, ma, mb, load, dt)
         }
     })?;
-    let end_time = motor.state.time_s + period_s;
-    if !end_time.is_finite() || end_time <= motor.state.time_s {
+    let end_time = motor.state.local.time_s + period_s;
+    if !end_time.is_finite() || end_time <= motor.state.local.time_s {
         return Err(Error::NumericalFailure);
     }
-    pending.state.time_s = end_time;
+    pending.state.local.time_s = end_time;
     motor.state = pending.state;
     Ok(())
 }

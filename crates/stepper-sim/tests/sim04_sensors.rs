@@ -315,6 +315,8 @@ fn parent_encoder_wrap_and_tracking_use_shared_contract() {
     let turn = std::f64::consts::TAU;
     let angle = |code: f64| (code + 0.25) * turn / 4096.0;
     assert_eq!(parent_raw_angle(0.0).unwrap(), 0);
+    assert_eq!(parent_raw_angle(1e-18).unwrap(), 0);
+    assert_eq!(parent_raw_angle(-1e-18).unwrap(), 4095);
     assert_eq!(parent_raw_angle(turn).unwrap(), 0);
     assert_eq!(parent_raw_angle(angle(-1.0)).unwrap(), 4095);
     assert_eq!(parent_raw_angle(std::f64::consts::PI).unwrap(), 2048);

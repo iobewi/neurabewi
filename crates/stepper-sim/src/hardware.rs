@@ -153,13 +153,5 @@ pub fn temperature_sample(
 /// Parent-only ideal encoder code. Use `hw_as5600::AngleTracker` for tracking.
 #[must_use]
 pub fn parent_raw_angle(motor: &Motor) -> u16 {
-    let fraction =
-        motor.observe().angle_rad.rem_euclid(std::f64::consts::TAU) / std::f64::consts::TAU;
-    // 4096 codes per revolution: exact in f64.
-    #[allow(clippy::cast_precision_loss)]
-    let codes = hw_as5600::CODES_PER_REV as f64;
-    // `fraction` is in [0, 1], so the floored value is in [0, 4096].
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let code = (fraction * codes).floor() as u16;
-    code & 0x0fff
+    crate::sensors::physical::raw_encoder_code(motor.state.local.angle_rad)
 }

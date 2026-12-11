@@ -378,6 +378,12 @@ impl<'a> Bench<'a> {
         self.motor.observe()
     }
 
+    /// Privileged mechanical angle in radians, in [-π, π).
+    #[must_use]
+    pub fn rotor_angle_rad(&self) -> f64 {
+        self.motor.rotor_angle_rad()
+    }
+
     /// Observer-only analog pin statistics, if enabled at construction.
     #[must_use]
     pub fn pin_stats(&self) -> Option<[crate::monitoring::PinStats; 4]> {
@@ -749,7 +755,7 @@ impl<'a> Bench<'a> {
                 .capture(self.config.temperature_schedule, now, value)?;
         }
         if apertures[4] == Some(now) {
-            let value = parent_raw_angle(truth.motor.angle_rad)
+            let value = parent_raw_angle(self.motor.rotor_angle_rad())
                 .map(|raw| self.tracker.update(raw))
                 .map_err(Into::into);
             self.parent

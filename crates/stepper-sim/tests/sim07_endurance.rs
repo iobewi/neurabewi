@@ -320,3 +320,66 @@ fn bounded_variation_and_monitor_noninterference() {
 fn endurance_60_virtual_seconds() {
     campaign(1_200_000, 1.0, 7);
 }
+
+#[test]
+fn parent_tracks_both_encoder_wraps_after_large_turn_offsets() {
+    use std::f64::consts::TAU;
+
+    for sign in [-1.0, 1.0] {
+        let converter = ads().with_floating_dividers().unwrap();
+        let mut origin = Bench::new(plant(0.0, 1.0), converter.clone(), config()).unwrap();
+        let mut distant = Bench::new(
+            plant(sign * TAU * 2.0_f64.powi(45), 1.0),
+            converter,
+            config(),
+        )
+        .unwrap();
+        let command = ChildCommand {
+            a: Excitation::Coast,
+            b: Excitation::Coast,
+        };
+        let mut previous = None;
+        let mut initial_position = None;
+        let mut forward_wraps = 0;
+        let mut backward_wraps = 0;
+        let mut displacement = 0;
+        for cycle in 0..14_000 {
+            let torque = if cycle < 7000 {
+                sign * 0.049
+            } else {
+                -sign * 0.049
+            };
+            let load = Load {
+                parent_torque_nm: torque,
+                gravity_nm: 0.0,
+            };
+            origin
+                .run_cycle(command, load, Environment::default())
+                .unwrap();
+            distant
+                .run_cycle(command, load, Environment::default())
+                .unwrap();
+            assert_eq!(origin.child_frame(), distant.child_frame());
+            let frame = distant.parent_frame();
+            assert_eq!(origin.parent_frame(), frame);
+            let sample = frame.angle.observation.unwrap().value.unwrap();
+            let position = sample.position.unwrap();
+            let raw = position.rem_euclid(4096);
+            if let Some(previous) = previous {
+                forward_wraps += u32::from(previous >= 4090 && raw < 6);
+                backward_wraps += u32::from(previous < 6 && raw >= 4090);
+            }
+            previous = Some(raw);
+            assert!(sample.plausible && sample.delta.unsigned_abs() <= 32);
+            displacement += i64::from(sample.delta);
+            assert_eq!(
+                position,
+                *initial_position.get_or_insert(position) + displacement
+            );
+            if cycle == 6999 {
+                assert!(displacement.abs() > 4096);
+            }
+        }
+        assert!(forward_wraps >= 2 && backward_wraps >= 2);
+    }
+}
