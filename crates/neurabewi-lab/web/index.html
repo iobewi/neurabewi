@@ -58,6 +58,8 @@ dialog .modal-heading button{flex:none;min-height:44px;min-width:88px;white-spac
 #scope-display #scope-cursor{display:block;min-height:1.5em;font-size:12px}
 #scope-plot-wrap{position:relative}
 #physical-scope #scope-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#scope-channels.native-channels .scope-channel{grid-template-columns:minmax(65px,1fr) minmax(0,1.8fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.8fr)}
+@media(max-width:450px){#scope-channels.native-channels .scope-channel{grid-template-columns:minmax(55px,1fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,.7fr) minmax(0,.7fr)}}
 </style><main><header><div><h1>NeuraBeWI Lab</h1><small>SIM-08C2 · Banc virtuel configurable · Observateur</small></div><small id="status">Connexion…</small></header>
 <section><div class="row"><button data-action="start">Démarrer</button><button data-action="pause">Pause</button><button data-action="reset">Réinitialiser</button><button id="open-config">Configuration du banc</button><button id="open-diagnostic">Diagnostic matériel</button></div><div class="grid"><div><small>Temps virtuel</small><div class="metric" id="time">—</div></div><div><small>Cycles PWM</small><div class="metric" id="cycles">—</div></div><div><small>Facteur calcul (dernier lot)</small><div class="metric" id="factor">—</div></div></div><div id="error" role="alert"></div></section>
 <div class="workbench"><article><h2>Superviseur — actionneur virtuel</h2><svg viewBox="0 0 240 240" aria-label="Angle du rotor"><rect x="45" y="12" width="150" height="150" rx="12" fill="#334155"/><circle cx="120" cy="87" r="63" fill="#101720" stroke="#64748b"/><rect x="105" y="29" width="30" height="24" rx="4" fill="#2dd4bf"/><rect x="154" y="72" width="24" height="30" rx="4" fill="#fbbf24"/><circle cx="120" cy="87" r="29" fill="#475569"/><g id="target-arm" visibility="hidden"><path d="M120 87 V187" stroke="#fbbf24" stroke-width="8" stroke-dasharray="6 5"/><circle cx="120" cy="187" r="9" stroke="#fbbf24" stroke-width="2" fill="none"/></g><g id="arm"><rect x="115" y="87" width="10" height="100" fill="#cbd5e1"/><rect x="100" y="180" width="40" height="25" rx="4" fill="#94a3b8"/></g><circle cx="120" cy="87" r="6" fill="#e2e8f0"/></svg><div id="angle">—</div><table class="supervisor-controls"><tbody>
@@ -316,14 +318,16 @@ function scopeControls(){
  const s=specs[scope.index];
  $("large").setAttribute("aria-label",s.v[0]+" · "+s.v[1]);
  const area=$("scope-channels");area.replaceChildren();
+ const native=s.kind==="perception";area.classList.toggle("native-channels",native);
  const header=document.createElement("div");header.className="scope-channel scope-channel-header";
- for(const name of ["Voie","Curseur","Min.","Max."]){const cell=document.createElement("span");cell.textContent=name;header.append(cell);}area.append(header);
+ for(const name of native?["Voie","Curseur","Séquence","Min.","Max."]:["Voie","Curseur","Min.","Max."]){const cell=document.createElement("span");cell.textContent=name;header.append(cell);}area.append(header);
  s.v[3].forEach((label,j)=>{
   const row=document.createElement("div"),l=document.createElement("label"),c=document.createElement("input"),value=document.createElement("span");
   row.className="scope-channel";row.style.color=colors[j];
   c.type="checkbox";c.checked=scope.visible[j];c.onchange=()=>{if(scope){scope.visible[j]=c.checked;drawScope();}};
   l.append(c,document.createTextNode(label));value.id="scope-value-"+j;value.className="scope-channel-value";value.textContent="—";
   row.append(l,value);
+  if(native){const seq=document.createElement("span");seq.id="scope-sequence-"+j;seq.className="scope-extremum";seq.textContent="—";row.append(seq);}
   for(const kind of ["min","max"]){const cell=document.createElement("span");cell.id="scope-"+kind+"-"+j;cell.className="scope-extremum";cell.textContent="—";row.append(cell);}
   area.append(row);
  });
@@ -541,21 +545,21 @@ function updateScopeCursor(){
  const t=inside?p.start+(p.end-p.start)*(x-p.left)/(p.right-p.left):null;
  const overlay=cursorOverlay(p,x,inside);
  const time=inside?"Temps : "+scopeUnit((t-p.start)/1e9,"s")+" · virtuel : "+((p.origin+t)/1e9).toFixed(9)+" s":"Temps : —";
- const sequences=[];
+ const native=spec.kind==="perception";
  spec.v[3].forEach((_,j)=>{
   const id="scope-value-"+j;
-  if(!inside||!scope.visible[j]){setText(id,"—");$(id).title="";return;}
+  if(!inside||!scope.visible[j]){setText(id,"—");$(id).title="";if(native)setText("scope-sequence-"+j,"—");return;}
   const data=p.data,v=cursorValue(data.series[j],data.mode,t,LONG_STRIDE*PERIOD);
   cursorMarker(overlay,p,x,v?.v,colors[j]);
   let value=finite(v?.v)?(v.estimated?"≈ ":"")+(spec.kind==="perception"||spec.v[2][0]===9?String(v.v):scopeUnit(v.v,spec.v[1])):"—";
   if(data.mode==="steps"){
    value+=" · "+qualityLabel(v?.quality??"missing");
-   if(v?.event)sequences.push(spec.v[3][j]+" : "+v.event.sequence);
+   if(native)setText("scope-sequence-"+j,v?.event?String(v.event.sequence):"—");
   }
   $(id).title=data.mode==="steps"&&v?.event?"Publication : "+v.event.t_available+" ns":"";
   setText(id,value);
  });
- setText("scope-cursor",time+(sequences.length?" · Séq. "+sequences.join(" / "):""));
+ setText("scope-cursor",time);
  if(overlay)overlay.restore();
 }
 function observedStats(series,mode,window=null){
