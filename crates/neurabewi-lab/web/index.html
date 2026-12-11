@@ -47,6 +47,8 @@ dialog .modal-heading button{flex:none;min-height:44px;min-width:88px;white-spac
 #scope-zoom input{grid-column:1/-1;margin:0}
 #scope-zoom output{float:none;color:#cbd5e1;font-variant-numeric:tabular-nums;white-space:nowrap}
 #scope-zoom input:disabled{opacity:.45}
+#scope-cursor{display:flex!important;flex-wrap:wrap;gap:4px 14px;min-height:3em;font-size:12px}
+#scope-cursor>span:first-child{flex-basis:100%}
 </style><main><header><div><h1>NeuraBeWI Lab</h1><small>SIM-08C2 · Banc virtuel configurable · Observateur</small></div><small id="status">Connexion…</small></header>
 <section><div class="row"><button data-action="start">Démarrer</button><button data-action="pause">Pause</button><button data-action="reset">Réinitialiser</button><button id="open-config">Configuration du banc</button><button id="open-diagnostic">Diagnostic matériel</button></div><div class="grid"><div><small>Temps virtuel</small><div class="metric" id="time">—</div></div><div><small>Cycles PWM</small><div class="metric" id="cycles">—</div></div><div><small>Facteur calcul (dernier lot)</small><div class="metric" id="factor">—</div></div></div><div id="error" role="alert"></div></section>
 <div class="workbench"><article><h2>Superviseur — actionneur virtuel</h2><svg viewBox="0 0 240 240" aria-label="Angle du rotor"><rect x="45" y="12" width="150" height="150" rx="12" fill="#334155"/><circle cx="120" cy="87" r="63" fill="#101720" stroke="#64748b"/><rect x="105" y="29" width="30" height="24" rx="4" fill="#2dd4bf"/><rect x="154" y="72" width="24" height="30" rx="4" fill="#fbbf24"/><circle cx="120" cy="87" r="29" fill="#475569"/><g id="target-arm" visibility="hidden"><path d="M120 87 V187" stroke="#fbbf24" stroke-width="8" stroke-dasharray="6 5"/><circle cx="120" cy="187" r="9" stroke="#fbbf24" stroke-width="2" fill="none"/></g><g id="arm"><rect x="115" y="87" width="10" height="100" fill="#cbd5e1"/><rect x="100" y="180" width="40" height="25" rx="4" fill="#94a3b8"/></g><circle cx="120" cy="87" r="6" fill="#e2e8f0"/></svg><div id="angle">—</div><table class="supervisor-controls"><tbody>
@@ -275,7 +277,7 @@ function plot(canvas,data,visible,large=false,unit="",zoom=null,scaleData=null){
    ctx.beginPath();let previous=null;for(const p of series){if(!finite(p.v)){previous=null;continue;}if(previous&&p.t-previous.t===LONG_STRIDE*PERIOD){ctx.moveTo(xp(previous.t),yp(previous.v));ctx.lineTo(xp(p.t),yp(p.v));}else{ctx.fillRect(xp(p.t)-1,yp(p.v)-1,2,2);}previous=p;}ctx.stroke();
   }
  });ctx.restore();
- return {left,right,top,bottom,lo,hi,autoRange,start:data.start,end:data.end,origin:data.origin??0,stats};
+ return {left,right,top,bottom,lo,hi,autoRange,start:data.start,end:data.end,origin:data.origin??0,stats,data};
 }
 // One inline oscilloscope for all observer spaces; data sources remain separate.
 const physicalTabs=[{i:0,label:"Courants"},{i:1,label:"Tensions"},{i:2,label:"VM"},{i:8,label:"Ponts"},{i:4,label:"Position"},{i:5,label:"Vitesse"},{i:3,label:"Thermique"},{i:6,label:"Énergie"},{i:7,label:"ADS1115"}];
@@ -466,19 +468,48 @@ async function refineScope(live=false){
  }
 }
 function qualityLabel(q){return ({fresh:"fraîche",stale:"périmée",invalid:"invalide",missing:"absente",unknown:"indéterminée"})[q]??"indéterminée";}
-function updateScopeCursor(){
- const p=scopePlot;
- if(!p||scopePointer===null){$("scope-cursor").textContent="";return;}
- const bounds=$("large").getBoundingClientRect();
- if(scopePointer.x<bounds.left||scopePointer.x>bounds.right||scopePointer.y<bounds.top||scopePointer.y>bounds.bottom){scopePointer=null;$("scope-cursor").textContent="";return;}
- const f=Math.max(0,Math.min(1,(scopePointer.x-bounds.left-p.left)/(p.right-p.left)));
- const t=p.start+(p.end-p.start)*f;
- $("scope-cursor").textContent=p.origin!==0||scope?.level==="detail"?"Temps relatif : "+(t/1e9).toFixed(9)+" s · Temps virtuel : "+((p.origin+t)/1e9).toFixed(9)+" s":"Temps du curseur : "+(t/1e9).toFixed(9)+" s";
- if(scope?.level==="native"){
-  const spec=specs[scope.index],data=perceptionModel(scope.rows,spec.v[2],scope.seed);
-  const details=data.series.map((series,j)=>{if(!scope.visible[j])return null;const p=series.find((p,i)=>t>=p.a&&(t<p.b||(i===series.length-1&&t===p.b)));return spec.v[3][j]+": "+(p?.v??"—")+" · "+qualityLabel(p?.quality??"missing")+(p?.event?" · séq. "+p.event.sequence+" · publication "+p.event.t_available+" ns":"");}).filter(Boolean);
-  $("scope-cursor").textContent+=" · "+details.join(" | ");
+// Read the actual displayed trace, never a newer acquisition or an extremum
+// whose timestamp is unknown. Interpolated values are explicitly marked.
+function cursorValue(series,mode,t,stride){
+ if(mode==="points"){
+  let lo=0,hi=series.length;
+  while(lo<hi){const m=(lo+hi)>>1;if(series[m].t<t)lo=m+1;else hi=m;}
+  const right=series[lo],left=series[lo-1];
+  if(right?.t===t)return {v:right.v,estimated:false};
+  if(left&&right&&right.t-left.t===stride&&finite(left.v)&&finite(right.v))
+   return {v:left.v+(right.v-left.v)*(t-left.t)/(right.t-left.t),estimated:true};
+  return null;
  }
+ let lo=0,hi=series.length;
+ while(lo<hi){const m=(lo+hi)>>1;if(series[m].a<=t)lo=m+1;else hi=m;}
+ const p=series[lo-1];
+ if(!p||t>p.b)return null;
+ if(mode==="steps")return {v:p.v,estimated:false,quality:p.quality,event:p.event};
+ if(t===p.a)return {v:p.first,estimated:false};
+ if(t===p.b)return {v:p.last,estimated:false};
+ if(!finite(p.first)||!finite(p.last)||p.unknown||p.b<=p.a)return null;
+ return {v:p.first+(p.last-p.first)*(t-p.a)/(p.b-p.a),estimated:p.first!==p.last||mode==="sampled"};
+}
+function updateScopeCursor(){
+ const p=scopePlot,root=$("scope-cursor");
+ if(!p||!scope||scopePointer===null){root.replaceChildren();return;}
+ const bounds=$("large").getBoundingClientRect();
+ const x=scopePointer.x-bounds.left,y=scopePointer.y-bounds.top;
+ if(x<p.left||x>p.right||y<p.top||y>p.bottom){root.replaceChildren();return;}
+ const f=(x-p.left)/(p.right-p.left),t=p.start+(p.end-p.start)*f;
+ const spec=specs[scope.index],data=p.data;
+ const time=document.createElement("span");
+ time.textContent="Temps : "+scopeUnit((t-p.start)/1e9,"s")+" · virtuel : "+((p.origin+t)/1e9).toFixed(9)+" s";
+ const values=data.series.flatMap((series,j)=>{
+  if(!scope.visible[j])return [];
+  const v=cursorValue(series,data.mode,t,LONG_STRIDE*PERIOD),el=document.createElement("span");
+  el.style.color=colors[j];
+  let value=finite(v?.v)?(v.estimated?"≈ ":"")+(spec.kind==="perception"||spec.v[2][0]===9?String(v.v):scopeUnit(v.v,spec.v[1])):"—";
+  if(data.mode==="steps")value+=" · "+qualityLabel(v?.quality??"missing")+(v?.event?" · séq. "+v.event.sequence+" · publication "+v.event.t_available+" ns":"");
+  el.textContent=spec.v[3][j]+" : "+value;
+  return [el];
+ });
+ root.replaceChildren(time,...values);
 }
 function statsTable(container,title,headers,rows,description){
  const heading=document.createElement("h3");heading.className="stats-heading";heading.textContent=title;
