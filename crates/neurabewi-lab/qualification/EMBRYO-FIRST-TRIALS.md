@@ -46,7 +46,7 @@ cargo run --locked --release -p neurabewi-lab -- --embryo-trial 0 > embryo-0.csv
 
 Le profil nominal complet et la graine sont écrits sur stderr, après les messages éventuels de Cargo. Le CSV expérimental contient quatre essais de 300 fenêtres chacun, soit 285 ms virtuelles par essai. Les deux essais parentaux appliquent +12 mNm sur `[76,0 ms, 104,5 ms[`. Les témoins utilisent les deux phases en roue libre. Chaque ligne décrit la commande tenue sur la fenêtre et les courants de fin et pics absolus relevés aux extrémités des segments électriques. Les extrema angulaires sont relevés aux frontières PWM. Ces valeurs d’observation ne rentrent pas dans le réseau. Le masque `fresh_mask` suit l’ordre des six voies, I_A au bit de poids faible. Dans les témoins, les champs neuronaux valent zéro.
 
-Pour observer en direct, lancer `cargo run --locked --release -p neurabewi-lab -- --embryo 42` et ouvrir [le Lab](http://127.0.0.1:8080). Le panneau superviseur affiche les deux rapports cycliques. L’objet `embryo` de `GET /api/state` expose le dernier tick, les entrées encodées, l’état récurrent et les sorties. Le lancement sans argument ouvre le mode manuel.
+Pour observer en direct, lancer `cargo run --locked --release -p neurabewi-lab -- --embryo 42` et ouvrir [le Lab](http://127.0.0.1:8080). Le panneau superviseur affiche les deux rapports cycliques. Le diagnostic matériel est accessible en lecture seule en mode Embryon et affiche les modes, les rapports cycliques et les sorties Q15 du dernier tick. L’objet `embryo` de `GET /api/state` expose le dernier tick, les entrées encodées, l’état récurrent et les sorties. Le lancement sans argument ouvre le mode manuel.
 
 ## Résultats
 
@@ -87,10 +87,11 @@ Pour SIM-08D, ces essais motivent un enregistrement de l’état initial et de l
 ```bash
 cargo test --locked -p neural-core -p stepper-sim -p neurabewi-lab
 cargo test --locked --release -p neural-core -p stepper-sim -p neurabewi-lab
-cargo fmt -p neurabewi-lab -- --check
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo check --locked -p neural-core --target riscv32imafc-unknown-none-elf
 ```
 
-Les suites standard totalisent 150 tests réussis en Debug et 150 en Release, avec deux essais longs exclus par défaut. La compilation du noyau pour la cible RISC-V bare-metal a réussi. Le Lab hôte a également passé Clippy avec les avertissements préexistants du noyau.
+Les suites standard totalisent 150 tests réussis en Debug et 150 en Release, avec deux essais longs exclus par défaut. La compilation du noyau pour la cible RISC-V bare-metal a réussi. Clippy passe avec `-D warnings` sur tous les targets du workspace.
 
 Les tests ciblés couvrent la fraîcheur et la publication, la saturation d’entrée, les 65 536 codes de sortie, le rapport cyclique observé sur les segments PWM, la cadence, le reset à graine constante et l’isolation de l’angle initial et des commandes parentales. Les parcours HTTP manuel et Embryon ont été exercés de la configuration de la commande au reset. La capacité à exécuter ce réseau sur P4 et les limites matérielles restent à mesurer.

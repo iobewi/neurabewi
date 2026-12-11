@@ -54,13 +54,22 @@ impl Embryo {
                 Neuron::new(0, 0, 0)
             }
         });
-        let edges = std::array::from_fn(|i| {
-            let from = i / HIDDEN;
-            let to = i % HIDDEN;
-            let (source, target, amplitude) = match from {
-                0..INPUTS => (Source::Input(from), to, 1024),
-                i if i < INPUTS + HIDDEN => (Source::Neuron(i - INPUTS), to, 2048),
-                _ => (Source::Neuron(to), from - INPUTS, 24576),
+        // Keep these three contiguous blocks in order: each edge consumes one
+        // seeded weight draw. Within a block the second index varies fastest.
+        let edges = std::array::from_fn(|index| {
+            let input_edges = INPUTS * HIDDEN;
+            let recurrent_edges = HIDDEN * HIDDEN;
+            let (source, target, amplitude) = if index < input_edges {
+                // Each input connects to all recurrent neurons.
+                (Source::Input(index / HIDDEN), index % HIDDEN, 1024)
+            } else if index < input_edges + recurrent_edges {
+                // Each recurrent neuron connects to all recurrent neurons.
+                let edge = index - input_edges;
+                (Source::Neuron(edge / HIDDEN), edge % HIDDEN, 2048)
+            } else {
+                // Each output receives all recurrent neurons in index order.
+                let edge = index - input_edges - recurrent_edges;
+                (Source::Neuron(edge % HIDDEN), HIDDEN + edge / HIDDEN, 24576)
             };
             Synapse::new(source, target, weights.signed(amplitude), SYNAPSE)
         });

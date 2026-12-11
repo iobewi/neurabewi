@@ -1,5 +1,7 @@
+//! Regression tests for the storage and scalar numerical contracts.
+
 use neural_core::synapse::Config;
-use neural_core::{storage::Aligned, Network, Neuron, Source, Synapse, ONE};
+use neural_core::{Network, Neuron, ONE, Source, Synapse, storage::Aligned};
 
 fn config() -> Config {
     Config {
@@ -25,12 +27,12 @@ fn aligned_buffers() {
 #[test]
 fn nine_lanes_and_signed_truncation() {
     let neurons = [Neuron::new(0, 0, 0); 9];
-    let synapses = core::array::from_fn(|i| Synapse::new(Source::Input(i), i, 16384, config()));
+    let synapses = core::array::from_fn(|i| Synapse::new(Source::Input(i), i, 16_384, config()));
     let mut net = Network::<9, 9, 9>::new(neurons, synapses).unwrap();
-    let inputs = [-32768, -3, -1, 0, 1, 3, 32767, 10, -11];
+    let inputs = [-32_768, -3, -1, 0, 1, 3, 32_767, 10, -11];
     assert_eq!(
         net.tick(&inputs, &[0; 9], None),
-        [-16384, -1, 0, 0, 0, 1, 16383, 5, -5]
+        [-16_384, -1, 0, 0, 0, 1, 16_383, 5, -5]
     );
 }
 

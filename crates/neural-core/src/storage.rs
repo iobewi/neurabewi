@@ -1,4 +1,4 @@
-//! Mandatory ESP32-P4 PIE/XespV portability contract.
+//! Mandatory ESP32-P4 PIE/`XespV` portability contract.
 //! Hot state MUST remain contiguous SoA, independently 16-byte aligned.
 //! Do not embed per-lane pointers or mix topology with arithmetic buffers.
 //! Scalar kernels are the numerical reference; any accelerated backend must
@@ -6,6 +6,7 @@
 use crate::synapse::Config;
 use crate::{Neuron, Signal, Source, Synapse};
 
+/// A value with alignment of at least 16 bytes.
 #[repr(C, align(16))]
 pub struct Aligned<T>(pub T);
 

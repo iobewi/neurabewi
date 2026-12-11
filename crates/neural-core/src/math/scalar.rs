@@ -1,9 +1,14 @@
 //! Scalar reference kernels. ESP32-P4 PIE compatibility is REQUIRED.
-//! Keep arithmetic loops lane-independent; gather/scatter belongs to network.rs.
+//! Keep arithmetic loops lane-independent; gather/scatter belongs to `network.rs`.
 //! Never change Q15 rounding or saturation to match an instruction implicitly.
 use crate::storage::{Neurons, Synapses};
-use crate::{scale, signal, Signal, ONE};
+use crate::{ONE, Signal, scale, signal};
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "rescaled availability and absolute activity are in 0..=ONE"
+)]
 pub(crate) fn transmit<const S: usize>(s: &mut Synapses<S>, pre: &[Signal; S]) {
     for (i, &x) in pre.iter().enumerate() {
         s.pre.0[i] = x;
@@ -21,11 +26,16 @@ pub(crate) fn transmit<const S: usize>(s: &mut Synapses<S>, pre: &[Signal; S]) {
     }
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "potential is clamped and activity coefficients keep attenuation in 0..=ONE"
+)]
 pub(crate) fn advance<const N: usize>(n: &mut Neurons<N>, inputs: &[i32; N]) {
     for (i, &input) in inputs.iter().enumerate() {
         let v = scale(i64::from(n.potential.0[i]), n.retention.0[i])
-            + i64::from(input.clamp(-262144, 262144));
-        n.potential.0[i] = v.clamp(-262144, 262144) as i32;
+            + i64::from(input.clamp(-262_144, 262_144));
+        n.potential.0[i] = v.clamp(-262_144, 262_144) as i32;
         let attenuation = scale(i64::from(n.activity.0[i]), n.adaptation_gain.0[i]) as u16;
         n.output.0[i] = signal(scale(
             i64::from(signal(i64::from(n.potential.0[i]))),
@@ -38,17 +48,26 @@ pub(crate) fn advance<const N: usize>(n: &mut Neurons<N>, inputs: &[i32; N]) {
     }
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "eligibility is clamped to the i32 range used by the kernel"
+)]
 pub(crate) fn observe<const S: usize>(s: &mut Synapses<S>, post: &[Signal; S]) {
     for (i, &y) in post.iter().enumerate() {
         let correlation = i32::from(s.pre.0[i]) * i32::from(y) / i32::from(ONE);
         s.eligibility.0[i] = (scale(i64::from(s.eligibility.0[i]), s.eligibility_retention.0[i])
             + i64::from(correlation))
-        .clamp(-262144, 262144) as i32;
+        .clamp(-262_144, 262_144) as i32;
     }
 }
 
 // Wide learning is intentionally isolated from the inference hot path.
 // Keep exact residual semantics until an equivalent bounded implementation is qualified.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "Q15 factors bound the weight delta and the positive balance increment"
+)]
 pub(crate) fn learn<const S: usize>(s: &mut Synapses<S>, modulation: Signal) {
     for i in 0..S {
         let denom = i128::from(ONE).pow(3);
@@ -59,10 +78,10 @@ pub(crate) fn learn<const S: usize>(s: &mut Synapses<S>, modulation: Signal) {
         let total = numerator + s.residual.0[i];
         let proposed = i64::from(s.weight.0[i]) + (total / denom) as i64;
         s.weight.0[i] = signal(proposed);
-        s.residual.0[i] = if proposed != i64::from(s.weight.0[i]) {
-            0
-        } else {
+        s.residual.0[i] = if proposed == i64::from(s.weight.0[i]) {
             total % denom
+        } else {
+            0
         };
         let activity = i64::from(s.pre.0[i]).abs();
         if modulation > 0 && activity > 0 && s.eligibility.0[i] != 0 {
