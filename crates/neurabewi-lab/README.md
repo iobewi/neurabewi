@@ -17,7 +17,7 @@ No bench validation claim or export yet.
 Next: versioned editable complete profiles; typed sensor observations and
 intra-cycle instrumentation; WebSocket/decimation preserving extrema;
 recorded commands and replay; immutable human-validated profiles and
-self-contained reports/archives. No neural controller or hardware validation.
+self-contained reports/archives.
 The final validated bench export must reference actual traces and exact
 configuration/build, and a modification must create a new revision.
 
@@ -44,3 +44,12 @@ The latest local angle is available as `rotor_angle_rad` in `GET /api/state`.
 The historical `angle_rad` sample and the child and parent perception formats
 keep their existing meanings. The parent position and displacement traces
 still come from AS5600 observations at the configured sample cadence.
+
+
+## Mode Embryon
+
+Le Lab démarre en mode manuel par défaut. Pour activer le réseau expérimental
+à poids figés, lancer `cargo run --locked --release -p neurabewi-lab -- --embryo 42`.
+Le superviseur peut alors appliquer un couple physique et voir les commandes
+des deux ponts. La [procédure des premiers essais](qualification/EMBRYO-FIRST-TRIALS.md)
+décrit le réseau, le lancement sans interface et les résultats des témoins.

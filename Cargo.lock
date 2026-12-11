@@ -335,6 +335,7 @@ dependencies = [
  "hw-ina240",
  "hw-ntc",
  "hw-rc-divider",
+ "neural-core",
  "serde",
  "serde_json",
  "stepper-sim",

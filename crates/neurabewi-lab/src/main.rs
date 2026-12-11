@@ -1,6 +1,8 @@
 //! Local virtual laboratory. No browser-side plant model.
 #![forbid(unsafe_code)]
 mod collector;
+mod embryo;
+mod experiment;
 mod perception;
 mod profile;
 
@@ -20,7 +22,7 @@ use std::{
 };
 use stepper_sim::{
     Load,
-    bench::{Bench, ChildCommand, Environment},
+    bench::{Bench, BenchError, ChildCommand, ElectricalSegment, Environment},
 };
 
 #[cfg(test)]
@@ -32,7 +34,7 @@ const DETAIL_PAGE_CYCLES: u64 = 16;
 const BATCH: usize = 20;
 const QUEUE_CAPACITY: usize = 128;
 use tokio::sync::{Semaphore, mpsc, oneshot};
-#[derive(Clone, Copy, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Mode {
     Slow,
@@ -40,13 +42,18 @@ enum Mode {
     Coast,
     Brake,
 }
-#[derive(Clone, Copy, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Phase {
     duty: i16,
     mode: Mode,
 }
 impl Phase {
+    const COAST: Self = Self {
+        duty: 0,
+        mode: Mode::Coast,
+    };
+
     fn excitation(self) -> Excitation {
         match self.mode {
             Mode::Coast => Excitation::Coast,
@@ -81,13 +88,9 @@ struct Command {
 }
 impl Default for Command {
     fn default() -> Self {
-        let p = Phase {
-            duty: 0,
-            mode: Mode::Coast,
-        };
         Self {
-            a: p,
-            b: p,
+            a: Phase::COAST,
+            b: Phase::COAST,
             torque_mnm: 0.0,
             position_deg: None,
         }
@@ -132,6 +135,7 @@ struct Sample {
 }
 struct Session {
     bench: Bench<'static>,
+    embryo: Option<embryo::Embryo>,
     configuration: profile::BenchProfile,
     command: Command,
     running: bool,
@@ -145,14 +149,16 @@ struct Session {
     factor: f64,
 }
 impl Session {
+    #[cfg(test)]
     fn new() -> Self {
-        Self::configured(profile::BenchProfile::default()).expect("valid nominal profile")
+        Self::configured(profile::BenchProfile::default(), None).expect("valid nominal profile")
     }
 
-    fn configured(configuration: profile::BenchProfile) -> Result<Self, String> {
+    fn configured(configuration: profile::BenchProfile, seed: Option<u64>) -> Result<Self, String> {
         let bench = profile::build_profile(&configuration)?;
         let mut s = Self {
             bench,
+            embryo: seed.map(embryo::Embryo::new),
             configuration,
             command: Command::default(),
             running: false,
@@ -190,6 +196,44 @@ impl Session {
             self.history.push_back(sample);
         }
     }
+    fn seed(&self) -> Option<u64> {
+        self.embryo
+            .as_ref()
+            .map(|controller| controller.activity.seed)
+    }
+
+    fn advance_cycle(&mut self) -> Result<Vec<ElectricalSegment>, BenchError> {
+        let [a, b] = if let Some(controller) = &mut self.embryo {
+            if self.cycles % embryo::TICK_CYCLES == 0 {
+                controller.tick(&self.bench.child_frame());
+            }
+            controller.activity.phases
+        } else {
+            [self.command.a, self.command.b]
+        };
+        let cmd = ChildCommand {
+            a: a.excitation(),
+            b: b.excitation(),
+        };
+        let torque = if self.command.position_deg.is_some() {
+            self.command.supervisor_torque(
+                self.bench.rotor_angle_rad(),
+                self.bench.observe().motor.velocity_rad_s,
+            )
+        } else {
+            self.command.torque_mnm * 0.001
+        };
+        let load = Load {
+            parent_torque_nm: torque,
+            gravity_nm: self.configuration.gravity_nm,
+        };
+        let trace = self
+            .bench
+            .run_cycle_observed(cmd, load, Environment::default())?;
+        self.cycles += 1;
+        Ok(trace)
+    }
+
     fn tick(&mut self) {
         if !self.running {
             return;
@@ -197,21 +241,7 @@ impl Session {
         let start = Instant::now();
         let mut completed = 0_u32;
         for _ in 0..BATCH {
-            let cmd = ChildCommand {
-                a: self.command.a.excitation(),
-                b: self.command.b.excitation(),
-            };
-            let motor = self.bench.observe().motor;
-            let load = Load {
-                parent_torque_nm: self
-                    .command
-                    .supervisor_torque(self.bench.rotor_angle_rad(), motor.velocity_rad_s),
-                gravity_nm: self.configuration.gravity_nm,
-            };
-            let trace = match self
-                .bench
-                .run_cycle_observed(cmd, load, Environment::default())
-            {
+            let trace = match self.advance_cycle() {
                 Ok(trace) => trace,
                 Err(e) => {
                     self.error = Some(format!("{e:?}"));
@@ -219,7 +249,6 @@ impl Session {
                     break;
                 }
             };
-            self.cycles += 1;
             self.pending.push((self.cycles, trace));
             self.perception_pending
                 .push(self.perception_observer.record(
@@ -252,6 +281,7 @@ struct Snapshot {
     factor: f64,
     error: Option<String>,
     command: Command,
+    embryo: Option<embryo::Activity>,
     latest: Sample,
     rotor_angle_rad: f64,
     child: stepper_sim::bench::ChildFrame,
@@ -273,6 +303,7 @@ fn capture(s: &Session, generation: u64) -> Snapshot {
         factor: s.factor,
         error: s.error.clone(),
         command: s.command,
+        embryo: s.embryo.as_ref().map(|controller| controller.activity),
         latest: s.latest.unwrap(),
         rotor_angle_rad: s.bench.rotor_angle_rad(),
         child: s.bench.child_frame(),
@@ -350,6 +381,7 @@ struct StateResponse {
     factor: f64,
     error: Option<String>,
     command: Command,
+    embryo: Option<embryo::Activity>,
     samples: Vec<Sample>,
     latest: Sample,
     rotor_angle_rad: f64,
@@ -383,6 +415,7 @@ fn state_json(p: &Published, cursor: &Cursor) -> StateResponse {
         factor: s.factor,
         error: s.error.clone(),
         command: s.command,
+        embryo: s.embryo,
         samples: p.samples.iter().skip(start).copied().collect(),
         latest: s.latest,
         rotor_angle_rad: s.rotor_angle_rad,
@@ -429,14 +462,19 @@ fn mutate(s: &mut Session, generation: &mut u64, mutation: &Mutation) -> StatusC
             let Some(next) = generation.checked_add(1) else {
                 return StatusCode::CONFLICT;
             };
-            let Ok(candidate) = Session::configured((**profile).clone()) else {
+            let Ok(candidate) = Session::configured((**profile).clone(), s.seed()) else {
                 return StatusCode::UNPROCESSABLE_ENTITY;
             };
             *s = candidate;
             *generation = next;
         }
         Mutation::Command(c) => {
-            if !c.valid() {
+            if !c.valid()
+                || (s.embryo.is_some()
+                    && (c.position_deg.is_some()
+                        || c.a.mode != Mode::Coast
+                        || c.b.mode != Mode::Coast))
+            {
                 return StatusCode::UNPROCESSABLE_ENTITY;
             }
             s.command = *c;
@@ -461,7 +499,7 @@ fn mutate(s: &mut Session, generation: &mut u64, mutation: &Mutation) -> StatusC
             let Some(next) = generation.checked_add(1) else {
                 return StatusCode::CONFLICT;
             };
-            let Ok(candidate) = Session::configured(s.configuration.clone()) else {
+            let Ok(candidate) = Session::configured(s.configuration.clone(), s.seed()) else {
                 return StatusCode::INTERNAL_SERVER_ERROR;
             };
             *s = candidate;
@@ -740,8 +778,18 @@ async fn control(State(s): State<Shared>, Json(a): Json<Action>) -> StatusCode {
     submit(s, Mutation::Control(a)).await
 }
 #[tokio::main]
-async fn main() {
-    let session = Session::new();
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let seed = match args.as_slice() {
+        [] => None,
+        [mode, seed] if mode == "--embryo" => Some(seed.parse()?),
+        [mode, seed] if mode == "--embryo-trial" => {
+            experiment::run(seed.parse()?)?;
+            return Ok(());
+        }
+        _ => return Err("Usage: neurabewi-lab [--embryo SEED | --embryo-trial SEED]".into()),
+    };
+    let session = Session::configured(profile::BenchProfile::default(), seed)?;
     let published = Arc::new(Mutex::new(Published::new(&session)));
     let (requests, rx) = mpsc::channel(QUEUE_CAPACITY);
     let worker_store = published.clone();
@@ -771,7 +819,8 @@ async fn main() {
         .await
         .unwrap();
     println!("NeuraBeWI Lab: http://127.0.0.1:8080");
-    axum::serve(listener, app).await.unwrap();
+    axum::serve(listener, app).await?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1054,7 +1103,7 @@ mod tests {
             adc_bits: 10,
             ..profile::BenchProfile::default()
         };
-        let mut s = Session::configured(c.clone()).unwrap();
+        let mut s = Session::configured(c.clone(), None).unwrap();
         s.running = true;
         s.tick();
         assert!(s.error.is_none());
@@ -1066,9 +1115,9 @@ mod tests {
             shunt_uohm: 0,
             ..c.clone()
         };
-        assert!(Session::configured(invalid).is_err());
+        assert!(Session::configured(invalid, None).is_err());
         let invalid = profile::BenchProfile { period_ns: 1, ..c };
-        assert!(Session::configured(invalid).is_err());
+        assert!(Session::configured(invalid, None).is_err());
     }
 
     #[test]
