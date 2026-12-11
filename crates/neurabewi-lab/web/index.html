@@ -60,6 +60,30 @@ dialog .modal-heading button{flex:none;min-height:44px;min-width:88px;white-spac
 #physical-scope #scope-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #scope-channels.native-channels .scope-channel{grid-template-columns:minmax(65px,1fr) minmax(0,1.8fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.8fr)}
 @media(max-width:450px){#scope-channels.native-channels .scope-channel{grid-template-columns:minmax(55px,1fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,.7fr) minmax(0,.7fr)}}
+
+/* Desktop workbench fills the browser viewport; the trace receives spare height. */
+main{max-width:none;width:100%;min-height:100dvh;padding:12px;display:flex;flex-direction:column;gap:12px}
+main>section{margin:0}
+main>header{flex-wrap:wrap;gap:8px}
+main>header h1{margin-bottom:4px}
+.workbench{flex:1;grid-template-columns:minmax(280px,320px) minmax(0,1fr);align-items:stretch}
+.workbench>article:first-child{align-self:start}
+#instrumentation,#physical-scope,#scope-body,#scope-display{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+#scope-plot-wrap{flex:1;min-height:240px}
+#physical-scope #large{position:absolute;inset:0;width:100%;height:100%}
+#scope-display #scope-channels,#scope-display #scope-cursor,.scope-screen-head{flex:none}
+@media(min-width:851px) and (min-height:760px){
+ main{height:100dvh;min-height:0}
+ .workbench{min-height:0}
+ #instrumentation{overflow:auto}
+}
+@media(max-width:850px){
+ .workbench{grid-template-columns:minmax(0,1fr)}
+ #scope-plot-wrap{min-height:clamp(240px,45dvh,520px)}
+}
+@media(max-height:759px) and (min-width:851px){
+ #scope-plot-wrap{min-height:clamp(240px,42dvh,520px)}
+}
 </style><main><header><div><h1>NeuraBeWI Lab</h1><small>SIM-08C2 · Banc virtuel configurable · Observateur</small></div><small id="status">Connexion…</small></header>
 <section><div class="row"><button data-action="start">Démarrer</button><button data-action="pause">Pause</button><button data-action="reset">Réinitialiser</button><button id="open-config">Configuration du banc</button><button id="open-diagnostic">Diagnostic matériel</button></div><div class="grid"><div><small>Temps virtuel</small><div class="metric" id="time">—</div></div><div><small>Cycles PWM</small><div class="metric" id="cycles">—</div></div><div><small>Facteur calcul (dernier lot)</small><div class="metric" id="factor">—</div></div></div><div id="error" role="alert"></div></section>
 <div class="workbench"><article><h2>Superviseur — actionneur virtuel</h2><svg viewBox="0 0 240 240" aria-label="Angle du rotor"><rect x="45" y="12" width="150" height="150" rx="12" fill="#334155"/><circle cx="120" cy="87" r="63" fill="#101720" stroke="#64748b"/><rect x="105" y="29" width="30" height="24" rx="4" fill="#2dd4bf"/><rect x="154" y="72" width="24" height="30" rx="4" fill="#fbbf24"/><circle cx="120" cy="87" r="29" fill="#475569"/><g id="target-arm" visibility="hidden"><path d="M120 87 V187" stroke="#fbbf24" stroke-width="8" stroke-dasharray="6 5"/><circle cx="120" cy="187" r="9" stroke="#fbbf24" stroke-width="2" fill="none"/></g><g id="arm"><rect x="115" y="87" width="10" height="100" fill="#cbd5e1"/><rect x="100" y="180" width="40" height="25" rx="4" fill="#94a3b8"/></g><circle cx="120" cy="87" r="6" fill="#e2e8f0"/></svg><div id="angle">—</div><table class="supervisor-controls"><tbody>
