@@ -47,8 +47,11 @@ dialog .modal-heading button{flex:none;min-height:44px;min-width:88px;white-spac
 #scope-zoom input{grid-column:1/-1;margin:0}
 #scope-zoom output{float:none;color:#cbd5e1;font-variant-numeric:tabular-nums;white-space:nowrap}
 #scope-zoom input:disabled{opacity:.45}
-#scope-cursor{display:flex!important;flex-wrap:wrap;gap:4px 14px;min-height:3em;font-size:12px}
-#scope-cursor>span:first-child{flex-basis:100%}
+#scope-display #scope-channels{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:6px 0}
+.scope-channel{display:grid;grid-template-columns:minmax(90px,max-content) minmax(0,1fr);align-items:baseline;gap:10px;font-size:12px;min-height:2.5em}
+.scope-channel label{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.scope-channel-value{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.35}
+#scope-display #scope-cursor{display:block;min-height:1.5em;font-size:12px}
 </style><main><header><div><h1>NeuraBeWI Lab</h1><small>SIM-08C2 · Banc virtuel configurable · Observateur</small></div><small id="status">Connexion…</small></header>
 <section><div class="row"><button data-action="start">Démarrer</button><button data-action="pause">Pause</button><button data-action="reset">Réinitialiser</button><button id="open-config">Configuration du banc</button><button id="open-diagnostic">Diagnostic matériel</button></div><div class="grid"><div><small>Temps virtuel</small><div class="metric" id="time">—</div></div><div><small>Cycles PWM</small><div class="metric" id="cycles">—</div></div><div><small>Facteur calcul (dernier lot)</small><div class="metric" id="factor">—</div></div></div><div id="error" role="alert"></div></section>
 <div class="workbench"><article><h2>Superviseur — actionneur virtuel</h2><svg viewBox="0 0 240 240" aria-label="Angle du rotor"><rect x="45" y="12" width="150" height="150" rx="12" fill="#334155"/><circle cx="120" cy="87" r="63" fill="#101720" stroke="#64748b"/><rect x="105" y="29" width="30" height="24" rx="4" fill="#2dd4bf"/><rect x="154" y="72" width="24" height="30" rx="4" fill="#fbbf24"/><circle cx="120" cy="87" r="29" fill="#475569"/><g id="target-arm" visibility="hidden"><path d="M120 87 V187" stroke="#fbbf24" stroke-width="8" stroke-dasharray="6 5"/><circle cx="120" cy="187" r="9" stroke="#fbbf24" stroke-width="2" fill="none"/></g><g id="arm"><rect x="115" y="87" width="10" height="100" fill="#cbd5e1"/><rect x="100" y="180" width="40" height="25" rx="4" fill="#94a3b8"/></g><circle cx="120" cy="87" r="6" fill="#e2e8f0"/></svg><div id="angle">—</div><table class="supervisor-controls"><tbody>
@@ -306,7 +309,14 @@ $("close-diagnostic").onclick=()=>$("diagnostic").close();
 function scopeControls(){
  const s=specs[scope.index];
  $("large").setAttribute("aria-label",s.v[0]+" · "+s.v[1]);
- const area=$("scope-channels");area.replaceChildren();s.v[3].forEach((label,j)=>{const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=scope.visible[j];c.onchange=()=>{if(scope){scope.visible[j]=c.checked;drawScope();}};l.append(c,document.createTextNode(label));l.style.color=colors[j];area.append(l);});
+ const area=$("scope-channels");area.replaceChildren();
+ s.v[3].forEach((label,j)=>{
+  const row=document.createElement("div"),l=document.createElement("label"),c=document.createElement("input"),value=document.createElement("span");
+  row.className="scope-channel";row.style.color=colors[j];
+  c.type="checkbox";c.checked=scope.visible[j];c.onchange=()=>{if(scope){scope.visible[j]=c.checked;drawScope();}};
+  l.append(c,document.createTextNode(label));value.id="scope-value-"+j;value.className="scope-channel-value";value.textContent="—";
+  row.append(l,value);area.append(row);
+ });
 }
 function beginScope(i){
  const s=specs[i];scopeToken++;refinementToken++;scopePointer=null;scopePlot=null;resetZoom();
@@ -491,25 +501,22 @@ function cursorValue(series,mode,t,stride){
  return {v:p.first+(p.last-p.first)*(t-p.a)/(p.b-p.a),estimated:p.first!==p.last||mode==="sampled"};
 }
 function updateScopeCursor(){
- const p=scopePlot,root=$("scope-cursor");
- if(!p||!scope||scopePointer===null){root.replaceChildren();return;}
+ const p=scopePlot;
+ const spec=scope?specs[scope.index]:null;
+ if(!spec)return;
  const bounds=$("large").getBoundingClientRect();
- const x=scopePointer.x-bounds.left,y=scopePointer.y-bounds.top;
- if(x<p.left||x>p.right||y<p.top||y>p.bottom){root.replaceChildren();return;}
- const f=(x-p.left)/(p.right-p.left),t=p.start+(p.end-p.start)*f;
- const spec=specs[scope.index],data=p.data;
- const time=document.createElement("span");
- time.textContent="Temps : "+scopeUnit((t-p.start)/1e9,"s")+" · virtuel : "+((p.origin+t)/1e9).toFixed(9)+" s";
- const values=data.series.flatMap((series,j)=>{
-  if(!scope.visible[j])return [];
-  const v=cursorValue(series,data.mode,t,LONG_STRIDE*PERIOD),el=document.createElement("span");
-  el.style.color=colors[j];
+ const x=scopePointer?scopePointer.x-bounds.left:NaN,y=scopePointer?scopePointer.y-bounds.top:NaN;
+ const inside=p&&finite(x)&&finite(y)&&x>=p.left&&x<=p.right&&y>=p.top&&y<=p.bottom;
+ const t=inside?p.start+(p.end-p.start)*(x-p.left)/(p.right-p.left):null;
+ setText("scope-cursor",inside?"Temps : "+scopeUnit((t-p.start)/1e9,"s")+" · virtuel : "+((p.origin+t)/1e9).toFixed(9)+" s":"Temps : —");
+ spec.v[3].forEach((_,j)=>{
+  const id="scope-value-"+j;
+  if(!inside||!scope.visible[j]){setText(id,"—");return;}
+  const data=p.data,v=cursorValue(data.series[j],data.mode,t,LONG_STRIDE*PERIOD);
   let value=finite(v?.v)?(v.estimated?"≈ ":"")+(spec.kind==="perception"||spec.v[2][0]===9?String(v.v):scopeUnit(v.v,spec.v[1])):"—";
   if(data.mode==="steps")value+=" · "+qualityLabel(v?.quality??"missing")+(v?.event?" · séq. "+v.event.sequence+" · publication "+v.event.t_available+" ns":"");
-  el.textContent=spec.v[3][j]+" : "+value;
-  return [el];
+  setText(id,value);
  });
- root.replaceChildren(time,...values);
 }
 function statsTable(container,title,headers,rows,description){
  const heading=document.createElement("h3");heading.className="stats-heading";heading.textContent=title;
