@@ -370,7 +370,7 @@ function scopeControls(){
 }
 function beginScope(i){
  const s=specs[i];scopeToken++;refinementToken++;scopePointer=null;scopePlot=null;resetZoom();
- scope={index:i,level:s.kind==="perception"?"native":s.v[2][0]===9?"detail":"long",frozen:false,rows:[],seed:[],generation,visible:s.v[2].map(()=>true),gap:false,loading:false,nextAfter:null,oldest:null,more:false,previous:[],status:"",lastFollowCycle:-1,requestedCycles:s.kind==="perception"||(s.kind==="electrical"&&s.v[2][0]!==9)?128:null,allCycles:!(s.kind==="perception"||(s.kind==="electrical"&&s.v[2][0]!==9)),autoKey:null,autoPending:false};
+ scope={index:i,level:s.kind==="perception"?"native":s.v[2][0]===9?"detail":"long",frozen:false,rows:[],seed:[],generation,visible:s.v[2].map(()=>true),gap:false,loading:false,nextAfter:null,oldest:null,more:false,previous:[],status:"",lastFollowCycle:-1,requestedCycles:128,allCycles:false,autoKey:null,autoPending:false};
  scopeControls();
 }
 function selectScope(i){
@@ -449,7 +449,7 @@ function resetZoom(){
  clearSelection();
  $("zx").min=1;$("zx").max=128;$("zx").step=1;$("zx").value=128;$("zx").disabled=false;
  $("zy").value=1;$("px").value=100;$("py").value=50;
- if(scope){scope.allCycles=true;scope.requestedCycles=null;scope.manualRange=null;scope.exactPosition=null;}
+ if(scope){scope.allCycles=false;scope.requestedCycles=128;scope.manualRange=null;scope.exactPosition=null;}
 }
 function editHorizontal(){
  clearSelection();
@@ -470,7 +470,14 @@ for(const id of ["zy","py"])$(id).oninput=()=>{
  }
  drawScope();
 };
-$("zoom-reset").onclick=()=>{clearRefinement();resetZoom();drawScope();refineScope();};
+$("zoom-reset").onclick=()=>{
+ if(!scope)return;
+ scopeToken++;scope.loading=false;clearRefinement();resetZoom();
+ scope.frozen=false;scope.autoKey=null;scope.lastFollowCycle=-1;
+ if(scope.level==="native")refreshNativeScope();
+ else if(scope.level==="long")refreshScopeFromLive();
+ else{drawScope();followPhysical();}
+};
 
 // Refine a selected absolute time window using existing bounded pages.
 // Never attach a newer page to an older viewport, or interpolate a lost history.
@@ -805,7 +812,7 @@ function resetTraces(){
  clearSelection();
  long={records:[],partial:null,after:null,generation,gap:false};traceMessage="Nouvelle génération · en attente";
  perception={rows:[],seed:[],generation,status:"Nouvelle génération",gap:false};$("perception-status").textContent=perception.status;
- if(scope){clearRefinement();scopeToken++;scopePointer=null;scope.loading=false;scope.rows=[];scope.seed=[];scope.generation=generation;scope.previous=[];scope.more=false;scope.gap=false;scope.status="Réinitialisation · ancienne capture supprimée";scope.lastFollowCycle=-1;scope.autoKey=null;scope.manualRange=null;scope.exactPosition=null;$("px").value=100;scope.requestedCycles=automaticElectrical()||scope.level==="native"?128:null;scope.allCycles=!(automaticElectrical()||scope.level==="native");scope.frozen=false;drawScope();}
+ if(scope){clearRefinement();scopeToken++;scopePointer=null;scope.loading=false;scope.rows=[];scope.seed=[];scope.generation=generation;scope.previous=[];scope.more=false;scope.gap=false;scope.status="Réinitialisation · ancienne capture supprimée";scope.lastFollowCycle=-1;scope.autoKey=null;scope.manualRange=null;scope.exactPosition=null;$("px").value=100;scope.requestedCycles=128;scope.allCycles=false;scope.frozen=false;drawScope();}
 }
 function mergeLong(p){
  if(p.generation!==generation)return;
