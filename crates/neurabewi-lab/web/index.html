@@ -100,7 +100,7 @@ const perceptionSpecs=[
 specs.push(...perceptionSpecs.map(v=>({v,kind:"perception"})));
 const colors=["#2dd4bf","#fbbf24","#a78bfa","#38bdf8"];
 let PERIOD=50000;
-const LONG_STRIDE=200, LONG_LIMIT=6000, STATE_LIMIT=2000;
+const LONG_STRIDE=200, LONG_LIMIT=6000, STATE_LIMIT=2000, PERCEPTION_LIMIT=40000;
 let samples=[],initialized=false,generation=-1,after=0,epoch=0,busy=false;
 let long={records:[],partial:null,after:null,generation:-1,gap:false};
 let latest=null,scope=null,scopeToken=0,traceBusy=false,traceMessage="";
@@ -378,7 +378,7 @@ function refreshScopeFromLive(){
 function refreshNativeScope(){
  if(!scope||scope.level!=="native"||scope.frozen||scope.loading)return;
  scope.rows=perception.rows.slice();scope.seed=perception.seed.slice();scope.generation=generation;
- scope.previous=[];scope.more=false;scope.nextAfter=null;scope.gap=perception.gap;scope.status="Aperçu de la dernière page, pas un enregistrement continu";drawScope();
+ scope.gap=perception.gap;scope.status=perception.status;drawScope();
 }
 let scopePlot=null,scopePointer=null,refinementToken=0;
 function clearRefinement(){refinementToken++;if(scope){scope.refined=null;scope.refinementStatus="";scope.autoPending=false;}}
@@ -611,7 +611,7 @@ function drawScope(){
  scopePlot=plot($("large"),scope.refined??data,scope.visible,true,s.v[1],scope.refined?{...zoom,x:1,px:0}:zoom,null);
  const warning=[scope.gap?"Discontinuité de l’historique":null,/indisponible|incomplète|expiré|HTTP|429|occupé|Error|non actualisées|remplacé/i.test(scope.status??"")?scope.status:null,/indisponible|incomplète|expiré|HTTP|429|occupé|Error/i.test(scope.refinementStatus??"")?scope.refinementStatus:null].filter(Boolean).join(" · ");
  setText("refinement-status",warning);
- setText("scope-info",scope.frozen?"Figé":automaticElectrical()||scope.level==="detail"||scope.level==="fast"||scope.level==="native"?"Suivi intermittent":"Suivi");
+ setText("scope-info",scope.frozen?"Figé":automaticElectrical()||scope.level==="detail"||scope.level==="fast"?"Suivi intermittent":"Suivi");
  const p=scopePlot;
  setText("scope-scale",p?scopeUnit((p.end-p.start)/4/1e9,"s")+"/div · "+scopeUnit((p.hi-p.lo)/4,s.v[1])+"/div":"—");
  setText("zyv",p?scopeUnit((p.hi-p.lo)/4,s.v[1])+"/div":"—");
@@ -619,7 +619,7 @@ function drawScope(){
  setText("scope-legend",s.kind==="perception"?"Escaliers : codes natifs. Tirets : qualité périmée observée en fin de cycle. Pointillés courts : qualité indéterminée. Rouge : invalide ou code indisponible. Gris : absent. Qualité intra-cycle non déterminée.":scope.level==="detail"&&s.v[2][0]===9?"Codes logiques : 0 roue libre · 1 avant · 2 arrière · 3 freinage. Pas de chemin diode.":"Temps relatif au bord gauche. Le curseur indique le temps virtuel. Tracés des valeurs observées ; les échantillons espacés peuvent masquer des variations rapides.");
  setText("freeze",scope.frozen?"Reprendre le suivi":"Figer la vue");
  $("freeze").disabled=scope.loading&&scope.level==="native";
- $("scope-history").hidden=scope.level==="long"||!scope.frozen;
+ $("scope-history").hidden=scope.level==="long"||scope.level==="native"||!scope.frozen;
  $("native-oldest").hidden=scope.level!=="native";$("native-oldest").disabled=scope.loading;
  $("previous").disabled=scope.loading||!scope.previous.length;
  $("next").disabled=scope.loading||!scope.more;
@@ -644,7 +644,7 @@ async function traceGet(level,gen,cursor,live){
 }
 async function loadScope(direction="latest"){
  if(!scope||scope.loading||scope.level==="long")return;
- if(scope.level==="native")return loadNativeScope(direction);
+ if(scope.level==="native")return;
  clearRefinement();
  const target=scope,token=++scopeToken,gen=generation,started=epoch;
  let cursor=null,live=true;
@@ -665,13 +665,13 @@ async function loadScope(direction="latest"){
  finally{if(scope===target&&token===scopeToken){target.loading=false;drawScope();}}
 }
 $("freeze").onclick=()=>{if(!scope)return;if(scope.frozen){clearRefinement();scope.frozen=false;scope.autoKey=null;if(scope.level==="native")refreshNativeScope();else if(scope.level==="long")refreshScopeFromLive();else{scope.lastFollowCycle=-1;followPhysical();drawScope();}}else{if(scope.level!=="native"){scopeToken++;scope.loading=false;}scope.frozen=true;if(scope.autoPending){clearRefinement();refineScope();}else drawScope();}};
-$("native-oldest").onclick=()=>loadNativeScope("oldest");
+
 $("previous").onclick=()=>loadScope("previous");
 $("next").onclick=()=>loadScope("next");
 function resetTraces(){
  long={records:[],partial:null,after:null,generation,gap:false};traceMessage="Nouvelle génération · en attente";
  perception={rows:[],seed:[],generation,status:"Nouvelle génération",gap:false};$("perception-status").textContent=perception.status;
- if(scope){clearRefinement();scopeToken++;scopePointer=null;scope.loading=false;scope.rows=[];scope.seed=[];scope.generation=generation;scope.previous=[];scope.more=false;scope.gap=false;scope.status="Réinitialisation · ancienne capture supprimée";scope.lastFollowCycle=-1;scope.autoKey=null;scope.manualRange=null;scope.requestedCycles=automaticElectrical()?128:null;scope.allCycles=!automaticElectrical();if(scope.level!=="native")scope.frozen=false;drawScope();}
+ if(scope){clearRefinement();scopeToken++;scopePointer=null;scope.loading=false;scope.rows=[];scope.seed=[];scope.generation=generation;scope.previous=[];scope.more=false;scope.gap=false;scope.status="Réinitialisation · ancienne capture supprimée";scope.lastFollowCycle=-1;scope.autoKey=null;scope.manualRange=null;scope.requestedCycles=automaticElectrical()?128:null;scope.allCycles=!automaticElectrical();scope.frozen=false;drawScope();}
 }
 function mergeLong(p){
  if(p.generation!==generation)return;
@@ -705,53 +705,47 @@ function endSeed(seed,rows){
  for(const row of rows)row.events.forEach((e,i)=>{if(e)held[i]=e;});
  return held;
 }
-async function loadNativeScope(direction){
- if(!scope||scope.level!=="native"||scope.loading)return;
- const target=scope,token=++scopeToken,gen=generation,started=epoch;
- let cursor=null,seed=null;
- if(direction==="next"){cursor=target.nextAfter;seed=endSeed(target.seed,target.rows);}
- if(direction==="previous"){const previous=target.previous.at(-1);if(!previous)return;cursor=previous.after;seed=previous.seed;}
- target.loading=true;drawScope();
- try{
-  const p=await perceptionGet(gen,cursor,direction==="latest");
-  if(scope!==target||token!==scopeToken||started!==epoch||gen!==generation||p.generation!==generation)return;
-  if(direction==="next"&&!p.replace)target.previous.push({after:target.pageStart,seed:target.seed});
-  else if(direction==="previous"&&!p.replace)target.previous.pop();
-  else target.previous=[];
-  target.previous=target.previous.slice(-313);
-  target.seed=p.seed??seed??[];
-  target.rows=p.records;target.generation=p.generation;target.nextAfter=p.next_after;
-  target.pageStart=p.records.length?p.records[0].cycle-1:p.next_after;
-  target.more=p.more;target.gap=direction!=="latest"&&p.gap;target.frozen=true;
-  target.status="Capture native bornée · "+p.records.length+" cycles"+(target.gap?" · historique remplacé":"");
- }catch(e){if(scope===target&&token===scopeToken)target.status=String(e);}
- finally{if(scope===target&&token===scopeToken){target.loading=false;drawScope();}}
-}
 async function pollPerceptions(){
  const gen=generation,started=epoch;
+ let catchingUp=false;
  try{
   if(gen<0||busy||perceptionBusy)return;
   perceptionBusy=true;
-  const cursor=perception.generation===gen?(perception.rows.at(-1)?.cycle??null):null;
-  const p=await perceptionGet(gen,cursor,true);
-  if(gen!==generation||started!==epoch||busy||p.generation!==gen)return;
-  if(!p.replace&&!p.records.length){
-   // An empty delta is unchanged, not an empty acquisition.
-   $("perception-status").textContent=perception.status+(perception.gap?" · cycles intermédiaires non affichés":"");
-   return;
+  const current=()=>gen===generation&&started===epoch&&!busy;
+  // Fetch consecutive bounded pages; never jump to the latest page.
+  // Build one viewport snapshot per batch, not per network response.
+  let rows=perception.generation===gen?perception.rows.slice():[];
+  let seed=perception.generation===gen?perception.seed.slice():[];
+  let gap=perception.generation===gen&&perception.gap;
+  let changed=false;
+  for(let page=0;page<32;page++){
+   const cursor=rows.at(-1)?.cycle??null;
+   const p=await perceptionGet(gen,cursor,false);
+   if(!current()||p.generation!==gen)return;
+   if(p.replace){
+    gap ||= cursor!==null&&p.gap;
+    rows=[];seed=p.seed??[];changed=true;
+   }
+   if(p.records.length){
+    let previous=rows.at(-1)?.cycle??p.records[0].cycle-1;
+    for(const row of p.records){
+     if(row.cycle!==previous+1)throw Error("Discontinuité des perceptions");
+     previous=row.cycle;
+    }
+    rows.push(...p.records);changed=true;
+   }
+   const trim=Math.max(0,rows.length-PERCEPTION_LIMIT);
+   if(trim){seed=endSeed(seed,rows.slice(0,trim));rows=rows.slice(trim);}
+   catchingUp=p.more;
+   if(!p.more||!p.records.length)break;
   }
-  let rows=p.records,seed=p.seed??[];
-  if(!p.replace&&cursor!==null){
-   rows=perception.rows.concat(rows);
-   const trim=Math.max(0,rows.length-128);
-   seed=endSeed(perception.seed,rows.slice(0,trim));
-   rows=rows.slice(trim);
-  }
-  perception={rows,seed,generation:gen,gap:cursor!==null&&p.gap,status:"Aperçu intermittent · dernière page · "+rows.length+" cycles"};
-  $("perception-status").textContent=perception.status+(perception.gap?" · cycles intermédiaires non affichés":"");
-  refreshNativeScope();
- }catch(e){if(gen===generation&&started===epoch)$("perception-status").textContent="Perceptions non actualisées : "+String(e);}
- finally{perceptionBusy=false;setTimeout(pollPerceptions,500);}
+  if(!current())return;
+  const status=(catchingUp?"Acquisition en rattrapage · ":"")+rows.length+" cycles disponibles";
+  perception={rows,seed,generation:gen,gap,status};
+  setText("perception-status",status+(gap?" · discontinuité détectée":""));
+  if(changed)refreshNativeScope();
+ }catch(e){if(gen===generation&&started===epoch)setText("perception-status","Perceptions non actualisées : "+String(e));catchingUp=false;}
+ finally{perceptionBusy=false;setTimeout(pollPerceptions,catchingUp?0:250);}
 }
 async function post(path,value){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(value)});if(!r.ok)throw Error("HTTP "+r.status);}
 function report(e){$("error").textContent=String(e);}
