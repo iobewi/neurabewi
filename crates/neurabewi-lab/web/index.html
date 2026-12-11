@@ -540,16 +540,22 @@ function updateScopeCursor(){
  const inside=p&&finite(x)&&finite(y)&&x>=p.left&&x<=p.right&&y>=p.top&&y<=p.bottom;
  const t=inside?p.start+(p.end-p.start)*(x-p.left)/(p.right-p.left):null;
  const overlay=cursorOverlay(p,x,inside);
- setText("scope-cursor",inside?"Temps : "+scopeUnit((t-p.start)/1e9,"s")+" · virtuel : "+((p.origin+t)/1e9).toFixed(9)+" s":"Temps : —");
+ const time=inside?"Temps : "+scopeUnit((t-p.start)/1e9,"s")+" · virtuel : "+((p.origin+t)/1e9).toFixed(9)+" s":"Temps : —";
+ const sequences=[];
  spec.v[3].forEach((_,j)=>{
   const id="scope-value-"+j;
-  if(!inside||!scope.visible[j]){setText(id,"—");return;}
+  if(!inside||!scope.visible[j]){setText(id,"—");$(id).title="";return;}
   const data=p.data,v=cursorValue(data.series[j],data.mode,t,LONG_STRIDE*PERIOD);
   cursorMarker(overlay,p,x,v?.v,colors[j]);
   let value=finite(v?.v)?(v.estimated?"≈ ":"")+(spec.kind==="perception"||spec.v[2][0]===9?String(v.v):scopeUnit(v.v,spec.v[1])):"—";
-  if(data.mode==="steps")value+=" · "+qualityLabel(v?.quality??"missing")+(v?.event?" · séq. "+v.event.sequence+" · publication "+v.event.t_available+" ns":"");
+  if(data.mode==="steps"){
+   value+=" · "+qualityLabel(v?.quality??"missing");
+   if(v?.event)sequences.push(spec.v[3][j]+" : "+v.event.sequence);
+  }
+  $(id).title=data.mode==="steps"&&v?.event?"Publication : "+v.event.t_available+" ns":"";
   setText(id,value);
  });
+ setText("scope-cursor",time+(sequences.length?" · Séq. "+sequences.join(" / "):""));
  if(overlay)overlay.restore();
 }
 function observedStats(series,mode,window=null){
