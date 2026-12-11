@@ -457,6 +457,15 @@ impl AdsTiming {
         end: Time,
         segments: &[crate::bridge::TerminalSegment],
     ) -> Result<Option<(Ticket, Time)>, TimingError> {
+        self.advance_segments_observed(end, segments, &mut |_, _, _| {})
+    }
+
+    pub(crate) fn advance_segments_observed(
+        &mut self,
+        end: Time,
+        segments: &[crate::bridge::TerminalSegment],
+        visit: &mut impl FnMut(&crate::bridge::TerminalSegment, f64, [[Option<f64>; 4]; 2]),
+    ) -> Result<Option<(Ticket, Time)>, TimingError> {
         if end <= self.now
             || segments.is_empty()
             || matches!(self.slot, Slot::Converting(w) if w.ready < end)
@@ -481,11 +490,18 @@ impl AdsTiming {
             } else {
                 [None; 2]
             };
-            pending.integrate_pins(pins, floating, segment.duration * (total / sum))?;
+            let duration = segment.duration * (total / sum);
+            let initial = pending.observed_pins();
+            pending.integrate_pins(pins, floating, duration)?;
+            visit(segment, duration, [initial, pending.observed_pins()]);
         }
         let alert = pending.finish_interval(end);
         *self = pending;
         Ok(alert)
+    }
+
+    fn observed_pins(&self) -> [Option<f64>; 4] {
+        std::array::from_fn(|i| self.known[i / 2].then(|| self.nodes[i].output_v()))
     }
 
     fn integrate_pins(

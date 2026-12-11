@@ -1,0 +1,1097 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NeuraBeWI Lab</title>
+<style>
+*{box-sizing:border-box}body{background:#101720;color:#e2e8f0;font:15px system-ui;margin:0}main{max-width:1200px;margin:auto;padding:20px}h1,h2,h3{margin:0 0 12px}h2{font-size:17px}small{color:#94a3b8}section,article{background:#192430;border-radius:10px;padding:16px;margin:12px 0}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.grid article{margin:0}button,select{background:#253749;color:inherit;border:1px solid #475569;border-radius:6px;padding:8px;cursor:pointer}input[type=range]{width:100%;accent-color:#2dd4bf}canvas{width:100%;height:90px;display:block}.metric{font-size:23px;font-variant-numeric:tabular-nums}.chart{cursor:zoom-in;text-align:left;width:100%;background:#192430}dialog{background:#192430;color:inherit;border:1px solid #475569;border-radius:12px;width:min(95vw,1000px)}dialog canvas{height:420px}dialog::backdrop{background:#0009}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}#error{color:#fca5a5}svg{width:100%;height:240px}label{display:block;margin:8px 0}output{float:right}header{display:flex;justify-content:space-between;align-items:center}
+button:disabled{opacity:.5;cursor:default}.chart h3{font-size:14px}.chart small{display:block;min-height:2em}.scope-tools{margin:10px 0}.scope-tools select{max-width:100%}#scope-info,#trace-status{display:block;margin:8px 0;white-space:pre-wrap}#scope-stats{font-size:13px;white-space:pre-wrap}dialog{max-height:90vh;overflow:auto}dialog canvas{height:min(48vh,420px)}.legend{font-size:12px;display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}
+/* Keep modal dismissal visible independently of the scroll position. */
+dialog .modal-heading{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:nowrap;background:#192430;padding:8px 0 12px;border-bottom:1px solid #475569;margin-bottom:12px}
+dialog .modal-heading h2{margin:0;min-width:0;overflow-wrap:anywhere}
+dialog .modal-heading button{flex:none;min-height:44px;min-width:88px;white-space:nowrap}
+
+.stats-scroll{overflow-x:auto}.stats-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.stats-table th,.stats-table td{padding:7px 9px;border-bottom:1px solid #334155;text-align:right;white-space:nowrap}
+.stats-table th:first-child,.stats-table td:first-child{text-align:left}
+.stats-table th{color:#94a3b8;font-weight:500}.stats-heading{font-size:14px;margin:12px 0 5px}
+.supervisor-controls{width:100%;border-collapse:collapse;table-layout:auto;font-variant-numeric:tabular-nums}
+.supervisor-controls th{text-align:left;font-weight:400}.supervisor-controls td{padding:5px}.supervisor-controls output{float:none;white-space:nowrap}
+.supervisor-controls button{min-width:42px;min-height:42px;font-size:20px}.supervisor-controls button[aria-pressed="true"]{background:#115e59;border-color:#2dd4bf;color:#fff}
+#supervisor-status{display:block;margin-top:8px}
+.workbench{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1.8fr);gap:12px;align-items:start}
+.workbench>article{margin:0;min-width:0}
+#instrument-tabs{gap:5px;margin-bottom:12px}#instrument-tabs button{font-size:13px;padding:8px 10px}
+#instrument-tabs button[aria-selected="true"]{border-color:#2dd4bf;background:#115e59}
+#physical-scope canvas{height:clamp(210px,32vh,360px)}
+#physical-scope .scope-tools{gap:6px}#physical-scope .scope-tools button,#physical-scope .scope-tools select{font-size:12px}
+#physical-scope #scope-zoom{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+#physical-scope #scope-zoom label{min-width:0}
+#physical-scope #scope-cursor{display:block;min-height:1.3em}#diagnostic{max-width:620px}
+@media(max-width:850px){.workbench{grid-template-columns:minmax(0,1fr)}}
+#scope-display{background:#101720;border:1px solid #475569;border-radius:8px;padding:8px}
+.scope-screen-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;font-variant-numeric:tabular-nums}
+#scope-display #scope-info{margin:0;white-space:nowrap}#scope-scale{white-space:nowrap}
+#scope-display .legend{min-height:28px;gap:10px;margin:4px 0}
+#scope-display .legend label{margin:0}#scope-cursor{display:block;min-height:1.5em;font-variant-numeric:tabular-nums}
+#refinement-status:empty{display:none}#scope-legend{font-size:11px;line-height:1.35}
+#scope-stats table{table-layout:auto}#scope-stats td{font-variant-numeric:tabular-nums}
+#physical-scope #horizontal-scale-label{display:block}
+#physical-scope #scope-zoom{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+#physical-scope #large{cursor:crosshair}
+#observer-tabs{gap:6px;margin-bottom:12px;border-bottom:1px solid #475569;padding-bottom:10px}
+#observer-tabs button[aria-selected="true"]{background:#115e59;border-color:#2dd4bf}
+#perception-status[hidden],#trace-status[hidden]{display:none}
+#scope-history{gap:6px;margin-left:auto}
+#scope-history[hidden]{display:none}
+#scope-zoom label{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;font-size:13px;margin:4px 0}
+#scope-zoom input{grid-column:1/-1;margin:0}
+#scope-zoom output{float:none;color:#cbd5e1;font-variant-numeric:tabular-nums;white-space:nowrap}
+#scope-zoom input:disabled{opacity:.45}
+#scope-display #scope-channels{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:6px 0}
+.scope-channel{display:grid;grid-template-columns:minmax(76px,1fr) minmax(0,1.8fr) minmax(0,1fr) minmax(0,1fr);align-items:baseline;gap:6px;font-size:12px;min-height:2.5em}
+.scope-channel-header{color:#94a3b8;min-height:1.5em}
+.scope-extremum{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}
+.scope-channel-header>span:nth-child(n+3){text-align:right}
+@media(max-width:450px){.scope-channel{grid-template-columns:minmax(65px,1fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:4px;font-size:11px}.scope-channel label{white-space:normal}}
+.scope-channel label{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.scope-channel-value{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.35}
+#scope-display #scope-cursor{display:block;min-height:1.5em;font-size:12px}
+#scope-plot-wrap{position:relative}
+#physical-scope #scope-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#scope-channels.native-channels .scope-channel{grid-template-columns:minmax(65px,1fr) minmax(0,1.8fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.8fr)}
+@media(max-width:450px){#scope-channels.native-channels .scope-channel{grid-template-columns:minmax(55px,1fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,.7fr) minmax(0,.7fr)}}
+
+/* Desktop workbench fills the browser viewport; the trace receives spare height. */
+main{max-width:none;width:100%;min-height:100dvh;padding:12px;display:flex;flex-direction:column;gap:12px}
+main>section{margin:0}
+main>header{flex-wrap:wrap;gap:8px}
+main>header h1{margin-bottom:4px}
+.workbench{flex:1;grid-template-columns:minmax(280px,320px) minmax(0,1fr);align-items:stretch}
+.workbench>article:first-child{align-self:start}
+#instrumentation,#physical-scope,#scope-body,#scope-display{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+#scope-plot-wrap{flex:1;min-height:240px}
+#physical-scope #large{position:absolute;inset:0;width:100%;height:100%}
+#scope-display #scope-channels,#scope-display #scope-cursor,.scope-screen-head{flex:none}
+@media(min-width:851px) and (min-height:760px){
+ main{height:100dvh;min-height:0}
+ .workbench{min-height:0}
+ #instrumentation{overflow:auto}
+}
+@media(max-width:850px){
+ .workbench{grid-template-columns:minmax(0,1fr)}
+ #scope-plot-wrap{min-height:clamp(240px,45dvh,520px)}
+}
+@media(max-height:759px) and (min-width:851px){
+ #scope-plot-wrap{min-height:clamp(240px,42dvh,520px)}
+}
+/* Bench-meter readouts: titles are part of the display, not external labels. */
+#supervisor h2{font-size:15px;margin-bottom:10px}
+#supervisor>svg{height:clamp(125px,20vh,200px);margin:4px 0 0}
+#supervisor-status{text-align:center;margin:0 0 10px;min-height:1.5em;color:#5eead4}
+.meter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.meter{background:#080b0c;border:1px solid #475569;border-radius:5px;padding:5px;min-width:0;color:#e1cf55}
+.meter-title{background:#d6c44c;color:#101720;font-size:11px;font-weight:600;padding:2px 4px;line-height:1.3}
+.meter-reading{display:flex;align-items:baseline;justify-content:space-between;gap:4px;min-height:35px;padding:6px 0 3px;border-bottom:1px solid #897d35}
+.meter-value{font-size:1.35rem;font-variant-numeric:tabular-nums;line-height:1.2;min-width:0;overflow-wrap:anywhere}
+.meter-unit{font-size:10px;white-space:nowrap;flex:none}
+.command-heading{font-size:12px;color:#94a3b8;margin:14px 0 3px;border-top:1px solid #475569;padding-top:8px}
+#selection-status{display:block;font-variant-numeric:tabular-nums}#selection-status:empty{display:none}#physical-scope #large.selecting{cursor:ew-resize;touch-action:none}
+</style><main><header><div><h1>NeuraBeWI Lab</h1><small>SIM-08C2 · Banc virtuel configurable · Observateur</small></div><small id="status">Connexion…</small></header>
+<section><div class="row"><button data-action="start">Démarrer</button><button data-action="pause">Pause</button><button data-action="reset">Réinitialiser</button><button id="open-config">Configuration du banc</button><button id="open-diagnostic">Diagnostic matériel</button></div><div class="grid"><div><small>Temps virtuel</small><div class="metric" id="time">—</div></div><div><small>Cycles PWM</small><div class="metric" id="cycles">—</div></div><div><small>Facteur calcul (dernier lot)</small><div class="metric" id="factor">—</div></div></div><div id="error" role="alert"></div></section>
+<div class="workbench"><article id="supervisor"><h2>Superviseur — actionneur virtuel</h2><div class="meter-grid"><div class="meter" role="group" aria-labelledby="meter-vm-label"><div class="meter-title" id="meter-vm-label">Alimentation VM</div><div class="meter-reading"><span class="meter-value" id="meter-vm">—</span><span class="meter-unit">VDC</span></div></div><div class="meter" role="group" aria-labelledby="meter-temp-label"><div class="meter-title" id="meter-temp-label">Temp. carcasse</div><div class="meter-reading"><span class="meter-value" id="meter-temp">—</span><span class="meter-unit">°C</span></div></div></div><svg viewBox="-8 -41 256 256" aria-label="Angle du rotor"><rect x="45" y="12" width="150" height="150" rx="12" fill="#334155"/><circle cx="120" cy="87" r="63" fill="#101720" stroke="#64748b"/><rect x="105" y="29" width="30" height="24" rx="4" fill="#2dd4bf"/><rect x="154" y="72" width="24" height="30" rx="4" fill="#fbbf24"/><circle cx="120" cy="87" r="29" fill="#475569"/><g id="target-arm" visibility="hidden"><path d="M120 87 V187" stroke="#fbbf24" stroke-width="8" stroke-dasharray="6 5"/><circle cx="120" cy="187" r="9" stroke="#fbbf24" stroke-width="2" fill="none"/></g><g id="arm"><rect x="115" y="87" width="10" height="100" fill="#cbd5e1"/><rect x="100" y="180" width="40" height="25" rx="4" fill="#94a3b8"/></g><circle cx="120" cy="87" r="6" fill="#e2e8f0"/></svg><small id="supervisor-status" role="status">Libre</small><div class="meter-grid"><div class="meter" role="group" aria-labelledby="meter-speed-label"><div class="meter-title" id="meter-speed-label">Vitesse</div><div class="meter-reading"><span class="meter-value" id="meter-speed">—</span><span class="meter-unit">rad/s</span></div></div><div class="meter" role="group" aria-labelledby="angle-label"><div class="meter-title" id="angle-label">Position</div><div class="meter-reading"><span class="meter-value" id="angle">—</span><span class="meter-unit">°</span></div></div></div><h3 class="command-heading">Consignes</h3><table class="supervisor-controls"><tbody>
+<tr><th scope="row"><label for="target-position">Position</label></th><td><input id="target-position" type="range" min="-180" max="180" step="1" value="0"></td><td><output id="pv">0°</output></td><td><button id="position-toggle" type="button" aria-label="Engager la position" aria-pressed="false">⏻</button></td></tr>
+<tr><th scope="row"><label for="torque">Couple</label></th><td><input id="torque" type="range" min="-50" max="50" step="any" value="0"></td><td><output id="tv">0 mNm</output></td><td><button id="torque-toggle" type="button" aria-label="Engager le couple" aria-pressed="false">⏻</button></td></tr>
+</tbody></table></article>
+<article id="instrumentation"><div id="observer-tabs" class="row" role="tablist" aria-label="Espaces d’observation"></div>
+<div id="instrument-tabs" class="row" role="tablist" aria-label="Grandeurs observées"></div>
+<div id="physical-scope" role="tabpanel" aria-labelledby="tab-0"></div><small id="trace-status" role="status"></small><small id="perception-status" role="status" hidden></small></article></div>
+<section><h2>Validation et export</h2><small>Prévu pour SIM-08D : aucune validation ou export fictif dans ce candidat.</small></section>
+<dialog id="diagnostic" aria-labelledby="diagnostic-title"><div class="modal-heading"><h2 id="diagnostic-title">Diagnostic matériel — excitations manuelles</h2><button id="close-diagnostic" type="button">× Fermer</button></div><label>Phase A <output id="av">0 %</output><input id="a" type="range" min="-100" max="100" value="0"></label><select id="am"><option value="coast">Roue libre</option><option value="brake">Freinage</option><option value="slow">PWM lente</option><option value="fast">PWM rapide</option></select><label>Phase B <output id="bv">0 %</output><input id="b" type="range" min="-100" max="100" value="0"></label><select id="bm"><option value="coast">Roue libre</option><option value="brake">Freinage</option><option value="slow">PWM lente</option><option value="fast">PWM rapide</option></select><button id="apply">Appliquer les commandes</button><button id="sync-command">Synchroniser</button><div id="active-command" aria-live="polite"></div><small id="draft-status"></small></dialog><div id="scope-body"><div id="scope-display"><div class="scope-screen-head"><small id="scope-info" role="status"></small><small id="scope-scale"></small></div><div id="scope-plot-wrap"><canvas id="large" aria-label="Oscilloscope"></canvas><canvas id="scope-overlay" aria-hidden="true"></canvas></div><div id="scope-channels" class="legend" aria-label="Voies et extrema de la fenêtre temporelle"></div><small id="scope-extrema-note"></small><small id="scope-cursor"></small></div><div class="row scope-tools scope-acquisition"><button id="freeze">Figer la vue</button><button id="zoom-reset">Échelle automatique</button><button id="zoom-zone" disabled>Zoomer sur la zone</button><button id="clear-zone" disabled>Effacer la sélection</button><span id="scope-history" class="row"><button id="native-oldest" hidden>Début historique</button><button id="previous">Précédent</button><button id="next">Suivant</button></span></div><div class="grid" id="scope-zoom"><label id="horizontal-scale-label"><span id="horizontal-label">Échelle horizontale</span> <output id="zxv">—</output><input id="zx" type="range" min="1" max="128" step="1" value="1"></label><label id="vertical-scale-label">Échelle verticale <output id="zyv">×1</output><input id="zy" type="range" min="1" max="10" step="0.5" value="1"></label><label>Position horizontale <output id="pxv">100 %</output><input id="px" type="range" min="0" max="100" step="0.01" value="100"></label><label>Position verticale <output id="pyv">50 %</output><input id="py" type="range" min="0" max="100" value="50"></label></div><small id="selection-status" role="status"></small><small id="refinement-status" role="status"></small><div id="scope-legend" class="legend"></div></div><dialog id="configuration" aria-labelledby="configuration-title"><div class="modal-heading"><h2 id="configuration-title">Configuration du banc</h2><button id="close-config" type="button" aria-label="Fermer la configuration">× Fermer</button></div><small>Application uniquement en pause : crée une nouvelle génération à t=0, efface commandes et historiques. Le reset conserve la configuration active. Les historiques restent bornés en nombre de cycles : leur durée dépend du PWM. La table de calibration NTC reste fixe (0, 25, 50 °C), indépendante du modèle physique. VM et NTC sont des mesures statiques sans dynamique RC. Les unités du formulaire sont adaptées aux composants ; les fichiers JSON conservent les unités natives. La validation à la construction ne garantit pas la stabilité en fonctionnement : les paramètres expérimentaux peuvent provoquer un arrêt numérique.</small><div class="row" style="margin-top:12px"><button id="config-nominal">Profil nominal</button><button id="config-reload">Recharger l'actif</button><button id="config-refresh-generation">Actualiser la génération</button><button id="config-export">Exporter le brouillon JSON</button><label>Importer JSON <input type="file" id="config-import" accept=".json,application/json"></label></div><form id="config-form"><div id="config-fields"></div><button id="config-apply" type="submit">Appliquer et réinitialiser</button></form><p id="config-status" role="status"></p></dialog></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+// Physical channel order is the B2 wire contract.
+const electrical=[
+ ["Courants","A",[0,1],["Phase A","Phase B"]],
+ ["Tensions de phase","V",[2,3],["Phase A","Phase B"]],
+ ["Bus VM","V",[4],["VM"]],
+ ["Entrées ADS1115","V",[5,6,7,8],["A+","A−","B+","B−"]],
+ ["Commandes des ponts","code",[9,10],["Pont A","Pont B"]]
+];
+const general=[
+ ["Thermique","°C",["copper_c","case_c"],["Cuivre","Carcasse"]],
+ ["Position angulaire","rad",["angle_rad"],["Rotor"]],
+ ["Vitesse angulaire","rad/s",["velocity_rad_s"],["Rotor"]],
+ ["Énergie","J",["source_j","returned_j"],["Travail source signé","Retour bus brut"]]
+];
+const specs=[...electrical.slice(0,3).map(v=>({v,kind:"electrical"})),...general.map(v=>({v,kind:"general"})),...electrical.slice(3).map(v=>({v,kind:"electrical"}))];
+const perceptionSpecs=[
+ ["Courants bruts","code ADC",[0,1],["Phase A","Phase B"]],
+ ["Tensions brutes","code ADS",[2,3],["Phase A","Phase B"]],
+ ["Alimentation VM brute","code ADC",[4],["VM"]],
+ ["Température brute","code ADC",[5],["NTC"]],
+ ["Position cumulée","codes",[6],["Position"]],
+ ["Déplacement","codes",[7],["Delta"]]
+];
+specs.push(...perceptionSpecs.map(v=>({v,kind:"perception"})));
+const colors=["#2dd4bf","#fbbf24","#a78bfa","#38bdf8"];
+let PERIOD=50000;
+const LONG_STRIDE=200, LONG_LIMIT=6000, STATE_LIMIT=2000, PERCEPTION_LIMIT=40000;
+let samples=[],initialized=false,generation=-1,after=0,epoch=0,busy=false;
+let long={records:[],partial:null,after:null,generation:-1,gap:false};
+let latest=null,scope=null,scopeToken=0,traceBusy=false,traceMessage="";
+let perception={rows:[],seed:[],generation:-1,status:"En attente",gap:false},perceptionBusy=false;
+function finite(v){return typeof v==="number"&&Number.isFinite(v);}
+function fmt(v){return finite(v)?v.toPrecision(5):"—";}
+function stateModel(rows,keys){
+ return {mode:"points",series:keys.map(k=>rows.map(r=>({t:r.time_ns,v:r[k]}))),start:rows[0]?.time_ns??0,end:rows.at(-1)?.time_ns??0};
+}
+function bucketModel(rows,keys){
+ // Only actual first/last endpoint values are retained at this resolution.
+ // Do not manufacture a waveform from extrema or join across unknown coverage.
+ return {mode:"sampled",series:keys.map(k=>rows.map(r=>({a:(r.first_cycle-1)*PERIOD,b:r.last_cycle*PERIOD,first:r.channels[k].first,last:r.channels[k].last,min:r.channels[k].min,max:r.channels[k].max,known:r.channels[k].known,unknown:r.channels[k].unknown}))),start:rows.length?(rows[0].first_cycle-1)*PERIOD:0,end:rows.length?rows.at(-1).last_cycle*PERIOD:0};
+}
+function endpoint(r,k,e){
+ if(k<2)return r.current_a[e][k];
+ if(k<4)return r.voltage_v[k-2][e];
+ if(k===4)return r.bus_v[e];
+ if(k<9)return r.ads_pins_v[e][k-5];
+ return r.drives[k-9];
+}
+function detailModel(rows,keys){
+ // Preserve fractional offsets relative to the integer origin. A segment
+ // is drawn independently: no line joining across a voltage jump or gap.
+ const origin=rows[0]?.origin_ns??0;
+ const ends=r=>{const a=r.origin_ns-origin+r.offset_s*1e9;return [a,a+r.duration_s*1e9];};
+ return {mode:"segments",origin,series:keys.map(k=>rows.map(r=>{const [a,b]=ends(r);return {a,b,first:endpoint(r,k,0),last:endpoint(r,k,1)};})),start:0,end:rows.length?ends(rows.at(-1))[1]:0};
+}
+function longRows(){return long.partial?[...long.records,long.partial]:long.records;}
+// Native pages contain consecutive cycles; the seed is the held
+// observation before the first cycle, never a new publication.
+function perceptionModel(rows,keys,seed=[]){
+ const start=rows.length?(rows[0].cycle-1)*PERIOD:0,end=rows.length?rows.at(-1).cycle*PERIOD:0;
+ const series=keys.map(key=>{
+  const channel=key===7?6:key,field=key===7?"delta":"raw",out=[];
+  let held=seed[channel]??null,t=start,quality=held?(held.valid?"unknown":"invalid"):"missing";
+  const emit=b=>{
+   if(b>t)out.push({a:t,b,v:held?.valid&&Number.isSafeInteger(held[field])?held[field]:null,quality,event:held});
+   t=b;
+  };
+  let previous=null;
+  for(const row of rows){
+   const a=(row.cycle-1)*PERIOD,b=row.cycle*PERIOD;
+   if(previous!==null&&row.cycle!==previous+1){held=null;quality="missing";emit(a);}
+   const event=row.events[channel];
+   if(event){emit(event.t_available);held=event;quality=event.valid?"unknown":"invalid";}
+   // Freshness is observed at boundaries; do not infer expiry instants.
+   const q=row.quality[channel];
+   if(q!==quality){emit(b);quality=q;}
+   previous=row.cycle;
+  }
+  emit(end);
+  return out;
+ });
+ return {mode:"steps",series,start,end,rows,seed};
+}
+function model(spec,rows,level,seed=[]){
+ if(spec.kind==="perception")return perceptionModel(rows,spec.v[2],seed);
+ return spec.kind==="general"?stateModel(rows,spec.v[2]):level==="detail"?detailModel(rows,spec.v[2]):bucketModel(rows,spec.v[2]);
+}
+function channelStats(series,mode){
+ let min=Infinity,max=-Infinity,known=0,unknown=0;
+ const add=v=>{if(finite(v)){min=Math.min(min,v);max=Math.max(max,v);known++;}else unknown++;};
+ for(const p of series){
+  if(mode==="envelopes"){if(finite(p.min))min=Math.min(min,p.min);if(finite(p.max))max=Math.max(max,p.max);known+=p.known;unknown+=p.unknown;}
+  else if(mode==="points"||mode==="steps")add(p.v);else{add(p.first);add(p.last);}
+ }
+ return {min:known?min:null,max:known?max:null,known,unknown};
+}
+// Keep temporal precision; reduce tick density only if measured labels
+// cannot fit. Endpoint labels are aligned inward, interior labels centered.
+function timeTicks(ctx,data,left,right){
+ const span=Math.max(0,data.end-data.start);
+ const relative=data.mode!=="steps";
+ const digits=data.mode==="segments"?9:Math.min(9,Math.max(3,Math.ceil(-Math.log10(Math.max(1,span/4)/1e9))+1));
+ const factor=span<1e3?1:span<1e6?1e3:span<1e9?1e6:1e9;
+ const suffix=factor===1?"ns":factor===1e3?"µs":factor===1e6?"ms":"s";
+ // Derive relative labels directly from the left-to-right screen fraction,
+ // not by subtracting large absolute timestamps. A degenerate window
+ // has one label at the left, never two zero labels.
+ const label=f=>relative?axisNumber(span*f/factor,Math.max(1e-12,span/4/factor))+" "+suffix:((data.start+span*f)/1e9).toFixed(digits)+" s";
+ for(const divisions of span>0?[4,2,1]:[]){
+  const ticks=Array.from({length:divisions+1},(_,i)=>{
+   const f=i/divisions,x=left+(right-left)*f,text=label(f);
+   const width=ctx.measureText(text).width;
+   const align=i===0?"left":i===divisions?"right":"center";
+   const a=align==="left"?x:align==="right"?x-width:x-width/2;
+   return {x,text,align,a,b:a+width};
+  });
+  if(ticks.every((t,i)=>t.a>=left-.01&&t.b<=right+.01&&(i===0||t.a>=ticks[i-1].b+8)))return ticks;
+ }
+ const text=label(0);
+ return ctx.measureText(text).width<=right-left?[{x:left,text,align:"left"}]:[];
+}
+// Oscilloscope ranges follow 1, 2, 5 times powers of ten.
+// Round outwards; never turn a small negative observation into zero.
+function niceCeil(value){
+ if(!(value>0)||!finite(value))return 1;
+ const scale=10**Math.floor(Math.log10(value)),n=value/scale;
+ return (n<=1?1:n<=2?2:n<=5?5:10)*scale;
+}
+function niceFloor(value){
+ if(!(value>0)||!finite(value))return 1;
+ const scale=10**Math.floor(Math.log10(value)),n=value/scale;
+ return (n>=5?5:n>=2?2:1)*scale;
+}
+function axisNumber(value,division){
+ const digits=Math.max(0,Math.min(12,-Math.floor(Math.log10(division))+1));
+ const rounded=Number(value.toFixed(digits));
+ return String(Object.is(rounded,-0)?0:rounded);
+}
+function verticalRange(lo,hi,zoom){
+ const mid=(lo+hi)/2,step=niceCeil((hi-lo)/4);
+ // Align center to the grid. Expand if rounding would exclude samples.
+ let d=step,center=Math.round(mid/d)*d;
+ while(center-2*d>lo||center+2*d<hi){d=niceCeil(d*1.01);center=Math.round(mid/d)*d;}
+ if(!zoom||zoom.y===1)return [center-2*d,center+2*d];
+ const next=niceFloor(d/zoom.y),half=2*next;
+ const target=center+(d*2-half)*(zoom.py/50-1);
+ const shifted=target;
+ return [shifted-half,shifted+half];
+}
+function plot(canvas,data,visible,large=false,unit="",zoom=null,scaleData=null){
+ const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return null;
+ const d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+ const ctx=canvas.getContext("2d");ctx.scale(d,d);
+ const stats=data.series.map(s=>channelStats(s,data.mode));
+ let lo=Infinity,hi=-Infinity;
+ (scaleData?scaleData.series.map(s=>channelStats(s,scaleData.mode)):stats).forEach((s,i)=>{if(visible[i]&&s.known){lo=Math.min(lo,s.min);hi=Math.max(hi,s.max);}});
+ if(!finite(lo)||!finite(hi)){if(data.mode==="steps"&&data.end>data.start&&visible.some(Boolean)){lo=0;hi=1;}else{ctx.fillStyle="#94a3b8";ctx.font="12px system-ui";ctx.fillText("Aucune donnée disponible",8,22);return null;}}
+ if(data.mode==="steps"){const p=Math.max(1,(hi-lo)*.05);lo-=p;hi+=p;}
+ else {const p=Math.max((hi-lo)*.05,Math.abs(lo)*.000001,1e-6);lo-=p;hi+=p;}
+ const autoRange=zoom?.manualRange??verticalRange(lo,hi,null);
+ if(zoom?.manualRange){[lo,hi]=zoom.manualRange;}
+ if(zoom){
+  const full=data.end-data.start, width=full/zoom.x, start=data.start+(full-width)*zoom.px/100;
+  data={...data,start,end:start+width};
+  if(data.mode!=="steps"){[lo,hi]=verticalRange(lo,hi,zoom);}
+  else {const height=(hi-lo)/zoom.y,low=lo+(hi-lo-height)*zoom.py/100;lo=low;hi=low+height;}
+ }
+ const left=large?72:5,right=w-8,top=10,bottom=h-(large?32:8),span=Math.max(1,data.end-data.start);
+ const xp=t=>left+(right-left)*(t-data.start)/span,yp=v=>bottom-(bottom-top)*(v-lo)/(hi-lo);
+ ctx.strokeStyle="#334155";ctx.fillStyle="#94a3b8";ctx.font="11px system-ui";
+ for(let i=0;i<5;i++){const y=top+(bottom-top)*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();if(large)ctx.fillText(data.mode==="steps"?String(Number((hi-(hi-lo)*i/4).toFixed(3))):axisNumber(hi-(hi-lo)*i/4,(hi-lo)/4),2,y+4);}
+ if(large){
+  for(let i=0;i<=4;i++){const x=left+(right-left)*i/4;ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();}
+  for(const tick of timeTicks(ctx,data,left,right)){
+   ctx.textAlign=tick.align;ctx.fillText(tick.text,tick.x,h-12);
+  }
+  ctx.textAlign="left";ctx.fillText(unit,2,h-12);
+ }
+ ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
+ data.series.forEach((series,j)=>{
+  if(!visible[j])return;ctx.strokeStyle=colors[j];ctx.fillStyle=colors[j];ctx.lineWidth=1.5;
+  if(data.mode==="sampled"){
+   // Sparse real endpoints: linear visual connection only within a known bucket.
+   // No min/max bars, no invented peak time, no joins across missing data.
+   ctx.beginPath();
+   for(const p of series){
+    if(p.b<data.start||p.a>data.end)continue;
+    if(finite(p.first)&&finite(p.last)&&!p.unknown){
+     ctx.moveTo(xp(p.a),yp(p.first));ctx.lineTo(xp(p.b),yp(p.last));
+    }else{
+     if(finite(p.first))ctx.fillRect(xp(p.a)-1,yp(p.first)-1,2,2);
+     if(finite(p.last))ctx.fillRect(xp(p.b)-1,yp(p.last)-1,2,2);
+    }
+   }
+   ctx.stroke();
+  }else if(data.mode==="steps"){
+   let previous=null;
+   for(const p of series){
+    if(p.b<data.start||p.a>data.end){previous=p;continue;}
+    const a=xp(Math.max(p.a,data.start)),b=xp(Math.min(p.b,data.end));
+    if(finite(p.v)){
+     ctx.strokeStyle=colors[j];ctx.setLineDash(p.quality==="stale"?[4,3]:p.quality==="unknown"?[1,3]:[]);ctx.beginPath();
+     if(previous&&previous.b===p.a&&finite(previous.v)&&p.a>=data.start){ctx.moveTo(a,yp(previous.v));ctx.lineTo(a,yp(p.v));}
+     ctx.moveTo(a,yp(p.v));ctx.lineTo(b,yp(p.v));ctx.stroke();
+    }else{ctx.fillStyle=p.quality==="missing"?"#64748b":"#f87171";ctx.fillRect(a,bottom-3-j*4,Math.max(1,b-a),3);}
+    previous=p;
+   }
+   ctx.setLineDash([]);
+  }else if(data.mode==="segments"){
+   ctx.beginPath();for(const p of series){if(finite(p.first)&&finite(p.last)){ctx.moveTo(xp(p.a),yp(p.first));ctx.lineTo(xp(p.b),yp(p.last));}else{ctx.fillStyle="#f87171";ctx.fillRect(xp(p.a),bottom-3,Math.max(1,xp(p.b)-xp(p.a)),3);ctx.fillStyle=colors[j];}}ctx.stroke();
+  }else{
+   ctx.beginPath();let previous=null;for(const p of series){if(!finite(p.v)){previous=null;continue;}if(previous&&p.t-previous.t===LONG_STRIDE*PERIOD){ctx.moveTo(xp(previous.t),yp(previous.v));ctx.lineTo(xp(p.t),yp(p.v));}else{ctx.fillRect(xp(p.t)-1,yp(p.v)-1,2,2);}previous=p;}ctx.stroke();
+  }
+ });ctx.restore();
+ return {left,right,top,bottom,lo,hi,autoRange,start:data.start,end:data.end,origin:data.origin??0,stats,data};
+}
+// One inline oscilloscope for all observer spaces; data sources remain separate.
+const physicalTabs=[{i:0,label:"Courants"},{i:1,label:"Tensions"},{i:2,label:"VM"},{i:8,label:"Ponts"},{i:4,label:"Position"},{i:5,label:"Vitesse"},{i:3,label:"Thermique"},{i:6,label:"Énergie"},{i:7,label:"ADS1115"}];
+const observerGroups=[
+ {label:"Instrumentation",tabs:physicalTabs},
+ {label:"Perceptions enfant",tabs:[{i:9,label:"Courants"},{i:10,label:"Tensions"},{i:11,label:"VM"},{i:12,label:"Température"}]},
+ {label:"Perceptions parent",tabs:[{i:13,label:"Position"},{i:14,label:"Déplacement"}]}
+];
+let activeGroup=0,activeTabs=[0,9,13];
+for(const [i,group] of observerGroups.entries()){
+ const tab=document.createElement("button");tab.type="button";tab.id="observer-"+i;tab.setAttribute("role","tab");tab.setAttribute("aria-controls","physical-scope");tab.textContent=group.label;tab.onclick=()=>selectObserver(i);$("observer-tabs").append(tab);
+}
+$("physical-scope").append($("scope-body"));
+function selectObserver(i){
+ activeGroup=i;
+ for(const [j] of observerGroups.entries())$("observer-"+j).setAttribute("aria-selected",String(i===j));
+ const area=$("instrument-tabs");area.replaceChildren();
+ for(const {i:index,label} of observerGroups[i].tabs){
+  const tab=document.createElement("button");tab.type="button";tab.id="tab-"+index;tab.setAttribute("role","tab");tab.setAttribute("aria-controls","physical-scope");tab.textContent=label;tab.onclick=()=>selectScope(index);area.append(tab);
+ }
+ $("trace-status").hidden=i!==0;$("perception-status").hidden=i===0;
+ selectScope(activeTabs[i]);
+}
+$("open-diagnostic").onclick=()=>$("diagnostic").showModal();
+$("close-diagnostic").onclick=()=>$("diagnostic").close();
+function scopeControls(){
+ const s=specs[scope.index];
+ $("large").setAttribute("aria-label",s.v[0]+" · "+s.v[1]);
+ const area=$("scope-channels");area.replaceChildren();
+ const native=s.kind==="perception";area.classList.toggle("native-channels",native);
+ const header=document.createElement("div");header.className="scope-channel scope-channel-header";
+ for(const name of native?["Voie","Curseur","Séquence","Min.","Max."]:["Voie","Curseur","Min.","Max."]){const cell=document.createElement("span");cell.textContent=name;header.append(cell);}area.append(header);
+ s.v[3].forEach((label,j)=>{
+  const row=document.createElement("div"),l=document.createElement("label"),c=document.createElement("input"),value=document.createElement("span");
+  row.className="scope-channel";row.style.color=colors[j];
+  c.type="checkbox";c.checked=scope.visible[j];c.onchange=()=>{if(scope){scope.visible[j]=c.checked;drawScope();}};
+  l.append(c,document.createTextNode(label));value.id="scope-value-"+j;value.className="scope-channel-value";value.textContent="—";
+  row.append(l,value);
+  if(native){const seq=document.createElement("span");seq.id="scope-sequence-"+j;seq.className="scope-extremum";seq.textContent="—";row.append(seq);}
+  for(const kind of ["min","max"]){const cell=document.createElement("span");cell.id="scope-"+kind+"-"+j;cell.className="scope-extremum";cell.textContent="—";row.append(cell);}
+  area.append(row);
+ });
+}
+function beginScope(i){
+ const s=specs[i];scopeToken++;refinementToken++;scopePointer=null;scopePlot=null;resetZoom();
+ scope={index:i,level:s.kind==="perception"?"native":s.v[2][0]===9?"detail":"long",frozen:false,rows:[],seed:[],generation,visible:s.v[2].map(()=>true),gap:false,loading:false,nextAfter:null,oldest:null,more:false,previous:[],status:"",lastFollowCycle:-1,requestedCycles:128,allCycles:false,autoKey:null,autoPending:false};
+ scopeControls();
+}
+function selectScope(i){
+ activeTabs[activeGroup]=i;
+ for(const tab of observerGroups[activeGroup].tabs)$("tab-"+tab.i).setAttribute("aria-selected",String(tab.i===i));
+ $("physical-scope").setAttribute("aria-labelledby","tab-"+i);
+ if(scope?.index===i&&scope.generation===generation)return;
+ beginScope(i);
+ if(scope.level==="native")refreshNativeScope();
+ else if(scope.level==="long")refreshScopeFromLive();
+ else{drawScope();followPhysical();}
+}
+function followPhysical(){
+ if(!scope||specs[scope.index].kind!=="electrical"||scope.level==="long"||scope.frozen||scope.loading||busy||generation<0)return;
+ const cycle=Math.floor((latest?.time_ns??0)/PERIOD);
+ if(cycle<=0||cycle<=scope.lastFollowCycle)return;
+ scope.lastFollowCycle=cycle;
+ loadScope("follow");
+}
+function redraw(){
+ if(!scope&&generation>=0)selectObserver(activeGroup);
+ if(scope&&!scope.frozen&&scope.level==="long")refreshScopeFromLive();
+ followPhysical();
+}
+function automaticElectrical(target=scope){
+ return target?.level==="long"&&specs[target.index].kind==="electrical";
+}
+function refreshScopeFromLive(){
+ if(!scope||scope.frozen||scope.level!=="long")return;
+ if(automaticElectrical()){
+  const target=scope;
+  if(target.autoPending)return;
+  const rows=longRows().slice(),key=generation+":"+(rows[0]?.first_cycle??0)+":"+(rows.at(-1)?.last_cycle??0);
+  if(target.autoKey===key)return;
+  target.autoKey=key;target.rows=rows;target.generation=generation;target.gap=long.gap;target.status=traceMessage;
+  clearRefinement();syncCycleControl(model(specs[target.index],rows,"long"));
+  refineScope(true);return;
+ }
+ scope.rows=samples.slice();scope.generation=generation;scope.gap=false;scope.status="";drawScope();
+}
+function refreshNativeScope(){
+ if(!scope||scope.level!=="native"||scope.frozen||scope.loading)return;
+ scope.rows=perception.rows.slice();scope.seed=perception.seed.slice();scope.generation=generation;
+ scope.gap=perception.gap;scope.status=perception.status;drawScope();
+}
+let scopePlot=null,scopePointer=null,refinementToken=0;
+let scopeSelection=null,selectionDrag=null;
+function clearRefinement(){refinementToken++;if(scope){scope.refined=null;scope.refinementStatus="";scope.autoPending=false;}}
+// Physical time window is independent of the retained sample resolution.
+// A value at the rightmost slider position means the complete capture.
+function cycleWindow(total,requested){
+ const available=Math.max(0,total);
+ const span=Math.min(available,Math.max(1,requested));
+ return {span,x:span>0?available/span:1,canPan:available>span+1e-9};
+}
+function syncCycleControl(data){
+ const z=$("zx");
+ const total=Math.max(0,(data.end-data.start)/PERIOD),max=Math.max(1,Math.ceil(total));
+ const requested=scope?.requestedCycles??Number(z.value),all=scope?.allCycles??true;
+ z.min=1;z.step=1;z.max=max;z.value=all?max:Math.min(max,requested);
+ z.disabled=total<=1;
+}
+function readZoom(){
+ const y=Number($("zy").value),px=scope?.exactPosition??Number($("px").value),py=Number($("py").value);
+ let x=1;
+ if(scope){
+  const data=model(specs[scope.index],scope.rows,scope.level,scope.seed);
+  const c=cycleWindow((data.end-data.start)/PERIOD,Number($("zx").value));
+  x=c.x;setText("zxv",Number(c.span.toFixed(3))+" cycles");$("px").disabled=!c.canPan;
+ }
+ $("py").disabled=y===1;
+ setText("pxv",Number(px.toFixed(2))+" %");setText("pyv",py+" %");
+ return {x,y,px,py,manualRange:scope?.manualRange??null};
+}
+function resetZoom(){
+ clearSelection();
+ $("zx").min=1;$("zx").max=128;$("zx").step=1;$("zx").value=128;$("zx").disabled=false;
+ $("zy").value=1;$("px").value=100;$("py").value=50;
+ if(scope){scope.allCycles=false;scope.requestedCycles=128;scope.manualRange=null;scope.exactPosition=null;}
+}
+function editHorizontal(){
+ clearSelection();
+ if(scope)scope.exactPosition=null;
+ if(scope){
+  if(scope.level!=="long"){scopeToken++;scope.loading=false;}
+  scope.frozen=true;
+ }
+ clearRefinement();drawScope();
+}
+$("zx").oninput=()=>{if(scope){scope.requestedCycles=Number($("zx").value);scope.allCycles=scope.requestedCycles===Number($("zx").max);}editHorizontal();};
+$("px").oninput=editHorizontal;
+for(const id of ["zx","px"])$(id).onchange=()=>refineScope();
+for(const id of ["zy","py"])$(id).oninput=()=>{
+ if(scope&&scopePlot){
+  if(scope.level!=="native"){if(Number($("zy").value)===1)scope.manualRange=null;else scope.manualRange??=scopePlot.autoRange;}
+  freezeGesture(false);
+ }
+ drawScope();
+};
+$("zoom-reset").onclick=()=>{
+ if(!scope)return;
+ scopeToken++;scope.loading=false;clearRefinement();resetZoom();
+ scope.frozen=false;scope.autoKey=null;scope.lastFollowCycle=-1;
+ if(scope.level==="native")refreshNativeScope();
+ else if(scope.level==="long")refreshScopeFromLive();
+ else{drawScope();followPhysical();}
+};
+
+// Refine a selected absolute time window using existing bounded pages.
+// Never attach a newer page to an older viewport, or interpolate a lost history.
+// Choose detail from visible time, not from a user-facing acquisition mode.
+// Limit each request sequence to the existing bounded page sizes.
+function automaticLevels(count){
+ return count<=64?["detail","fast"]:count<=512?["fast"]:[];
+}
+async function readPhysicalWindow(level,gen,first,last,current){
+ let cursor=first-1,rows=[];
+ for(let page=0;page<5&&cursor<last;page++){
+  const p=await traceGet(level,gen,cursor,false);
+  if(!current())return null;
+  if(p.generation!==gen||p.replace||p.gap)throw Error("Historique fin indisponible");
+  const cycle=r=>level==="detail"?r.cycle:r.first_cycle;
+  const pageRows=p.records.filter(r=>cycle(r)<=last);
+  if(!pageRows.length||cycle(pageRows[0])!==cursor+1)throw Error("Historique fin incomplet");
+  let prev=cursor;
+  for(const row of pageRows){const n=cycle(row);if(n!==prev&&n!==prev+1)throw Error("Discontinuité de l’historique fin");prev=n;}
+  rows.push(...pageRows);cursor=prev;
+  if(cursor<last&&!p.more)throw Error("Historique fin incomplet");
+ }
+ if(cursor<last)throw Error("Historique fin incomplet");
+ return rows;
+}
+async function refineScope(live=false){
+ const target=scope;
+ if(!automaticElectrical(target)||target.loading)return;
+ const zoom=readZoom(),base=model(specs[target.index],target.rows,target.level,target.seed);
+ if(!target.rows.length){drawScope();return;}
+ const span=(base.end-base.start)/zoom.x,start=base.start+(base.end-base.start-span)*zoom.px/100,end=start+span;
+ const first=Math.floor(start/PERIOD)+1,last=Math.ceil(end/PERIOD),count=last-first+1;
+ const levels=automaticLevels(count);
+ if(!levels.length){target.refined=null;target.refinementStatus="";drawScope();return;}
+ const gen=generation,started=epoch,token=++refinementToken;
+ target.autoPending=true;
+ if(!live)target.frozen=true;
+ const current=()=>scope===target&&token===refinementToken&&gen===generation&&started===epoch&&target.generation===gen;
+ let unavailable=false;
+ try{
+  for(const level of levels){
+   let rows;
+   try{rows=await readPhysicalWindow(level,gen,first,last,current);}
+   catch(e){if(!current())return;unavailable=true;continue;}
+   if(!rows||!current())return;
+   const spec=specs[target.index];
+   let data=level==="detail"?detailModel(rows,spec.v[2]):bucketModel(rows,spec.v[2]);
+   if(level==="detail"){const origin=data.origin;data={...data,start:start-origin,end:end-origin};}
+   else data={...data,start,end};
+   target.refined=data;target.refinementStatus=unavailable?"Détail des segments indisponible · échantillons par cycle.":"";
+   return;
+  }
+  if(current()){target.refined=null;target.refinementStatus="Historique fin indisponible · échantillons espacés.";}
+ }finally{
+  if(scope===target&&token===refinementToken){
+   target.autoPending=false;
+   if(current())drawScope();else target.autoKey=null;
+  }
+ }
+}
+function qualityLabel(q){return ({fresh:"fraîche",stale:"périmée",invalid:"invalide",missing:"absente",unknown:"indéterminée"})[q]??"indéterminée";}
+// Read the actual displayed trace, never a newer acquisition or an extremum
+// whose timestamp is unknown. Interpolated values are explicitly marked.
+function cursorValue(series,mode,t,stride){
+ if(mode==="points"){
+  let lo=0,hi=series.length;
+  while(lo<hi){const m=(lo+hi)>>1;if(series[m].t<t)lo=m+1;else hi=m;}
+  const right=series[lo],left=series[lo-1];
+  if(right?.t===t)return {v:right.v,estimated:false};
+  if(left&&right&&right.t-left.t===stride&&finite(left.v)&&finite(right.v))
+   return {v:left.v+(right.v-left.v)*(t-left.t)/(right.t-left.t),estimated:true};
+  return null;
+ }
+ let lo=0,hi=series.length;
+ while(lo<hi){const m=(lo+hi)>>1;if(series[m].a<=t)lo=m+1;else hi=m;}
+ const p=series[lo-1];
+ if(!p||t>p.b)return null;
+ if(mode==="steps")return {v:p.v,estimated:false,quality:p.quality,event:p.event};
+ if(t===p.a)return {v:p.first,estimated:false};
+ if(t===p.b)return {v:p.last,estimated:false};
+ if(!finite(p.first)||!finite(p.last)||p.unknown||p.b<=p.a)return null;
+ return {v:p.first+(p.last-p.first)*(t-p.a)/(p.b-p.a),estimated:p.first!==p.last||mode==="sampled"};
+}
+// A transparent overlay keeps cursor motion independent of waveform rendering.
+function cursorOverlay(p,x,inside){
+ const base=$("large"),canvas=$("scope-overlay");
+ if(canvas.width!==base.width)canvas.width=base.width;
+ if(canvas.height!==base.height)canvas.height=base.height;
+ const ctx=canvas.getContext("2d");
+ ctx.setTransform(1,0,0,1,0,0);
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ if(!p||!base.clientWidth||!base.clientHeight)return null;
+ ctx.setTransform(canvas.width/base.clientWidth,0,0,canvas.height/base.clientHeight,0,0);
+ ctx.save();
+ ctx.beginPath();ctx.rect(p.left,p.top,p.right-p.left,p.bottom-p.top);ctx.clip();
+ drawSelection(ctx,p);
+ if(!inside){ctx.restore();return null;}
+ ctx.strokeStyle="#cbd5e1";ctx.lineWidth=1;ctx.setLineDash([4,4]);
+ ctx.beginPath();ctx.moveTo(x,p.top);ctx.lineTo(x,p.bottom);ctx.stroke();ctx.setLineDash([]);
+ return ctx;
+}
+function cursorMarker(ctx,p,x,value,color){
+ if(!ctx||!finite(value)||value<p.lo||value>p.hi)return;
+ const y=p.bottom-(p.bottom-p.top)*(value-p.lo)/(p.hi-p.lo);
+ ctx.beginPath();ctx.arc(x,y,3.5,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();
+}
+function updateScopeCursor(){
+ const p=scopePlot;
+ const spec=scope?specs[scope.index]:null;
+ if(!spec){cursorOverlay(null,0,false);return;}
+ const bounds=$("large").getBoundingClientRect();
+ const x=scopePointer?scopePointer.x-bounds.left:NaN,y=scopePointer?scopePointer.y-bounds.top:NaN;
+ const inside=p&&finite(x)&&finite(y)&&x>=p.left&&x<=p.right&&y>=p.top&&y<=p.bottom;
+ const t=inside?p.start+(p.end-p.start)*(x-p.left)/(p.right-p.left):null;
+ const overlay=cursorOverlay(p,x,inside);
+ const time=inside?"Temps : "+scopeUnit((t-p.start)/1e9,"s")+" · virtuel : "+((p.origin+t)/1e9).toFixed(9)+" s":"Temps : —";
+ const native=spec.kind==="perception";
+ spec.v[3].forEach((_,j)=>{
+  const id="scope-value-"+j;
+  if(!inside||!scope.visible[j]){setText(id,"—");$(id).title="";if(native)setText("scope-sequence-"+j,"—");return;}
+  const data=p.data,v=cursorValue(data.series[j],data.mode,t,LONG_STRIDE*PERIOD);
+  cursorMarker(overlay,p,x,v?.v,colors[j]);
+  let value=finite(v?.v)?(v.estimated?"≈ ":"")+(spec.kind==="perception"||spec.v[2][0]===9?String(v.v):scopeUnit(v.v,spec.v[1])):"—";
+  if(data.mode==="steps"){
+   value+=" · "+qualityLabel(v?.quality??"missing");
+   if(native)setText("scope-sequence-"+j,v?.event?String(v.event.sequence):"—");
+  }
+  $(id).title=data.mode==="steps"&&v?.event?"Publication : "+v.event.t_available+" ns":"";
+  setText(id,value);
+ });
+ setText("scope-cursor",time);
+ if(overlay)overlay.restore();
+}
+function observedStats(series,mode,window=null){
+ let min=Infinity,max=-Infinity,known=0,unknown=0;
+ const add=v=>{if(finite(v)){min=Math.min(min,v);max=Math.max(max,v);known++;}else unknown++;};
+ const inside=t=>!window||(t>=window.start&&t<=window.end);
+ for(const p of series){
+  if(mode==="points"){if(inside(p.t))add(p.v);continue;}
+  if(mode==="steps"){if(!window||(p.b>window.start&&p.a<window.end))add(p.v);continue;}
+  if(mode==="sampled"&&(!window||(p.a>=window.start&&p.b<=window.end))){
+   if(finite(p.min))min=Math.min(min,p.min);
+   if(finite(p.max))max=Math.max(max,p.max);
+   known+=p.known;unknown+=p.unknown;continue;
+  }
+  // Cropped buckets/segments: only actual endpoints inside the window,
+  // never extrema of a partly visible bucket or interpolated values.
+  if(inside(p.a))add(p.first);
+  if(inside(p.b))add(p.last);
+ }
+ return {min:known?min:null,max:known?max:null,known,unknown};
+}
+function drawStatistics(spec,shown,viewport){
+ const isNative=spec.kind==="perception",isDrive=spec.v[2][0]===9;
+ const window=viewport?{start:viewport.start,end:viewport.end}:null;
+ const number=v=>finite(v)?(isNative||isDrive?String(v):scopeUnit(v,spec.v[1])):"—";
+ shown.series.forEach((series,j)=>{
+  const stat=window&&scope.visible[j]?observedStats(series,shown.mode,window):null;
+  setText("scope-min-"+j,number(stat?.min));
+  setText("scope-max-"+j,number(stat?.max));
+  const title=stat?(isNative?"Paliers valides : ":"Valeurs connues : ")+stat.known+" · inconnues : "+stat.unknown:"";
+  for(const kind of ["min","max"])$("scope-"+kind+"-"+j).title=title;
+ });
+ setText("scope-extrema-note",!viewport?"":shown.mode==="sampled"?"Min./max. des intervalles complets et des points de bord disponibles.":isNative?"Min./max. des codes natifs dans la fenêtre.":"Min./max. des valeurs observées dans la fenêtre.");
+}
+function setText(id,value){const el=$(id);if(el.textContent!==value)el.textContent=value;}
+function scopeUnit(value,unit){
+ if(!finite(value))return "—";
+ const a=Math.abs(value);
+ if(unit==="s"){if(a<1e-6)return (value*1e9).toPrecision(3)+" ns";if(a<.001)return (value*1e6).toPrecision(3)+" µs";if(a<1)return (value*1e3).toPrecision(3)+" ms";}
+ if((unit==="A"||unit==="V")&&a>0&&a<.001)return (value*1e6).toPrecision(3)+" µ"+unit;
+ if((unit==="A"||unit==="V")&&a>0&&a<1)return (value*1000).toPrecision(3)+" m"+unit;
+ return value.toPrecision(3)+" "+unit;
+}
+function drawScope(){
+ if(!scope)return;
+ const s=specs[scope.index],data=model(s,scope.rows,scope.level,scope.seed);
+ syncCycleControl(data);
+ const zoom=readZoom();
+ scopePlot=plot($("large"),scope.refined??data,scope.visible,true,s.v[1],scope.refined?{...zoom,x:1,px:0}:zoom,null);
+ const warning=[scope.gap?"Discontinuité de l’historique":null,/indisponible|incomplète|expiré|HTTP|429|occupé|Error|non actualisées|remplacé/i.test(scope.status??"")?scope.status:null,/indisponible|incomplète|expiré|HTTP|429|occupé|Error/i.test(scope.refinementStatus??"")?scope.refinementStatus:null].filter(Boolean).join(" · ");
+ setText("refinement-status",warning);
+ setText("scope-info",scope.frozen?"Figé":automaticElectrical()||scope.level==="detail"||scope.level==="fast"?"Suivi intermittent":"Suivi");
+ const p=scopePlot;
+ setText("scope-scale",p?scopeUnit((p.end-p.start)/4/1e9,"s")+"/div · "+scopeUnit((p.hi-p.lo)/4,s.v[1])+"/div":"—");
+ setText("zyv",p?scopeUnit((p.hi-p.lo)/4,s.v[1])+"/div":"—");
+ drawStatistics(s,scope.refined??data,scopePlot);
+ setText("scope-legend",s.kind==="perception"?"Escaliers : codes natifs. Tirets : qualité périmée observée en fin de cycle. Pointillés courts : qualité indéterminée. Rouge : invalide ou code indisponible. Gris : absent. Qualité intra-cycle non déterminée.":scope.level==="detail"&&s.v[2][0]===9?"Codes logiques : 0 roue libre · 1 avant · 2 arrière · 3 freinage. Pas de chemin diode.":"Temps relatif au bord gauche. Le curseur indique le temps virtuel. Tracés des valeurs observées ; les échantillons espacés peuvent masquer des variations rapides.");
+ setText("freeze",scope.frozen?"Reprendre le suivi":"Figer la vue");
+ $("freeze").disabled=scope.loading&&scope.level==="native";
+ $("scope-history").hidden=scope.level==="long"||scope.level==="native"||!scope.frozen;
+ $("native-oldest").hidden=scope.level!=="native";$("native-oldest").disabled=scope.loading;
+ $("previous").disabled=scope.loading||!scope.previous.length;
+ $("next").disabled=scope.loading||!scope.more;
+ updateScopeCursor();
+}
+// Hover measures the waveform; horizontal dragging selects an interval.
+const scopeCanvas=$("large");
+function freezeGesture(horizontal){
+ if(!scope)return;
+ if(scope.level!=="long"){scopeToken++;scope.loading=false;}
+ scope.frozen=true;
+ if(horizontal||scope.autoPending)clearRefinement();
+}
+function clearSelection(){
+ if(selectionDrag&&scopeCanvas.hasPointerCapture(selectionDrag.id))scopeCanvas.releasePointerCapture(selectionDrag.id);
+ scopeSelection=null;selectionDrag=null;
+ scopeCanvas.classList.remove("selecting");
+ updateSelectionControls();
+}
+function updateSelectionControls(){
+ const valid=scopeSelection&&Math.abs(scopeSelection.b-scopeSelection.a)>=PERIOD;
+ $("zoom-zone").disabled=!valid;
+ $("clear-zone").disabled=!scopeSelection;
+ const a=scopeSelection?Math.min(scopeSelection.a,scopeSelection.b):0,b=scopeSelection?Math.max(scopeSelection.a,scopeSelection.b):0;
+ setText("selection-status",scopeSelection?"Début : "+(a/1e9).toFixed(9)+" s · Fin : "+(b/1e9).toFixed(9)+" s · Δt : "+scopeUnit((b-a)/1e9,"s"):"");
+}
+function drawSelection(ctx,p){
+ if(!scopeSelection||p.end<=p.start)return;
+ const x=t=>p.left+(p.right-p.left)*(t-p.origin-p.start)/(p.end-p.start);
+ const a=x(Math.min(scopeSelection.a,scopeSelection.b)),b=x(Math.max(scopeSelection.a,scopeSelection.b));
+ ctx.fillStyle="#f8717126";ctx.fillRect(a,p.top,b-a,p.bottom-p.top);
+ ctx.strokeStyle="#f87171";ctx.lineWidth=2;ctx.setLineDash([]);
+ for(const v of [a,b]){ctx.beginPath();ctx.moveTo(v,p.top);ctx.lineTo(v,p.bottom);ctx.stroke();}
+}
+function selectionPoint(e){
+ const p=scopePlot;if(!p||p.end<=p.start)return null;
+ const r=scopeCanvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ return {p,x,y,t:p.origin+p.start+(p.end-p.start)*Math.max(0,Math.min(1,(x-p.left)/(p.right-p.left)))};
+}
+$("clear-zone").onclick=()=>{clearSelection();updateScopeCursor();};
+scopeCanvas.onpointerdown=e=>{
+ if(e.button!==0||selectionDrag)return;
+ const q=selectionPoint(e);if(!q||q.x<q.p.left||q.x>q.p.right||q.y<q.p.top||q.y>q.p.bottom)return;
+ // A plain click does not replace an existing selection or freeze the trace.
+ // Start selection only after a horizontal drag exceeds the click tolerance.
+ e.preventDefault();
+ selectionDrag={id:e.pointerId,x:q.x,t:q.t,started:false};
+ scopeCanvas.setPointerCapture(e.pointerId);
+};
+scopeCanvas.onpointermove=e=>{
+ scopePointer={x:e.clientX,y:e.clientY};
+ if(selectionDrag?.id===e.pointerId){
+  const q=selectionPoint(e);
+  if(q&&!selectionDrag.started&&Math.abs(q.x-selectionDrag.x)>=3){
+   const drag=selectionDrag;
+   const tolerance=8*(q.p.end-q.p.start)/(q.p.right-q.p.left);
+   let edge="b";
+   if(scopeSelection&&Math.min(Math.abs(drag.t-scopeSelection.a),Math.abs(drag.t-scopeSelection.b))<=tolerance){
+    edge=Math.abs(drag.t-scopeSelection.a)<=Math.abs(drag.t-scopeSelection.b)?"a":"b";
+   }else scopeSelection={a:drag.t,b:drag.t};
+   freezeGesture(false);
+   drag.started=true;drag.edge=edge;
+   scopeCanvas.classList.add("selecting");
+   drawScope();
+  }
+  if(q&&selectionDrag?.started&&scopeSelection){
+   scopeSelection[selectionDrag.edge]=q.t;updateSelectionControls();
+  }
+ }
+ updateScopeCursor();
+};
+function finishSelection(e){
+ if(selectionDrag?.id!==e.pointerId)return;
+ selectionDrag=null;scopeCanvas.classList.remove("selecting");updateSelectionControls();updateScopeCursor();
+}
+scopeCanvas.onpointerup=finishSelection;
+scopeCanvas.onpointercancel=finishSelection;
+scopeCanvas.onlostpointercapture=finishSelection;
+scopeCanvas.ondblclick=e=>{
+ const q=selectionPoint(e);
+ if(!q||!scopeSelection||q.x<q.p.left||q.x>q.p.right||q.y<q.p.top||q.y>q.p.bottom)return;
+ if(q.t>=Math.min(scopeSelection.a,scopeSelection.b)&&q.t<=Math.max(scopeSelection.a,scopeSelection.b)&&!$("zoom-zone").disabled){
+  e.preventDefault();$("zoom-zone").click();
+ }
+};
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"&&(scopeSelection||selectionDrag)&&!document.querySelector("dialog[open]")){
+  clearSelection();updateScopeCursor();
+ }
+});
+scopeCanvas.onpointerleave=()=>{scopePointer=null;updateScopeCursor();};
+$("zoom-zone").onclick=()=>{
+ if(!scope||!scopeSelection)return;
+ const data=model(specs[scope.index],scope.rows,scope.level,scope.seed),origin=data.origin??0,total=data.end-data.start;
+ if(total<=0)return;
+ const left=Math.max(data.start,Math.min(scopeSelection.a,scopeSelection.b)-origin);
+ const right=Math.min(data.end,Math.max(scopeSelection.a,scopeSelection.b)-origin);
+ if(right-left<PERIOD)return;
+ const cycles=Math.max(1,Math.ceil((right-left)/PERIOD)),span=Math.min(total,cycles*PERIOD);
+ const start=Math.min(left,data.end-span);
+ const position=total>span?100*(start-data.start)/(total-span):100;
+ clearSelection();freezeGesture(true);
+ scope.requestedCycles=cycles;scope.allCycles=span>=total;scope.exactPosition=Math.max(0,Math.min(100,position));
+ $("px").value=scope.exactPosition;
+ drawScope();refineScope();
+};
+async function traceGet(level,gen,cursor,live){
+ const q=new URLSearchParams({level,live:String(live)});
+ if(gen>=0&&cursor!==null){q.set("generation",gen);q.set("after",cursor);}
+ const r=await fetch("/api/trace?"+q,{cache:"no-store"});
+ if(!r.ok)throw Error(r.status===429?"Serveur occupé (429), réessayer":"HTTP "+r.status);
+ return r.json();
+}
+async function loadScope(direction="latest"){
+ if(!scope||scope.loading||scope.level==="long")return;
+ if(scope.level==="native")return;
+ clearRefinement();
+ const target=scope,token=++scopeToken,gen=generation,started=epoch;
+ let cursor=null,live=true;
+ if(direction==="next"){cursor=target.nextAfter;live=false;}
+ if(direction==="previous"){cursor=target.previous.at(-1);live=false;}
+ target.loading=true;if(direction!=="follow"){target.status="Lecture…";drawScope();}
+ try{
+  const p=await traceGet(target.level,gen,cursor,live);
+  if(scope!==target||token!==scopeToken||started!==epoch||gen!==generation||p.generation!==generation)return;
+  if(direction==="next"&&!p.replace)target.previous.push(target.pageStart);
+  else if(direction==="previous"&&!p.replace)target.previous.pop();
+  else target.previous=[];
+  target.rows=p.records;target.generation=p.generation;target.gap=direction!=="latest"&&direction!=="follow"&&p.gap;target.nextAfter=p.next_after;target.more=p.more;
+  target.pageStart=p.records.length?(target.level==="detail"?p.records[0].cycle:p.records[0].first_cycle)-1:p.next_after;
+  if(!target.previous.length&&p.oldest_cycle!==null&&target.pageStart>=p.oldest_cycle){target.previous.push(Math.max(p.oldest_cycle-1,target.pageStart-(target.level==="detail"?16:128)));}
+  target.frozen=direction!=="follow";target.status=(direction==="follow"?"Suivi intermittent · ":direction==="latest"?"Nouvelle capture volontaire · ":"Capture bornée · ")+(target.level==="detail"?"16 cycles max":"128 cycles max")+(p.replace&&direction!=="latest"&&direction!=="follow"?" · historique remplacé":"");
+ }catch(e){if(scope===target&&token===scopeToken){target.status=String(e);if(direction==="follow")target.lastFollowCycle=-1;}}
+ finally{if(scope===target&&token===scopeToken){target.loading=false;drawScope();}}
+}
+$("freeze").onclick=()=>{if(!scope)return;if(scope.frozen){clearSelection();clearRefinement();scope.frozen=false;scope.exactPosition=null;$("px").value=100;scope.autoKey=null;if(scope.level==="native")refreshNativeScope();else if(scope.level==="long")refreshScopeFromLive();else{scope.lastFollowCycle=-1;followPhysical();drawScope();}}else{if(scope.level!=="native"){scopeToken++;scope.loading=false;}scope.frozen=true;if(scope.autoPending){clearRefinement();refineScope();}else drawScope();}};
+
+$("previous").onclick=()=>loadScope("previous");
+$("next").onclick=()=>loadScope("next");
+function resetTraces(){
+ clearSelection();
+ long={records:[],partial:null,after:null,generation,gap:false};traceMessage="Nouvelle génération · en attente";
+ perception={rows:[],seed:[],generation,status:"Nouvelle génération",gap:false};$("perception-status").textContent=perception.status;
+ if(scope){clearRefinement();scopeToken++;scopePointer=null;scope.loading=false;scope.rows=[];scope.seed=[];scope.generation=generation;scope.previous=[];scope.more=false;scope.gap=false;scope.status="Réinitialisation · ancienne capture supprimée";scope.lastFollowCycle=-1;scope.autoKey=null;scope.manualRange=null;scope.exactPosition=null;$("px").value=100;scope.requestedCycles=128;scope.allCycles=false;scope.frozen=false;drawScope();}
+}
+function mergeLong(p){
+ if(p.generation!==generation)return;
+ const gap=long.after!==null&&p.gap;
+ if(p.replace||long.generation!==p.generation){long.records=[];long.gap=gap;}
+ long.gap||=gap;
+ // Complete buckets only; partial is always replaced, never appended.
+ for(const b of p.records){const last=long.records.at(-1);if(last&&b.first_cycle!==last.last_cycle+1){long.gap=true;long.records=[];}long.records.push(b);}
+ long.records=long.records.slice(-LONG_LIMIT);long.partial=p.partial;long.after=p.next_after;long.generation=p.generation;
+ traceMessage=(p.more?"Historique en rattrapage · ":"")+ (long.gap?"Discontinuité signalée · ":"")+"Surveillance électrique · "+long.records.length+" intervalles complets";
+}
+async function pollTraces(){
+ const gen=generation,started=epoch;
+ try{
+  if(gen<0||busy||traceBusy)return;
+  traceBusy=true;
+  const p=await traceGet("long",gen,long.after,true);
+  if(gen===generation&&started===epoch&&!busy&&p.generation===gen){mergeLong(p);setText("trace-status",long.gap?"Historique électrique : discontinuité détectée.":"");redraw();}
+ }catch(e){if(gen===generation&&started===epoch){traceMessage="Traces non actualisées : "+String(e);$("trace-status").textContent=traceMessage;}}
+ finally{traceBusy=false;setTimeout(pollTraces,250);}
+}
+async function perceptionGet(gen,cursor=null,live=true){
+ const q=new URLSearchParams({live:String(live)});
+ if(cursor!==null){q.set("generation",gen);q.set("after",cursor);}
+ const r=await fetch("/api/perceptions?"+q,{cache:"no-store"});
+ if(!r.ok)throw Error(r.status===429?"Serveur occupé (429)":"HTTP "+r.status);
+ return r.json();
+}
+function endSeed(seed,rows){
+ const held=seed.slice();
+ for(const row of rows)row.events.forEach((e,i)=>{if(e)held[i]=e;});
+ return held;
+}
+async function pollPerceptions(){
+ const gen=generation,started=epoch;
+ let catchingUp=false;
+ try{
+  if(gen<0||busy||perceptionBusy)return;
+  perceptionBusy=true;
+  const current=()=>gen===generation&&started===epoch&&!busy;
+  // Fetch consecutive bounded pages; never jump to the latest page.
+  // Build one viewport snapshot per batch, not per network response.
+  let rows=perception.generation===gen?perception.rows.slice():[];
+  let seed=perception.generation===gen?perception.seed.slice():[];
+  let gap=perception.generation===gen&&perception.gap;
+  let changed=false;
+  for(let page=0;page<32;page++){
+   const cursor=rows.at(-1)?.cycle??null;
+   const p=await perceptionGet(gen,cursor,false);
+   if(!current()||p.generation!==gen)return;
+   if(p.replace){
+    gap ||= cursor!==null&&p.gap;
+    rows=[];seed=p.seed??[];changed=true;
+   }
+   if(p.records.length){
+    let previous=rows.at(-1)?.cycle??p.records[0].cycle-1;
+    for(const row of p.records){
+     if(row.cycle!==previous+1)throw Error("Discontinuité des perceptions");
+     previous=row.cycle;
+    }
+    rows.push(...p.records);changed=true;
+   }
+   const trim=Math.max(0,rows.length-PERCEPTION_LIMIT);
+   if(trim){seed=endSeed(seed,rows.slice(0,trim));rows=rows.slice(trim);}
+   catchingUp=p.more;
+   if(!p.more||!p.records.length)break;
+  }
+  if(!current())return;
+  const status=(catchingUp?"Acquisition en rattrapage · ":"")+rows.length+" cycles disponibles";
+  perception={rows,seed,generation:gen,gap,status};
+  setText("perception-status",status+(gap?" · discontinuité détectée":""));
+  if(changed)refreshNativeScope();
+ }catch(e){if(gen===generation&&started===epoch)setText("perception-status","Perceptions non actualisées : "+String(e));catchingUp=false;}
+ finally{perceptionBusy=false;setTimeout(pollPerceptions,catchingUp?0:250);}
+}
+async function post(path,value){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(value)});if(!r.ok)throw Error("HTTP "+r.status);}
+function report(e){$("error").textContent=String(e);}
+let activeCommand=null;
+// API synchronization preserves arbitrary finite torque values. Only
+// direct user edits snap to the manual half-mNm grid.
+function torqueLabel(value){
+ const rounded=Number(value.toFixed(3));
+ return (rounded===value?"":"≈ ")+String(rounded);
+}
+function editTorque(value){
+ $("torque").value=Math.max(positionOn?0:-50,Math.min(50,Math.round(value*2)/2));
+ labels();
+}
+let positionOn=false,torqueOn=false;
+function syncSupervisor(c){
+ positionOn=c.position_deg!=null;torqueOn=positionOn||c.torque_mnm!==0;
+ $("torque").min=positionOn?0:-50;$("torque").value=c.torque_mnm;
+ if(positionOn)$("target-position").value=c.position_deg;
+ labels();
+}
+function sync(c){$("a").value=c.a.duty;$("b").value=c.b.duty;$("am").value=c.a.mode;$("bm").value=c.b.mode;syncSupervisor(c);}
+function applySupervisor(){
+ if(!activeCommand||busy)return;
+ return mutate("/api/command",{a:activeCommand.a,b:activeCommand.b,torque_mnm:torqueOn?Number($("torque").value):0,position_deg:positionOn?Number($("target-position").value):null},false,true);
+}
+$("position-toggle").onclick=()=>{
+ if(!activeCommand||busy)return;
+ positionOn=!positionOn;
+ if(positionOn){torqueOn=true;$("torque").min=0;$("torque").value=25;}
+ else {$("torque").min=-50;}
+ labels();applySupervisor();
+};
+$("torque-toggle").onclick=()=>{
+ if(!activeCommand||busy)return;
+ torqueOn=!torqueOn;
+ if(!torqueOn){positionOn=false;$("torque").min=-50;}
+ else if(Number($("torque").value)===0)$("torque").value=25;
+ labels();applySupervisor();
+};
+$("target-position").oninput=labels;
+$("target-position").onchange=()=>{if(positionOn)applySupervisor();};
+$("torque").onchange=()=>{if(torqueOn)applySupervisor();};
+function labels(){$("av").textContent=$("a").value+" %";$("bv").textContent=$("b").value+" %";$("tv").textContent=torqueLabel(Number($("torque").value))+" mNm";$("pv").textContent=$("target-position").value+"°";$("position-toggle").setAttribute("aria-pressed",String(positionOn));$("torque-toggle").setAttribute("aria-pressed",String(torqueOn));$("tv").title=$("torque").value+" mNm";$("a").disabled=busy||["coast","brake"].includes($("am").value);$("b").disabled=busy||["coast","brake"].includes($("bm").value);updateCommandStatus();}
+for(const id of ["a","b","am","bm"])$(id).oninput=labels;
+$("torque").oninput=()=>editTorque(Number($("torque").value));
+$("torque").onkeydown=e=>{
+ const direction=({ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1})[e.key];
+ if(!direction||busy)return;
+ e.preventDefault();
+ const twice=Number($("torque").value)*2;
+ const next=direction>0?Math.floor(twice)+1:Math.ceil(twice)-1;
+ editTorque(next/2);if(torqueOn)applySupervisor();
+};
+function phase(id,mode){return {duty:["coast","brake"].includes($(mode).value)?0:Number($(id).value),mode:$(mode).value};}
+function lock(value){busy=value;for(const id of ["am","bm","torque","target-position","position-toggle","torque-toggle","apply","sync-command"])$(id).disabled=value;document.querySelectorAll("[data-action]").forEach(b=>b.disabled=value);labels();}
+async function mutate(path,value,reset=false,supervisorOnly=false){if(busy)return;epoch++;lock(true);try{await post(path,value);if(reset)initialized=false;const r=await fetch(stateUrl(),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const s=await r.json();render(s);if(supervisorOnly)syncSupervisor(s.command);else if(path==="/api/command"||reset)sync(s.command);}catch(e){report(e);if(supervisorOnly&&activeCommand)syncSupervisor(activeCommand);}finally{lock(false);}}
+function draftCommand(){return {a:phase("a","am"),b:phase("b","bm"),torque_mnm:activeCommand?.torque_mnm??0,position_deg:activeCommand?.position_deg??null};}
+function modeLabel(mode){return ({slow:"PWM lente",fast:"PWM rapide",coast:"Roue libre",brake:"Freinage"})[mode]??mode;}
+function updateCommandStatus(){
+ if(!activeCommand)return;
+ const c=activeCommand,d=draftCommand();
+ $("active-command").textContent="Commande active : A "+modeLabel(c.a.mode)+" "+c.a.duty+" % · B "+modeLabel(c.b.mode)+" "+c.b.duty+" % · couple "+torqueLabel(c.torque_mnm)+" mNm";
+ $("active-command").title="Couple exact : "+c.torque_mnm+" mNm";
+ const same=["a","b"].every(k=>c[k].mode===d[k].mode&&c[k].duty===d[k].duty)&&c.torque_mnm===d.torque_mnm;
+ $("draft-status").textContent=same?"Commande synchronisée":"Modifications préparées, non appliquées";
+}
+function apply(){return mutate("/api/command",draftCommand());}
+$("sync-command").onclick=()=>{if(activeCommand)sync(activeCommand);};
+$("apply").onclick=apply;document.querySelectorAll("[data-action]").forEach(b=>b.onclick=()=>mutate("/api/control",b.dataset.action,b.dataset.action==="reset"));
+function stateUrl(){return generation<0||!samples.length?"/api/state":"/api/state?generation="+generation+"&after="+after;}
+function updateMeter(id,value,digits){const el=$(id);const str=finite(value)?value.toFixed(digits):"—";setText(id,str);el.title=str;el.style.fontSize=str.length>9?"0.85rem":str.length>7?"1.05rem":"";}
+function render(s){PERIOD=s.period_ns;const changed=s.generation!==generation;if(changed){generation=s.generation;initialized=false;resetTraces();}if(s.replace||changed){samples=s.samples;}else{samples=samples.concat(s.samples).slice(-STATE_LIMIT);}after=s.next_after;const p=s.latest;latest=p;$("status").textContent=s.running?"En cours":"En pause";$("error").textContent=s.error||"";$("time").textContent=(p.time_ns/1e9).toFixed(4)+" s";$("cycles").textContent=s.cycles;$("factor").textContent=s.factor.toFixed(2)+" ×";$("arm").setAttribute("transform","rotate("+(-p.angle_rad*180/Math.PI)+" 120 87)");updateMeter("angle",p.angle_rad*180/Math.PI,3);updateMeter("meter-speed",p.velocity_rad_s,2);updateMeter("meter-vm",p.bus_v,3);updateMeter("meter-temp",p.case_c,1);$("target-arm").setAttribute("visibility",s.command.position_deg!=null?"visible":"hidden");$("target-arm").setAttribute("transform","rotate("+(-(s.command.position_deg??0))+" 120 87)");$("supervisor-status").textContent=s.command.position_deg!=null?"Maintien de position · "+torqueLabel(s.command.torque_mnm)+" mNm max.":s.command.torque_mnm!==0?"Couple appliqué · "+torqueLabel(s.command.torque_mnm)+" mNm":"Libre";activeCommand=s.command;if(!initialized){sync(s.command);initialized=true;}updateCommandStatus();redraw();}
+async function refresh(){const started=epoch;try{if(busy)return;const r=await fetch(stateUrl(),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const s=await r.json();if(!busy&&started===epoch)render(s);}catch(e){if(!busy&&started===epoch){$("status").textContent="Déconnecté";report(e);}}finally{setTimeout(refresh,200);}}
+// Observe CSS dimensions, not the canvas backing-store dimensions.
+ // A resize is a presentation-only operation, including frozen scopes.
+ // Coalesce notifications into one animation frame.
+let resizeFrame=null;
+function scheduleResize(){
+ if(resizeFrame!==null)return;
+ resizeFrame=requestAnimationFrame(()=>{
+  resizeFrame=null;
+  if(scope)drawScope();
+ });
+}
+const canvasResizeObserver=new ResizeObserver(scheduleResize);
+for(const canvas of document.querySelectorAll("canvas"))canvasResizeObserver.observe(canvas);
+window.addEventListener("resize",scheduleResize);
+// Configuration editing is separate from active commands and generations.
+const configFields=[["resistance_ohm","f64","Moteur","Résistance phase (Ω)"],["inductance_h","f64","Moteur","Inductance phase (H)"],["torque_constant","f64","Moteur","Constante de couple (N·m/A)"],["electrical_cycles_per_rev","u32","Moteur","Cycles électriques par tour"],["detent_torque_nm","f64","Moteur","Couple de détente (N·m)"],["inertia_kg_m2","f64","Mécanique","Inertie totale (kg·m²)"],["viscous_nm_s","f64","Mécanique","Frottement visqueux (N·m·s/rad)"],["gravity_nm","f64","Mécanique","Coefficient gravité m·g·l (N·m)"],["initial_angle_rad","f64","Mécanique","Angle initial (rad)"],["ambient_c","f64","Thermique","Température ambiante (°C)"],["thermal_capacity_j_k","f64","Thermique","Capacité cuivre (J/K)"],["thermal_resistance_k_w","f64","Thermique","Résistance cuivre/carcasse (K/W)"],["copper_temp_coefficient","f64","Thermique","Coefficient cuivre (1/K)"],["case_capacity_j_k","f64","Thermique","Capacité carcasse (J/K)"],["case_resistance_k_w","f64","Thermique","Résistance carcasse/air (K/W)"],["source_voltage_v","f64","Alimentation et ponts","Tension source (V)"],["initial_bus_voltage_v","f64","Alimentation et ponts","Tension VM initiale (V)"],["source_resistance_ohm","f64","Alimentation et ponts","Résistance source (Ω)"],["bus_capacitance_f","f64","Alimentation et ponts","Capacité bus (F)"],["source_isolated","bool","Alimentation et ponts","Source isolée (condensateur seul)"],["allow_reverse","bool","Alimentation et ponts","Retour d'énergie vers la source"],["drive_resistance_ohm","f64","Alimentation et ponts","Résistance trajet actif (Ω)"],["brake_resistance_ohm","f64","Alimentation et ponts","Résistance freinage (Ω)"],["diode_drop_v","f64","Alimentation et ponts","Chute d'une diode (V)"]];
+configFields.push(...[["period_ns","u32","Cadences","Période PWM (ns)"],["max_hold_ns","u32","Cadences","Maintien analogique maximal (ns)"],["current_guard_ns","u32","Cadences","Garde autour des fronts PWM (ns)"],["adc_bits","u8","ADC SAR","Résolution (bits)"],["adc_full_scale_uv","u32","ADC SAR","Pleine échelle (µV)"],["ina_gain","u32","INA240","Gain (20, 50, 100, 200)"],["shunt_uohm","u32","INA240","Shunt (µΩ)"],["ina_vref_uv","i32","INA240","Référence (µV)"],["ina_min_uv","i32","INA240","Sortie minimale (µV)"],["ina_max_uv","i32","INA240","Sortie maximale (µV)"],["phase_high_ohm","u32","Diviseurs phases","R haute (Ω)"],["phase_low_ohm","u32","Diviseurs phases","R basse (Ω)"],["phase_c_pf","u32","Diviseurs phases","Capacité (pF)"],["phase_min_uv","i32","Diviseurs phases","Entrée valide min (µV)"],["phase_max_uv","i32","Diviseurs phases","Entrée valide max (µV)"],["bus_high_ohm","u32","Diviseur VM","R haute (Ω)"],["bus_low_ohm","u32","Diviseur VM","R basse (Ω)"],["ads_pga_uv","u32","ADS1115","Pleine échelle (µV)"],["ads_sps","u32","ADS1115","Cadence (SPS)"],["ads_read_ns","u32","ADS1115","Latence lecture (ns)"],["ads_max_age_ns","u32","ADS1115","Âge maximal (ns)"],["ntc_r25_ohm","u32","NTC","R à 25 °C (Ω)"],["ntc_beta_k","u32","NTC","Beta (K)"],["ntc_fixed_ohm","u32","NTC","R fixe (Ω)"],["ntc_supply_uv","u32","NTC","Alimentation (µV)"],["ntc_high_arm","bool","NTC","NTC sur bras haut"],["parent_max_delta","u16","AS5600","Delta maximal (codes)"],["current_a_offset_ns","u32","Ordonnancement courant A","Aperture (ns)"],["current_a_every_cycles","u32","Ordonnancement courant A","Tous les N cycles"],["current_a_conversion_ns","u32","Ordonnancement courant A","Conversion (ns)"],["current_a_publication_ns","u32","Ordonnancement courant A","Publication (ns)"],["current_a_max_age_ns","u32","Ordonnancement courant A","Âge maximal (ns)"],["current_b_offset_ns","u32","Ordonnancement courant B","Aperture (ns)"],["current_b_every_cycles","u32","Ordonnancement courant B","Tous les N cycles"],["current_b_conversion_ns","u32","Ordonnancement courant B","Conversion (ns)"],["current_b_publication_ns","u32","Ordonnancement courant B","Publication (ns)"],["current_b_max_age_ns","u32","Ordonnancement courant B","Âge maximal (ns)"],["bus_offset_ns","u32","Ordonnancement VM","Aperture (ns)"],["bus_every_cycles","u32","Ordonnancement VM","Tous les N cycles"],["bus_conversion_ns","u32","Ordonnancement VM","Conversion (ns)"],["bus_publication_ns","u32","Ordonnancement VM","Publication (ns)"],["bus_max_age_ns","u32","Ordonnancement VM","Âge maximal (ns)"],["temperature_offset_ns","u32","Ordonnancement NTC","Aperture (ns)"],["temperature_every_cycles","u32","Ordonnancement NTC","Tous les N cycles"],["temperature_conversion_ns","u32","Ordonnancement NTC","Conversion (ns)"],["temperature_publication_ns","u32","Ordonnancement NTC","Publication (ns)"],["temperature_max_age_ns","u32","Ordonnancement NTC","Âge maximal (ns)"],["parent_offset_ns","u32","Ordonnancement parent","Aperture (ns)"],["parent_every_cycles","u32","Ordonnancement parent","Tous les N cycles"],["parent_conversion_ns","u32","Ordonnancement parent","Conversion (ns)"],["parent_publication_ns","u32","Ordonnancement parent","Publication (ns)"],["parent_max_age_ns","u32","Ordonnancement parent","Âge maximal (ns)"]]);
+// Presentation units only. Native JSON keys, integer precision and schema stay unchanged.
+const configUnits={
+ adc_full_scale_uv:[6,"V"],ina_vref_uv:[6,"V"],ina_min_uv:[6,"V"],ina_max_uv:[6,"V"],
+ phase_min_uv:[6,"V"],phase_max_uv:[6,"V"],ads_pga_uv:[6,"V"],ntc_supply_uv:[6,"V"],
+ phase_high_ohm:[3,"kΩ"],phase_low_ohm:[3,"kΩ"],bus_high_ohm:[3,"kΩ"],bus_low_ohm:[3,"kΩ"],
+ ntc_r25_ohm:[3,"kΩ"],ntc_fixed_ohm:[3,"kΩ"],shunt_uohm:[3,"mΩ"],
+ phase_c_pf:[3,"nF"],bus_capacitance_f:[-6,"µF"],inductance_h:[-3,"mH"]
+};
+// Shift the decimal exponent instead of multiplying binary floats.
+function shiftConfigDecimal(value,power){
+ const [mantissa,exponent="0"]=String(value).toLowerCase().split("e");
+ return Number(mantissa+"e"+(Number(exponent)+power));
+}
+function displayedConfigValue(key,value){
+ return configUnits[key]?shiftConfigDecimal(value,-configUnits[key][0]):value;
+}
+function nativeConfigValue(key,type,input){
+ if(!configUnits[key])return input.valueAsNumber;
+ const v=input.valueAsNumber;
+ // Preserve untouched floating-point parameters exactly, including imports.
+ if(v===displayedConfigValue(key,configDraft[key]))return configDraft[key];
+ return shiftConfigDecimal(v,configUnits[key][0]);
+}
+let configGeneration=null,configDraft=null,configBusy=false,configActive=null;
+function integerLimit(type){return ({u8:[0,255],u16:[0,65535],u32:[0,4294967295],i32:[-2147483648,2147483647]})[type];}
+function validConfigNumber(v,type){const bounds=integerLimit(type);return finite(v)&&(!bounds||(Number.isInteger(v)&&v>=bounds[0]&&v<=bounds[1]));}
+const configInputs=new Map();
+for(const group of [...new Set(configFields.map(f=>f[2]))]){
+ const section=document.createElement("section"),title=document.createElement("h3"),grid=document.createElement("div");
+ title.textContent=group;grid.className="grid";section.append(title,grid);
+ for(const [key,type,category,label] of configFields){
+  if(category!==group)continue;
+  const l=document.createElement("label"),input=document.createElement("input");
+  l.textContent=(configUnits[key]?label.replace(/\([^()]*\)$/,"("+configUnits[key][1]+")"):label)+" ";input.type=type==="bool"?"checkbox":"number";
+  if(type!=="bool"){input.required=true;input.step=integerLimit(type)&&!configUnits[key]?"1":"any";input.style.width="100%";input.style.color="inherit";input.style.background="#253749";}
+  input.name=key;l.append(input);grid.append(l);configInputs.set(key,input);
+ }
+ $("config-fields").append(section);
+}
+function displayConfiguration(profile){
+ const expected=["schema_version",...configFields.map(f=>f[0])];
+ if(!profile||typeof profile!=="object"||profile.schema_version!==2||Object.keys(profile).length!==expected.length||!expected.every(k=>Object.hasOwn(profile,k)))throw Error("Schéma de configuration incompatible");
+ for(const [key,type] of configFields){
+  const v=profile[key];
+  if(type==="bool"?typeof v!=="boolean":!validConfigNumber(v,type))throw Error("Valeur invalide : "+key);
+ }
+ configDraft=profile;
+ for(const [key,type] of configFields){const input=configInputs.get(key);if(type==="bool")input.checked=profile[key];else input.value=displayedConfigValue(key,profile[key]);}
+}
+function readConfiguration(){
+ if(!configDraft||!$("config-form").reportValidity())throw Error("Configuration incomplète");
+ const profile={schema_version:2};
+ for(const [key,type] of configFields){
+  const input=configInputs.get(key),v=type==="bool"?input.checked:nativeConfigValue(key,type,input);
+  if(type!=="bool"&&!validConfigNumber(v,type))throw Error("Valeur invalide ou précision native dépassée : "+key);
+  profile[key]=v;
+ }
+ return profile;
+}
+async function configTask(fn){
+ if(configBusy)return;configBusy=true;
+ for(const id of ["config-apply","config-reload","config-refresh-generation","config-nominal","config-export","config-import"])$(id).disabled=true;
+ try{await fn();}catch(e){$("config-status").textContent=String(e);}
+ finally{configBusy=false;for(const id of ["config-apply","config-reload","config-refresh-generation","config-nominal","config-export","config-import"])$(id).disabled=false;}
+}
+async function configFetch(path){const r=await fetch(path,{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);return r.json();}
+async function reloadConfiguration(){
+ const c=await configFetch("/api/configuration");
+ displayConfiguration(c.profile);configGeneration=c.generation;configActive=c.profile;
+ $("config-status").textContent="Configuration active chargée · génération "+configGeneration;
+}
+$("open-config").onclick=()=>{
+ $("configuration").showModal();
+ if(!configDraft)configTask(reloadConfiguration);
+};
+$("config-refresh-generation").onclick=()=>configTask(async()=>{
+ if(!configDraft)throw Error("Charger d'abord la configuration active");
+ const c=await configFetch("/api/configuration");
+ // Rebase the generation only, never silently merge or overwrite a draft.
+ // Warn explicitly if another client changed the actual active profile.
+ const changed=configFields.some(([key])=>configActive?.[key]!==c.profile[key]);
+ if(changed&&!confirm("La configuration active a changé. Conserver intégralement votre brouillon pour remplacer ce nouveau profil lors de l'application ?"))return;
+ configGeneration=c.generation;configActive=c.profile;
+ $("config-status").textContent="Génération "+configGeneration+" actualisée · brouillon conservé, non appliqué";
+});
+$("close-config").onclick=()=>$("configuration").close();
+$("config-reload").onclick=()=>configTask(async()=>{
+ if(configDraft&&!confirm("Remplacer le brouillon par la configuration active ?"))return;
+ await reloadConfiguration();
+});
+$("config-nominal").onclick=()=>configTask(async()=>{displayConfiguration(await configFetch("/api/configuration/nominal"));$("config-status").textContent="Brouillon nominal · non appliqué";});
+$("config-import").onchange=()=>configTask(async()=>{
+ const file=$("config-import").files[0];$("config-import").value="";if(!file)return;
+ if(file.size>65536)throw Error("Fichier trop volumineux");
+ displayConfiguration(JSON.parse(await file.text()));
+ $("config-status").textContent="Brouillon importé · non appliqué";
+});
+$("config-export").onclick=()=>configTask(async()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify(readConfiguration(),null,2)],{type:"application/json"}));
+ const a=document.createElement("a");a.href=url;a.download="bench-profile.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+$("config-form").onsubmit=e=>{
+ e.preventDefault();configTask(async()=>{
+  const profile=readConfiguration();
+  if(!confirm("Appliquer ce profil et effacer les commandes et historiques actuels ?"))return;
+  if(busy)throw Error("Commande en cours");
+  epoch++;lock(true);
+  try{
+   const r=await fetch("/api/configuration",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({generation:configGeneration,profile})});
+   if(!r.ok)throw Error(r.status===409?"Banc en marche ou génération modifiée : fermer la fenêtre si nécessaire, mettre en pause puis actualiser la génération sans perdre le brouillon":r.status===422?"Profil refusé par les contraintes physiques ou numériques":"HTTP "+r.status);
+   const state=await configFetch("/api/state");render(state);await reloadConfiguration();
+   $("config-status").textContent="Configuration appliquée · nouvelle génération "+configGeneration;
+  }finally{lock(false);}
+ });
+};
+labels();refresh();pollTraces();pollPerceptions();
+</script></html>

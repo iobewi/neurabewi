@@ -261,6 +261,31 @@ pub struct Diagnostics {
     pub last_discarded: Option<(Ticket, Time)>,
 }
 
+/// Observer-only endpoint values for one accepted, fixed-path physical segment.
+/// No trial integration states or sensor data are synthesized.
+#[derive(Clone, Copy, Debug)]
+pub struct ElectricalSegment {
+    /// Integer origin of the enclosing held interval.
+    pub origin_ns: Time,
+    /// Integer end of the enclosing held interval.
+    pub interval_end_ns: Time,
+    /// Offset in seconds from origin, including fractional-nanosecond events.
+    pub offset_s: f64,
+    /// Duration in seconds, on the same normalized clock as acquisition.
+    pub duration_s: f64,
+    /// Logical bridge commands A/B, not the diode conduction path.
+    pub drives: [hw_hr8833::Drive; 2],
+    /// Phase currents, [start/end][A/B], amperes.
+    pub current_a: [[f64; 2]; 2],
+    /// Differential winding voltages, [phase][start/end], volts.
+    pub voltage_v: [[f64; 2]; 2],
+    /// Common bus voltage at start/end, volts.
+    pub bus_v: [f64; 2],
+    /// Conditioned ADS pin voltages, [start/end][A+, A-, B+, B-].
+    /// Unknown histories remain None; not a fabricated zero.
+    pub ads_pins_v: [[Option<f64>; 4]; 2],
+}
+
 /// Owns the coupled plant, acquisition channels, and one virtual timeline.
 /// Each PWM cycle is transactional. Only complete cycles are committed.
 #[derive(Clone)]
@@ -487,9 +512,28 @@ impl<'a> Bench<'a> {
         environment: Environment,
     ) -> Result<(), BenchError> {
         let mut pending = self.clone();
-        pending.run(command, load, environment)?;
+        pending.run(command, load, environment, None)?;
         *self = pending;
         Ok(())
+    }
+
+    /// Execute a cycle and return its accepted electrical segments.
+    /// No observation escapes a failed cycle. Segment endpoints are not
+    /// a guarantee of continuous-time extrema between integration points.
+    ///
+    /// # Errors
+    /// Same transactional errors as [`Self::run_cycle`].
+    pub fn run_cycle_observed(
+        &mut self,
+        command: ChildCommand,
+        load: Load,
+        environment: Environment,
+    ) -> Result<Vec<ElectricalSegment>, BenchError> {
+        let mut pending = self.clone();
+        let mut trace = Vec::new();
+        pending.run(command, load, environment, Some(&mut trace))?;
+        *self = pending;
+        Ok(trace)
     }
 
     fn start_ads(&mut self) -> Result<(), BenchError> {
@@ -525,6 +569,7 @@ impl<'a> Bench<'a> {
         command: ChildCommand,
         load: Load,
         environment: Environment,
+        mut trace: Option<&mut Vec<ElectricalSegment>>,
     ) -> Result<(), BenchError> {
         let origin = self.clock.now();
         let cycle = PwmCycle::new(origin, self.config.period_ns, command.a, command.b)?;
@@ -547,7 +592,7 @@ impl<'a> Bench<'a> {
             self.publish(now)?;
             self.start_ads()?;
             let next = self.next_tick(cycle, apertures)?;
-            self.advance_physics(cycle, next, load, environment)?;
+            self.advance_physics(cycle, next, load, environment, trace.as_deref_mut())?;
         }
         self.cycles = self.cycles.checked_add(1).ok_or(TimingError::Time)?;
         Ok(())
@@ -590,6 +635,7 @@ impl<'a> Bench<'a> {
         next: Time,
         load: Load,
         environment: Environment,
+        trace: Option<&mut Vec<ElectricalSegment>>,
     ) -> Result<(), BenchError> {
         let now = self.clock.now();
         let modes = cycle.drives(now)?;
@@ -602,7 +648,29 @@ impl<'a> Bench<'a> {
             self.config.brake_rail,
             environment.floating_common_v,
         )?;
-        let alert = self.ads.advance_segments(next, &segments)?;
+        let alert = if let Some(trace) = trace {
+            let mut offset_s = 0.0;
+            self.ads.advance_segments_observed(
+                next,
+                &segments,
+                &mut |segment, duration_s, pins| {
+                    trace.push(ElectricalSegment {
+                        origin_ns: now,
+                        interval_end_ns: next,
+                        offset_s,
+                        duration_s,
+                        drives: modes,
+                        current_a: segment.current,
+                        voltage_v: segment.voltage,
+                        bus_v: segment.bus,
+                        ads_pins_v: pins,
+                    });
+                    offset_s += duration_s;
+                },
+            )?
+        } else {
+            self.ads.advance_segments(next, &segments)?
+        };
         if let Some((ticket, time)) = alert {
             if !self
                 .ads_job
