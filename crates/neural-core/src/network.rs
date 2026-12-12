@@ -17,6 +17,7 @@ pub struct Network<const N: usize, const S: usize, const I: usize> {
     bias_rate: u16,
     bias_retention: u16,
     bias_limit: i64,
+    post_delta_eligibility: bool,
 }
 
 impl<const N: usize, const S: usize, const I: usize> Network<N, S, I> {
@@ -45,6 +46,7 @@ impl<const N: usize, const S: usize, const I: usize> Network<N, S, I> {
             bias_rate: 0,
             bias_retention: 0,
             bias_limit: 0,
+            post_delta_eligibility: false,
         })
     }
 
@@ -57,6 +59,25 @@ impl<const N: usize, const S: usize, const I: usize> Network<N, S, I> {
     #[must_use]
     pub fn synapses(&self) -> [Synapse; S] {
         core::array::from_fn(|i| self.synapses.snapshot(i))
+    }
+
+    /// Trace the correlation with the change in the target output, instead of
+    /// its level. The signed difference saturates to the signal range.
+    /// The rule affects synaptic eligibility only.
+    #[must_use]
+    pub fn with_post_delta_eligibility(mut self) -> Self {
+        self.post_delta_eligibility = true;
+        self
+    }
+
+    /// Install weights and biases on a newly constructed network.
+    /// The caller can build a fresh network to evaluate parameters with cleared
+    /// activity, traces and residuals. Use zero learning rates to freeze them.
+    #[must_use]
+    pub fn with_parameters(mut self, weights: [Signal; S], biases: [Signal; N]) -> Self {
+        self.synapses.weight.0 = weights;
+        self.bias.0 = biases;
+        self
     }
 
     /// Enable reward-modulated per-neuron biases with Q15 learning and trace rates.
@@ -106,15 +127,43 @@ impl<const N: usize, const S: usize, const I: usize> Network<N, S, I> {
 
     /// Advance the network and return the new neuron outputs.
     /// All recurrent edges read the previous tick. `None` freezes learning and balance.
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "clamped drive plus two i16 contributions fits i32"
-    )]
     pub fn tick(
         &mut self,
         inputs: &[Signal; I],
         endogenous: &[Signal; N],
         modulation: Option<Signal>,
+    ) -> [Signal; N] {
+        self.tick_inner(
+            inputs,
+            endogenous,
+            modulation,
+            None::<fn(usize, Signal, Signal) -> Signal>,
+        )
+    }
+
+    /// Advance with exploration and trace its immediate effect on each neuron.
+    /// The callback receives the neuron index, its output without the current
+    /// exploration drive, and its actual output. Its signed result supplies both
+    /// synaptic and bias eligibility. The caller applies reward on a later tick.
+    pub fn tick_with_perturbation_credit(
+        &mut self,
+        inputs: &[Signal; I],
+        exploration: &[Signal; N],
+        credit: impl FnMut(usize, Signal, Signal) -> Signal,
+    ) -> [Signal; N] {
+        self.tick_inner(inputs, exploration, None, Some(credit))
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "clamped drive plus i16 bias fits i32"
+    )]
+    fn tick_inner(
+        &mut self,
+        inputs: &[Signal; I],
+        endogenous: &[Signal; N],
+        modulation: Option<Signal>,
+        credit: Option<impl FnMut(usize, Signal, Signal) -> Signal>,
     ) -> [Signal; N] {
         let pre = Aligned(core::array::from_fn(|i| match self.synapses.source.0[i] {
             Source::Neuron(j) => self.neurons.output.0[j],
@@ -132,18 +181,34 @@ impl<const N: usize, const S: usize, const I: usize> Network<N, S, I> {
         {
             sums[target] = sums[target].saturating_add(i64::from(transmission));
         }
-        let drive = Aligned(core::array::from_fn(|i| {
-            (sums[i].clamp(-262_144, 262_144)
-                + i64::from(endogenous[i])
-                + i64::from(self.bias.0[i])) as i32
-        }));
+        let base: [i32; N] = core::array::from_fn(|i| {
+            (sums[i].clamp(-262_144, 262_144) + i64::from(self.bias.0[i])) as i32
+        });
+        let drive = Aligned(core::array::from_fn(|i| base[i] + i32::from(endogenous[i])));
+        let reference: Option<[Signal; N]> = credit
+            .as_ref()
+            .map(|_| core::array::from_fn(|i| scalar::reference_output(&self.neurons, i, base[i])));
+        let before = self.post_delta_eligibility.then_some(self.neurons.output.0);
         scalar::advance(&mut self.neurons, &drive.0);
+        let perturbation_credit: Option<[Signal; N]> =
+            reference.zip(credit).map(|(old, mut credit)| {
+                core::array::from_fn(|i| credit(i, old[i], self.neurons.output.0[i]))
+            });
         let post = Aligned(core::array::from_fn(|i| {
-            self.neurons.output.0[self.synapses.target.0[i]]
+            let target = self.synapses.target.0[i];
+            let after = self.neurons.output.0[target];
+            if let Some(credit) = &perturbation_credit {
+                credit[target]
+            } else {
+                before
+                    .as_ref()
+                    .map_or(after, |old| after.saturating_sub(old[target]))
+            }
         }));
         scalar::observe(&mut self.synapses, &post.0);
         if self.bias_rate != 0 {
-            for (trace, output) in self.bias_trace.0.iter_mut().zip(self.neurons.output.0) {
+            let bias_input = perturbation_credit.unwrap_or(self.neurons.output.0);
+            for (trace, output) in self.bias_trace.0.iter_mut().zip(bias_input) {
                 *trace = signal(
                     scale(i64::from(*trace), self.bias_retention)
                         + scale(i64::from(output), ONE - self.bias_retention),
