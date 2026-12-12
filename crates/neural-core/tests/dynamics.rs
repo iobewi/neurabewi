@@ -154,3 +154,22 @@ fn delayed_signed_reward_modulates_both_previous_bias_and_weight_traces() {
     assert_eq!(positive.tick(&[0], &[0], None), [32]);
     assert_eq!(negative.tick(&[0], &[0], None), [-32]);
 }
+
+#[test]
+fn restored_bias_and_weight_affect_inference_with_zero_learning_rates() {
+    let edge = Synapse::new(
+        Source::Input(0),
+        0,
+        0,
+        Config {
+            learning_rate: 0,
+            ..config()
+        },
+    );
+    let mut frozen = Network::<1, 1, 1>::new([neuron()], [edge])
+        .unwrap()
+        .with_parameters([16_384], [256]);
+    assert_eq!(frozen.tick(&[16_000], &[0], None), [8256]);
+    assert_eq!(frozen.synapses()[0].weight(), 16_384);
+    assert_eq!(frozen.biases(), [256]);
+}

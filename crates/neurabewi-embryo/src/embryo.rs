@@ -1,6 +1,9 @@
 //! Host adapter for the Embryo controller.
 
-use crate::contact::{Contact, Reward};
+use crate::{
+    contact::{Contact, Reward},
+    reflex::Reflex,
+};
 
 use neurabewi_link::{MAX_DUTY_PERCENT, Output, Tick};
 use neural_core::{Network, Neuron, Signal, Source, Synapse, synapse};
@@ -8,8 +11,8 @@ const CHANNELS: usize = 6;
 const INPUTS: usize = CHANNELS * 2;
 const HIDDEN: usize = 6;
 const OUTPUTS: usize = 2;
-const NEURONS: usize = HIDDEN + OUTPUTS;
-const EDGES: usize = INPUTS * HIDDEN + HIDDEN * HIDDEN + HIDDEN * OUTPUTS;
+pub(crate) const NEURONS: usize = HIDDEN + OUTPUTS;
+pub(crate) const EDGES: usize = INPUTS * HIDDEN + HIDDEN * HIDDEN + HIDDEN * OUTPUTS;
 const DEAD_ZONE: u16 = 256;
 const TONIC_NOISE: i16 = 1024;
 const SYNAPSE: synapse::Config = synapse::Config {
@@ -27,13 +30,28 @@ pub(crate) enum Learning {
     Off,
     Probe,
     Enabled,
+    TrainReflex,
+    EvaluateReflex,
 }
+
+impl Learning {
+    fn plastic(self) -> bool {
+        matches!(self, Self::Enabled | Self::TrainReflex)
+    }
+
+    pub(crate) fn reflex(self) -> bool {
+        matches!(self, Self::TrainReflex | Self::EvaluateReflex)
+    }
+}
+
+pub(crate) type Parameters = ([Signal; EDGES], [Signal; NEURONS]);
 
 pub(crate) struct Embryo {
     network: Network<NEURONS, EDGES, INPUTS>,
     noise: Random,
     learning: Learning,
     contact: Contact,
+    pub(crate) reflex: Reflex,
     previous_duty: [i16; 2],
 }
 
@@ -41,8 +59,8 @@ impl Embryo {
     pub(crate) fn new(seed: u64, learning: Learning) -> Self {
         let mut weights = Random(seed);
         let mut synapse_config = SYNAPSE;
-        if learning == Learning::Enabled {
-            synapse_config.learning_rate = 64;
+        if learning.plastic() {
+            synapse_config.learning_rate = if learning.reflex() { 128 } else { 64 };
             synapse_config.eligibility_retention = 28_672;
         }
         let neurons = std::array::from_fn(|i| {
@@ -72,25 +90,40 @@ impl Embryo {
             Synapse::new(source, target, weights.signed(amplitude), synapse_config)
         });
         let mut network = Network::new(neurons, edges).expect("fixed Embryo topology");
-        if learning == Learning::Enabled {
-            network = network.with_bias_learning(64, 24_576, 1_024);
+        if learning.plastic() {
+            let gain = if learning.reflex() { 128 } else { 64 };
+            network = network.with_bias_learning(gain, 24_576, 1_024);
         }
         Self {
             network,
             noise: Random(seed ^ 0xD1B5_4A32_D192_ED03),
             learning,
             contact: Contact::default(),
+            reflex: Reflex::default(),
             previous_duty: [0; 2],
         }
     }
 
+    pub(crate) fn with_parameters(mut self, parameters: Parameters) -> Self {
+        self.network = self.network.with_parameters(parameters.0, parameters.1);
+        self
+    }
+
     pub(crate) fn tick(&mut self, tick: Tick) -> (Output, Reward) {
-        let reward = if self.learning == Learning::Off {
-            Reward::default()
-        } else {
-            self.contact.observe(tick.measurements, self.previous_duty)
+        let reward = match self.learning {
+            Learning::Off => Reward::default(),
+            Learning::Probe | Learning::Enabled => {
+                self.contact.observe(tick.measurements, self.previous_duty)
+            }
+            Learning::TrainReflex | Learning::EvaluateReflex => Reward {
+                discovery: 0,
+                response: self.reflex.observe(
+                    [tick.measurements[0], tick.measurements[1]],
+                    self.previous_duty,
+                ),
+            },
         };
-        if self.learning == Learning::Enabled {
+        if self.learning.plastic() {
             self.network.modulate(reward.modulation());
         }
         let inputs = encode(tick.measurements);
@@ -118,7 +151,7 @@ impl Embryo {
         )
     }
 
-    pub(crate) fn parameters(&self) -> ([Signal; EDGES], [Signal; NEURONS]) {
+    pub(crate) fn parameters(&self) -> Parameters {
         (
             self.network.synapses().map(|edge| edge.weight()),
             self.network.biases(),

@@ -59,6 +59,16 @@ impl<const N: usize, const S: usize, const I: usize> Network<N, S, I> {
         core::array::from_fn(|i| self.synapses.snapshot(i))
     }
 
+    /// Install weights and biases on a newly constructed network.
+    /// The caller can build a fresh network to evaluate parameters with cleared
+    /// activity, traces and residuals. Use zero learning rates to freeze them.
+    #[must_use]
+    pub fn with_parameters(mut self, weights: [Signal; S], biases: [Signal; N]) -> Self {
+        self.synapses.weight.0 = weights;
+        self.bias.0 = biases;
+        self
+    }
+
     /// Enable reward-modulated per-neuron biases with Q15 learning and trace rates.
     /// The absolute bias is bounded by the supplied limit in signal codes.
     #[must_use]
