@@ -15,6 +15,7 @@ pub(crate) const NEURONS: usize = HIDDEN + OUTPUTS;
 pub(crate) const EDGES: usize = INPUTS * HIDDEN + HIDDEN * HIDDEN + HIDDEN * OUTPUTS;
 const DEAD_ZONE: u16 = 256;
 const TONIC_NOISE: i16 = 1024;
+const NOISE_SALT: u64 = 0xD1B5_4A32_D192_ED03;
 const SYNAPSE: synapse::Config = synapse::Config {
     recovery: neural_core::ONE,
     depletion: 0,
@@ -56,7 +57,7 @@ pub(crate) struct Embryo {
 }
 
 impl Embryo {
-    pub(crate) fn new(seed: u64, learning: Learning) -> Self {
+    pub(crate) fn new(seed: u64, noise_seed: Option<u64>, learning: Learning) -> Self {
         let mut weights = Random(seed);
         let mut synapse_config = SYNAPSE;
         if learning.plastic() {
@@ -96,7 +97,7 @@ impl Embryo {
         }
         Self {
             network,
-            noise: Random(seed ^ 0xD1B5_4A32_D192_ED03),
+            noise: Random(noise_seed.unwrap_or(seed ^ NOISE_SALT)),
             learning,
             contact: Contact::default(),
             reflex: Reflex::default(),
@@ -202,6 +203,26 @@ impl Random {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn noise_seed_is_independent_of_initial_parameters() {
+        let seed = 42;
+        let mut historical = Embryo::new(seed, None, Learning::Off);
+        let mut matching = Embryo::new(seed, Some(seed ^ NOISE_SALT), Learning::Off);
+        let mut different = Embryo::new(seed, Some(5), Learning::Off);
+        assert_eq!(historical.parameters(), matching.parameters());
+        assert_eq!(historical.parameters(), different.parameters());
+        let next = |embryo: &mut Embryo| {
+            core::array::from_fn::<_, 8, _>(|_| embryo.noise.signed(TONIC_NOISE))
+        };
+        let reference = next(&mut historical);
+        assert_eq!(reference, next(&mut matching));
+        assert_ne!(reference, next(&mut different));
+        assert_eq!(
+            next(&mut Embryo::new(seed, Some(5), Learning::Off)),
+            next(&mut Embryo::new(0, Some(5), Learning::Off))
+        );
+    }
 
     #[test]
     fn encodes_available_zero_and_saturates_extremes() {

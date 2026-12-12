@@ -16,6 +16,7 @@ use tokio::net::TcpStream;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let Options {
         seed,
+        noise_seed,
         addr,
         learning,
         checkpoint_path,
@@ -39,7 +40,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|path| checkpoint::load(path, seed))
         .transpose()?;
     let start = || {
-        let controller = Embryo::new(seed, learning);
+        let controller = Embryo::new(seed, noise_seed, learning);
         if let Some(parameters) = saved {
             controller.with_parameters(parameters)
         } else {
@@ -72,7 +73,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             Err(error) if error.kind() == ErrorKind::UnexpectedEof && generation.is_some() => {
                 if learning.reflex() {
                     let final_parameters = controller.parameters();
-                    print_reflex_stats(&controller, &initial, &final_parameters);
+                    print_reflex_stats(&controller, &initial, &final_parameters, noise_seed);
                     if let Some(expected) = expected_ticks {
                         if ticks != expected {
                             return Err(format!(
@@ -111,6 +112,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 struct Options {
     seed: u64,
+    noise_seed: Option<u64>,
     addr: Option<String>,
     learning: Learning,
     checkpoint_path: Option<String>,
@@ -121,14 +123,18 @@ fn options() -> Result<Options, Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
     let seed: u64 = args
         .next()
-        .ok_or("Usage: neurabewi-embryo SEED [CONTROLLER_ADDRESS]")?
+        .ok_or("Usage: neurabewi-embryo SEED [CONTROLLER_ADDRESS] [--noise-seed N]")?
         .parse()?;
+    let mut noise_seed = None;
     let mut addr = None;
     let mut learning = Learning::Off;
     let mut checkpoint_path = None;
     let mut expected_ticks = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--noise-seed" if noise_seed.is_none() => {
+                noise_seed = Some(args.next().ok_or("missing noise seed")?.parse()?);
+            }
             "--learn-contact" if learning == Learning::Off => learning = Learning::Enabled,
             "--probe-contact" if learning == Learning::Off => learning = Learning::Probe,
             "--reflex-train" if learning == Learning::Off => {
@@ -143,11 +149,12 @@ fn options() -> Result<Options, Box<dyn std::error::Error>> {
                 checkpoint_path = Some(args.next().ok_or("missing input checkpoint path")?);
             }
             flag if !flag.starts_with('-') && addr.is_none() => addr = Some(arg),
-            _ => return Err("Usage: neurabewi-embryo SEED [ADDRESS] [--learn-contact | --probe-contact | --reflex-train CHECKPOINT WINDOWS | --reflex-evaluate [--load CHECKPOINT]]".into()),
+            _ => return Err("Usage: neurabewi-embryo SEED [ADDRESS] [--noise-seed N] [--learn-contact | --probe-contact | --reflex-train CHECKPOINT WINDOWS | --reflex-evaluate [--load CHECKPOINT]]".into()),
         }
     }
     Ok(Options {
         seed,
+        noise_seed,
         addr,
         learning,
         checkpoint_path,
@@ -169,12 +176,14 @@ fn print_reflex_stats(
     controller: &Embryo,
     initial: &embryo::Parameters,
     final_parameters: &embryo::Parameters,
+    noise_seed: Option<u64>,
 ) {
     let stats = &controller.reflex.stats;
     let (changed_weights, weight_peak) = differences(&initial.0, &final_parameters.0);
     let (changed_biases, bias_peak) = differences(&initial.1, &final_parameters.1);
+    let noise = noise_seed.map_or_else(String::new, |seed| format!(" noise_seed={seed}"));
     eprintln!(
-        "steady_windows={} longest_streak={} completed_bouts={} peak_uA={} peak_windows={} reversals={} fresh_windows={} changed_weights={changed_weights} weight_peak={weight_peak} changed_biases={changed_biases} bias_peak={bias_peak}",
+        "steady_windows={} longest_streak={} completed_bouts={} peak_uA={} peak_windows={} reversals={} fresh_windows={} changed_weights={changed_weights} weight_peak={weight_peak} changed_biases={changed_biases} bias_peak={bias_peak}{noise}",
         stats.stable_windows,
         stats.longest_stable,
         stats.completed,

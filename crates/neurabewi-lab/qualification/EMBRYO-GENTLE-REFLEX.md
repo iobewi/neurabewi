@@ -76,3 +76,25 @@ Sur la graine 0 à +1,2°, quatre configurations ont été évaluées à froid a
 | Appris | Appris | 14 | 0 | 199,7 | 203 |
 
 Les poids appris expliquent l’essentiel de la baisse de pic et de la hausse des inversions dans cet essai. Les biais seuls reproduisent une part plus faible de cette hausse. L’évaluation utilise une seule suite de bruit par graine, identique à celle du début de l’entraînement. Un témoin supplémentaire préparé lors de la revue ramène simplement les poids de sortie initiaux de la graine 0 à 50 %. À +1,2°, ce témoin atteint 177,5 mA, 22 inversions et cinq séquences complètes. Son amplitude PWM moyenne est plus faible que celle du réseau appris. Ces résultats appellent une comparaison à amplitude comparable, avec des suites de bruit distinctes et plusieurs conditions initiales, avant de qualifier le réflexe.
+
+## Évaluation sous bruit indépendant et à gain comparable
+
+L’option `--noise-seed N` du client initialise uniquement le bruit tonique. La graine de l’expérience continue de sélectionner les poids initiaux et le checkpoint. Chaque reset redémarre la suite du bruit à partir de la graine choisie. Sans option, le client reprend exactement la suite historique.
+
+La graine de poids 0 a été réentraînée pendant 6 000 fenêtres à 0°, avec la suite de bruit historique. L’évaluation utilise toujours des paramètres figés et aucun couple parental. Le témoin à gain réduit conserve les poids et biais initiaux, avec seulement les douze poids des neurones de sortie multipliés par un facteur commun et tronqués vers zéro. Le choix du facteur repose uniquement sur deux essais de calibrage de 2 000 fenêtres à 0°, avec les graines de bruit 101 et 103. Parmi les gains de ×0,50 à ×0,70 par pas de ×0,02, ×0,58 est le plus proche de l’amplitude des paramètres appris (5,62 contre 5,55). L’amplitude est la moyenne, par fenêtre, de la somme des valeurs absolues des deux rapports cycliques.
+
+Pour reproduire la comparaison, utiliser le [checkpoint témoin ×0,58](fixtures/embryo-seed0-gain058.json). Lancer le Lab comme dans le protocole précédent avec la graine 0, sur 2 000 fenêtres, à −1,2° puis à +1,2°. Pour chaque angle, relancer le Lab pour chaque combinaison des graines de bruit 201, 203, 205, 207 et 211 et des checkpoints témoin ou appris. Exemple de client pour la première graine de bruit :
+
+~~~bash
+target/release/neurabewi-embryo 0 127.0.0.1:8083 --noise-seed 201 --reflex-evaluate --load crates/neurabewi-lab/qualification/fixtures/embryo-seed0-gain058.json
+~~~
+
+| Paramètres | PWM moyen, somme A+B (%) | Pic observé par essai (mA) | Inversions par essai | Fenêtres stables par essai | Séquences complètes, total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Initiaux | 14,43 | 355,4 [336,5–368,4] | 94,7 [70–116] | 6,4 [4–9] | 0 |
+| Appris | 5,54 | 217,0 [186,5–243,6] | 205,9 [184–240] | 10,1 [5–13] | 0 |
+| Témoin ×0,58 | 5,27 | 181,3 [158,7–216,0] | 33,5 [28–40] | 149 [118–199] | 12 |
+
+Le témoin produit moins d’inversions, des pics plus bas et davantage de fenêtres stables dans les dix paires d’essais. Son amplitude moyenne est inférieure de 4,9 % à celle des paramètres appris. Par paire, l’écart d’amplitude varie de −20,9 % à +15,8 %. Le résultat tient aussi dans les quatre paires où le témoin commande davantage de PWM. Les douze séquences complètes du témoin se répartissent sur cinq essais. Cette expérience isole le cas de la graine de poids 0 et ne permet pas de généraliser aux autres réseaux.
+
+La répétition de l’évaluation apprise à +1,2° avec le bruit 201 reproduit la trace et les statistiques à l’identique. Passer au bruit 203 modifie la trace à paramètres identiques. Le checkpoint d’entraînement retrouve l’empreinte historique de la graine 0 (préfixe SHA‑256 `9709eed6`), et le CSV Embryon figé sans graine explicite conserve son empreinte de référence.
