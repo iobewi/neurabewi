@@ -128,3 +128,29 @@ fn frozen_learning_preserves_weight_and_balance() {
     assert_eq!(net.synapses()[0].balance(), 0);
     assert!(net.synapses()[0].availability() < ONE);
 }
+
+#[test]
+fn delayed_signed_reward_modulates_both_previous_bias_and_weight_traces() {
+    fn network() -> Network<1, 1, 1> {
+        let edge = Synapse::new(Source::Input(0), 0, 16_384, config());
+        Network::new([neuron()], [edge])
+            .unwrap()
+            .with_bias_learning(4096, 0, 32)
+    }
+    let mut positive = network();
+    let mut negative = network();
+    for net in [&mut positive, &mut negative] {
+        let _ = net.tick(&[16_000], &[0], None);
+        net.modulate(0);
+        assert_eq!(net.biases(), [0]);
+        assert_eq!(net.synapses()[0].weight(), 16_384);
+    }
+    positive.modulate(i16::MAX);
+    negative.modulate(i16::MIN);
+    assert_eq!(positive.biases(), [32]);
+    assert_eq!(negative.biases(), [-32]);
+    assert!(positive.synapses()[0].weight() > 16_384);
+    assert!(negative.synapses()[0].weight() < 16_384);
+    assert_eq!(positive.tick(&[0], &[0], None), [32]);
+    assert_eq!(negative.tick(&[0], &[0], None), [-32]);
+}

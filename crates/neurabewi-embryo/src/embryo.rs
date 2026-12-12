@@ -1,4 +1,6 @@
-//! Host adapter for a first Embryo experiment with frozen weights.
+//! Host adapter for the Embryo controller.
+
+use crate::contact::{Contact, Reward};
 
 use neurabewi_link::{MAX_DUTY_PERCENT, Output, Tick};
 use neural_core::{Network, Neuron, Signal, Source, Synapse, synapse};
@@ -20,14 +22,29 @@ const SYNAPSE: synapse::Config = synapse::Config {
     relaxation_rate: 0,
 };
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Learning {
+    Off,
+    Probe,
+    Enabled,
+}
+
 pub(crate) struct Embryo {
     network: Network<NEURONS, EDGES, INPUTS>,
     noise: Random,
+    learning: Learning,
+    contact: Contact,
+    previous_duty: [i16; 2],
 }
 
 impl Embryo {
-    pub(crate) fn new(seed: u64) -> Self {
+    pub(crate) fn new(seed: u64, learning: Learning) -> Self {
         let mut weights = Random(seed);
+        let mut synapse_config = SYNAPSE;
+        if learning == Learning::Enabled {
+            synapse_config.learning_rate = 64;
+            synapse_config.eligibility_retention = 28_672;
+        }
         let neurons = std::array::from_fn(|i| {
             if i < HIDDEN {
                 Neuron::new(28672, 30000, 2048)
@@ -52,15 +69,30 @@ impl Embryo {
                 let edge = index - input_edges - recurrent_edges;
                 (Source::Neuron(edge % HIDDEN), HIDDEN + edge / HIDDEN, 24576)
             };
-            Synapse::new(source, target, weights.signed(amplitude), SYNAPSE)
+            Synapse::new(source, target, weights.signed(amplitude), synapse_config)
         });
+        let mut network = Network::new(neurons, edges).expect("fixed Embryo topology");
+        if learning == Learning::Enabled {
+            network = network.with_bias_learning(64, 24_576, 1_024);
+        }
         Self {
-            network: Network::new(neurons, edges).expect("fixed Embryo topology"),
+            network,
             noise: Random(seed ^ 0xD1B5_4A32_D192_ED03),
+            learning,
+            contact: Contact::default(),
+            previous_duty: [0; 2],
         }
     }
 
-    pub(crate) fn tick(&mut self, tick: Tick) -> Output {
+    pub(crate) fn tick(&mut self, tick: Tick) -> (Output, Reward) {
+        let reward = if self.learning == Learning::Off {
+            Reward::default()
+        } else {
+            self.contact.observe(tick.measurements, self.previous_duty)
+        };
+        if self.learning == Learning::Enabled {
+            self.network.modulate(reward.modulation());
+        }
         let inputs = encode(tick.measurements);
         let noise = std::array::from_fn(|i| {
             if i < HIDDEN {
@@ -73,13 +105,24 @@ impl Embryo {
         });
         let outputs = self.network.tick(&inputs, &noise, None);
         let readout = [outputs[HIDDEN], outputs[HIDDEN + 1]];
-        Output {
-            id: tick.id,
-            inputs,
-            state: std::array::from_fn(|i| outputs[i]),
-            outputs: readout,
-            duty: readout.map(duty),
-        }
+        self.previous_duty = readout.map(duty);
+        (
+            Output {
+                id: tick.id,
+                inputs,
+                state: std::array::from_fn(|i| outputs[i]),
+                outputs: readout,
+                duty: self.previous_duty,
+            },
+            reward,
+        )
+    }
+
+    pub(crate) fn parameters(&self) -> ([Signal; EDGES], [Signal; NEURONS]) {
+        (
+            self.network.synapses().map(|edge| edge.weight()),
+            self.network.biases(),
+        )
     }
 }
 
