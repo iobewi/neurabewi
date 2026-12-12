@@ -98,3 +98,22 @@ target/release/neurabewi-embryo 0 127.0.0.1:8083 --noise-seed 201 --reflex-evalu
 Le témoin produit moins d’inversions, des pics plus bas et davantage de fenêtres stables dans les dix paires d’essais. Son amplitude moyenne est inférieure de 4,9 % à celle des paramètres appris. Par paire, l’écart d’amplitude varie de −20,9 % à +15,8 %. Le résultat tient aussi dans les quatre paires où le témoin commande davantage de PWM. Les douze séquences complètes du témoin se répartissent sur cinq essais. Cette expérience isole le cas de la graine de poids 0 et ne permet pas de généraliser aux autres réseaux.
 
 La répétition de l’évaluation apprise à +1,2° avec le bruit 201 reproduit la trace et les statistiques à l’identique. Passer au bruit 203 modifie la trace à paramètres identiques. Le checkpoint d’entraînement retrouve l’empreinte historique de la graine 0 (préfixe SHA‑256 `9709eed6`), et le CSV Embryon figé sans graine explicite conserve son empreinte de référence.
+
+## Extension aux graines de poids 42 et 7
+
+Même protocole que pour la graine 0. Entraînement à 0° pendant 6 000 fenêtres, calibrage à 0° avec les bruits 101 et 103, puis évaluation figée de 2 000 fenêtres par essai aux angles −1,2° et +1,2° avec les bruits réservés 201, 203, 205, 207 et 211. Aucun couple parental. Pour ces deux graines, la plage de calibrage est étendue de ×0,50 à ×1,00 par pas de ×0,02. Le plus proche en moyenne au calibrage est [×0,86 pour la graine 42](fixtures/embryo-seed42-gain086.json) (3,24 contre 3,27 % de PWM cumulé) et [×0,64 pour la graine 7](fixtures/embryo-seed7-gain064.json) (3,91 contre 3,99 %). Ces gains sont ensuite gardés pour les dix paires d’évaluation par graine.
+
+| Graine | Paramètres | PWM moyen, somme A+B (%) | Pic observé par essai (mA) | Inversions par essai | Fenêtres stables par essai | Séquences complètes, total |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 42 | Initiaux | 4,21 | 175,0 [147,9–202,6] | 91,8 [78–101] | 111,5 | 4 |
+| 42 | Appris | 3,58 | 167,0 [131,8–189,8] | 103,6 [79–129] | 59,7 | 19 |
+| 42 | Témoin ×0,86 | 3,41 | 159,7 [130,9–178,8] | 54,7 [48–63] | 168,4 | 8 |
+| 7 | Initiaux | 7,51 | 213,2 [189,1–232,2] | 55,0 [40–67] | 62,8 | 8 |
+| 7 | Appris | 4,09 | 160,1 [142,0–188,6] | 83,4 [68–95] | 71,1 | 20 |
+| 7 | Témoin ×0,64 | 3,73 | 149,1 [133,8–159,9] | 12,3 [8–14] | 373,0 | 71 |
+
+Les deux témoins ont moins d’inversions et davantage de fenêtres stables dans chacune des vingt paires. Le pic est inférieur au témoin dans deux paires pour les paramètres appris de la graine 42 et dans trois paires pour ceux de la graine 7. Le résultat sur les séquences dépend de la graine. Les paramètres appris gagnent cinq paires, en perdent une et font égalité dans quatre paires pour la graine 42. Le témoin gagne les dix paires pour la graine 7. Les témoins commandent en moyenne 4,6 % et 8,7 % moins de PWM que les modèles appris, respectivement.
+
+Les gains voisins qui sont juste au-dessus du PWM appris au calibrage ont aussi été évalués. Pour la graine 42, [×0,88](fixtures/embryo-seed42-gain088.json) donne 3,53 % de PWM moyen, 59,1 inversions par essai et 6 séquences complètes au total. Pour la graine 7, [×0,66](fixtures/embryo-seed7-gain066.json) donne 3,93 %, 14,0 inversions et 65 séquences. Ces témoins inversent encore moins dans les vingt paires, dont dix où leur PWM moyen est au moins aussi élevé que celui des paramètres appris. Les résultats sur les séquences gardent le même sens.
+
+Sur l’ensemble des trois graines, l’augmentation des inversions avec les paramètres appris se reproduit à amplitude voisine. L’effet sur les séquences complètes dépend de la graine. L’expérience mesure l’effet des paramètres obtenus avec la récompense et la règle synaptique actuelles. Elle ne permet pas de départager la contribution de ces deux choix.
