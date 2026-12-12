@@ -1,8 +1,9 @@
 //! Routing is deliberately separate from contiguous arithmetic kernels.
 //! Mandatory: no backend-specific arithmetic or per-edge virtual dispatch here.
 use crate::{
-    Error, Neuron, Signal, Source, Synapse,
+    Error, Neuron, ONE, Signal, Source, Synapse,
     math::scalar,
+    scale, signal,
     storage::{Aligned, Neurons, Synapses},
 };
 
@@ -10,6 +11,12 @@ use crate::{
 pub struct Network<const N: usize, const S: usize, const I: usize> {
     neurons: Neurons<N>,
     synapses: Synapses<S>,
+    bias: Aligned<[Signal; N]>,
+    bias_trace: Aligned<[Signal; N]>,
+    bias_residual: Aligned<[i64; N]>,
+    bias_rate: u16,
+    bias_retention: u16,
+    bias_limit: i64,
 }
 
 impl<const N: usize, const S: usize, const I: usize> Network<N, S, I> {
@@ -32,6 +39,12 @@ impl<const N: usize, const S: usize, const I: usize> Network<N, S, I> {
         Ok(Self {
             neurons: Neurons::new(neurons),
             synapses: Synapses::new(synapses),
+            bias: Aligned([0; N]),
+            bias_trace: Aligned([0; N]),
+            bias_residual: Aligned([0; N]),
+            bias_rate: 0,
+            bias_retention: 0,
+            bias_limit: 0,
         })
     }
 
@@ -46,11 +59,56 @@ impl<const N: usize, const S: usize, const I: usize> Network<N, S, I> {
         core::array::from_fn(|i| self.synapses.snapshot(i))
     }
 
+    /// Enable reward-modulated per-neuron biases with Q15 learning and trace rates.
+    /// The absolute bias is bounded by the supplied limit in signal codes.
+    #[must_use]
+    pub fn with_bias_learning(mut self, learning_rate: u16, retention: u16, limit: u16) -> Self {
+        self.bias_rate = learning_rate.min(ONE);
+        self.bias_retention = retention.min(ONE);
+        self.bias_limit = i64::from(limit.min(ONE - 1));
+        self
+    }
+
+    /// Return one learned bias per neuron, in signed Q15 drive codes.
+    #[must_use]
+    pub fn biases(&self) -> [Signal; N] {
+        self.bias.0
+    }
+
+    /// Apply a signed reward to traces from completed ticks before processing
+    /// the next observation. Zero reward leaves weights, biases and balance intact.
+    pub fn modulate(&mut self, reward: Signal) {
+        if reward != 0 {
+            scalar::learn(&mut self.synapses, reward);
+            self.learn_biases(reward);
+        }
+    }
+
+    fn learn_biases(&mut self, reward: Signal) {
+        if self.bias_rate == 0 || reward == 0 {
+            return;
+        }
+        let denom = i64::from(ONE).pow(2);
+        for i in 0..N {
+            let total =
+                i64::from(self.bias_trace.0[i]) * i64::from(reward) * i64::from(self.bias_rate)
+                    + self.bias_residual.0[i];
+            let proposed = i64::from(self.bias.0[i]) + total / denom;
+            let bounded = proposed.clamp(-self.bias_limit, self.bias_limit);
+            self.bias.0[i] = signal(bounded);
+            self.bias_residual.0[i] = if proposed == bounded {
+                total % denom
+            } else {
+                0
+            };
+        }
+    }
+
     /// Advance the network and return the new neuron outputs.
     /// All recurrent edges read the previous tick. `None` freezes learning and balance.
     #[expect(
         clippy::cast_possible_truncation,
-        reason = "clamped drive plus i16 stimulus fits i32"
+        reason = "clamped drive plus two i16 contributions fits i32"
     )]
     pub fn tick(
         &mut self,
@@ -75,15 +133,26 @@ impl<const N: usize, const S: usize, const I: usize> Network<N, S, I> {
             sums[target] = sums[target].saturating_add(i64::from(transmission));
         }
         let drive = Aligned(core::array::from_fn(|i| {
-            (sums[i].clamp(-262_144, 262_144) + i64::from(endogenous[i])) as i32
+            (sums[i].clamp(-262_144, 262_144)
+                + i64::from(endogenous[i])
+                + i64::from(self.bias.0[i])) as i32
         }));
         scalar::advance(&mut self.neurons, &drive.0);
         let post = Aligned(core::array::from_fn(|i| {
             self.neurons.output.0[self.synapses.target.0[i]]
         }));
         scalar::observe(&mut self.synapses, &post.0);
+        if self.bias_rate != 0 {
+            for (trace, output) in self.bias_trace.0.iter_mut().zip(self.neurons.output.0) {
+                *trace = signal(
+                    scale(i64::from(*trace), self.bias_retention)
+                        + scale(i64::from(output), ONE - self.bias_retention),
+                );
+            }
+        }
         if let Some(m) = modulation {
             scalar::learn(&mut self.synapses, m);
+            self.learn_biases(m);
         }
         self.neurons.output.0
     }
