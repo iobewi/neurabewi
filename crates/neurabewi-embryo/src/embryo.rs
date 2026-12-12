@@ -3,6 +3,7 @@
 use crate::{
     contact::{Contact, Reward},
     reflex::Reflex,
+    reward_baseline::RewardBaseline,
 };
 
 use neurabewi_link::{MAX_DUTY_PERCENT, Output, Tick};
@@ -54,6 +55,7 @@ pub(crate) struct Embryo {
     contact: Contact,
     pub(crate) reflex: Reflex,
     previous_duty: [i16; 2],
+    pub(crate) reward_baseline: Option<RewardBaseline>,
 }
 
 impl Embryo {
@@ -102,6 +104,7 @@ impl Embryo {
             contact: Contact::default(),
             reflex: Reflex::default(),
             previous_duty: [0; 2],
+            reward_baseline: None,
         }
     }
 
@@ -115,7 +118,16 @@ impl Embryo {
         self
     }
 
-    pub(crate) fn tick(&mut self, tick: Tick, forced_reward: Option<Signal>) -> (Output, Reward) {
+    pub(crate) fn with_centered_reward(mut self) -> Self {
+        self.reward_baseline = Some(RewardBaseline::default());
+        self
+    }
+
+    pub(crate) fn tick(
+        &mut self,
+        tick: Tick,
+        forced_reward: Option<Signal>,
+    ) -> (Output, Reward, Signal) {
         let reward = match self.learning {
             Learning::Off => Reward::default(),
             Learning::Probe | Learning::Enabled => {
@@ -129,9 +141,14 @@ impl Embryo {
                 ),
             },
         };
+        let applied = forced_reward.unwrap_or_else(|| {
+            let raw = reward.modulation();
+            self.reward_baseline
+                .as_mut()
+                .map_or(raw, |baseline| baseline.center(raw))
+        });
         if self.learning.plastic() {
-            self.network
-                .modulate(forced_reward.unwrap_or_else(|| reward.modulation()));
+            self.network.modulate(applied);
         }
         let inputs = encode(tick.measurements);
         let noise = std::array::from_fn(|i| {
@@ -155,6 +172,7 @@ impl Embryo {
                 duty: self.previous_duty,
             },
             reward,
+            applied,
         )
     }
 

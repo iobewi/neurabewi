@@ -5,6 +5,7 @@ mod checkpoint;
 mod contact;
 mod embryo;
 mod reflex;
+mod reward_baseline;
 mod reward_tape;
 
 use embryo::{Embryo, Learning};
@@ -24,6 +25,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         checkpoint_path,
         expected_ticks,
         delta_credit,
+        center_reward,
         tape_option,
     } = options()?;
     if let Some(path) = checkpoint_path
@@ -43,23 +45,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         if delta_credit {
             controller = controller.with_post_delta_eligibility();
         }
+        if center_reward {
+            controller = controller.with_centered_reward();
+        }
         if let Some(parameters) = saved {
             controller.with_parameters(parameters)
         } else {
             controller
         }
     };
-    let mut stream =
-        TcpStream::connect(local_address(addr.as_deref().unwrap_or(DEFAULT_ADDRESS))?).await?;
-    stream.set_nodelay(true)?;
-    write(
-        &mut stream,
-        &Hello {
-            version: VERSION,
-            seed,
-        },
-    )
-    .await?;
+    let mut stream = connect(seed, addr.as_deref().unwrap_or(DEFAULT_ADDRESS)).await?;
     let mut controller = start();
     let initial = controller.parameters();
     if !learning.reflex() && learning != Learning::Off {
@@ -101,7 +96,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             generation = Some(tick.id.generation);
             ticks = 0;
         }
-        let (output, reward) = controller.tick(tick, tape.reward(ticks)?);
+        let (output, reward, applied) = controller.tick(tick, tape.reward(ticks)?);
         if !learning.reflex() && learning != Learning::Off && reward.modulation() != 0 {
             let (weights, biases) = controller.parameters();
             let (changed_weights, weight_peak) = differences(&initial.0, &weights);
@@ -112,9 +107,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
         write(&mut stream, &output).await?;
-        tape.record(reward.modulation());
+        tape.record(applied);
         ticks += 1;
     }
+}
+
+async fn connect(seed: u64, address: &str) -> std::io::Result<TcpStream> {
+    let mut stream = TcpStream::connect(local_address(address)?).await?;
+    stream.set_nodelay(true)?;
+    write(
+        &mut stream,
+        &Hello {
+            version: VERSION,
+            seed,
+        },
+    )
+    .await?;
+    Ok(stream)
 }
 
 struct Options {
@@ -125,6 +134,7 @@ struct Options {
     checkpoint_path: Option<String>,
     expected_ticks: Option<u64>,
     delta_credit: bool,
+    center_reward: bool,
     tape_option: Option<TapeOption>,
 }
 
@@ -140,12 +150,14 @@ fn options() -> Result<Options, Box<dyn std::error::Error>> {
     let mut checkpoint_path = None;
     let mut expected_ticks = None;
     let mut delta_credit = false;
+    let mut center_reward = false;
     let mut tape_option = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--noise-seed" if noise_seed.is_none() => {
                 noise_seed = Some(args.next().ok_or("missing noise seed")?.parse()?);
             }
+            "--center-reward" if !center_reward => center_reward = true,
             "--credit-delta" if !delta_credit => delta_credit = true,
             "--record-reward" if tape_option.is_none() => {
                 tape_option = Some(TapeOption::Record(args.next().ok_or("missing reward trace path")?));
@@ -167,11 +179,15 @@ fn options() -> Result<Options, Box<dyn std::error::Error>> {
                 checkpoint_path = Some(args.next().ok_or("missing input checkpoint path")?);
             }
             flag if !flag.starts_with('-') && addr.is_none() => addr = Some(arg),
-            _ => return Err("Usage: neurabewi-embryo SEED [ADDRESS] [--noise-seed N] [--learn-contact | --probe-contact | --reflex-train CHECKPOINT WINDOWS [--credit-delta] [--record-reward PATH | --replay-reward PATH] | --reflex-evaluate [--load CHECKPOINT]]".into()),
+            _ => return Err("Usage: neurabewi-embryo SEED [ADDRESS] [--noise-seed N] [--learn-contact | --probe-contact | --reflex-train CHECKPOINT WINDOWS [--credit-delta] [--center-reward] [--record-reward PATH | --replay-reward PATH] | --reflex-evaluate [--load CHECKPOINT]]".into()),
         }
     }
-    if (delta_credit || tape_option.is_some()) && learning != Learning::TrainReflex {
+    if (delta_credit || center_reward || tape_option.is_some()) && learning != Learning::TrainReflex
+    {
         return Err("credit and reward trace options require --reflex-train".into());
+    }
+    if center_reward && matches!(tape_option, Some(TapeOption::Replay(_))) {
+        return Err("replayed values are already final modulation; omit --center-reward".into());
     }
     if let Some(TapeOption::Record(ref path)) = tape_option {
         if checkpoint_path.as_ref() == Some(path) {
@@ -186,6 +202,7 @@ fn options() -> Result<Options, Box<dyn std::error::Error>> {
         checkpoint_path,
         expected_ticks,
         delta_credit,
+        center_reward,
         tape_option,
     })
 }
@@ -210,8 +227,17 @@ fn print_reflex_stats(
     let (changed_weights, weight_peak) = differences(&initial.0, &final_parameters.0);
     let (changed_biases, bias_peak) = differences(&initial.1, &final_parameters.1);
     let noise = noise_seed.map_or_else(String::new, |seed| format!(" noise_seed={seed}"));
+    let reward_sums = controller
+        .reward_baseline
+        .as_ref()
+        .map_or_else(String::new, |baseline| {
+            format!(
+                " raw_reward_sum={} applied_reward_sum={}",
+                baseline.raw_sum, baseline.centered_sum
+            )
+        });
     eprintln!(
-        "steady_windows={} longest_streak={} completed_bouts={} peak_uA={} peak_windows={} reversals={} fresh_windows={} changed_weights={changed_weights} weight_peak={weight_peak} changed_biases={changed_biases} bias_peak={bias_peak}{noise}",
+        "steady_windows={} longest_streak={} completed_bouts={} peak_uA={} peak_windows={} reversals={} fresh_windows={} changed_weights={changed_weights} weight_peak={weight_peak} changed_biases={changed_biases} bias_peak={bias_peak}{noise}{reward_sums}",
         stats.stable_windows,
         stats.longest_stable,
         stats.completed,

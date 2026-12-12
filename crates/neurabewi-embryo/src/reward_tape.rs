@@ -4,6 +4,9 @@ use crate::checkpoint;
 use neural_core::Signal;
 use std::io::{self, ErrorKind};
 
+// Centering can subtract a baseline of the opposite sign.
+const MAX_MODULATION: u16 = 16_384;
+
 pub(crate) enum TapeOption {
     Record(String),
     Replay(String),
@@ -29,7 +32,7 @@ impl Tape {
             Some(TapeOption::Replay(path)) => {
                 let rewards: Vec<Signal> = serde_json::from_slice(&std::fs::read(path)?)?;
                 if u64::try_from(rewards.len()).ok() != windows
-                    || rewards.iter().any(|r| r.unsigned_abs() > 8_192)
+                    || rewards.iter().any(|r| r.unsigned_abs() > MAX_MODULATION)
                 {
                     return Err(io::Error::new(
                         ErrorKind::InvalidData,
