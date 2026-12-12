@@ -46,11 +46,21 @@ impl Learning {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ActionLearning {
+    Level,
+    Perturbation,
+}
+
+const ACTION_NOISE_SALT: u64 = 0xA076_1D64_78BD_642F;
+
 pub(crate) type Parameters = ([Signal; EDGES], [Signal; NEURONS]);
 
 pub(crate) struct Embryo {
     network: Network<NEURONS, EDGES, INPUTS>,
     noise: Random,
+    action_noise: Option<Random>,
+    pub(crate) effective_action_windows: Option<u64>,
     learning: Learning,
     contact: Contact,
     pub(crate) reflex: Reflex,
@@ -100,12 +110,22 @@ impl Embryo {
         Self {
             network,
             noise: Random(noise_seed.unwrap_or(seed ^ NOISE_SALT)),
+            action_noise: None,
+            effective_action_windows: None,
             learning,
             contact: Contact::default(),
             reflex: Reflex::default(),
             previous_duty: [0; 2],
             reward_baseline: None,
         }
+    }
+
+    pub(crate) fn with_action_noise(mut self, learning: Option<ActionLearning>) -> Self {
+        self.action_noise = learning.map(|_| Random(self.noise.0 ^ ACTION_NOISE_SALT));
+        self.effective_action_windows = learning
+            .filter(|&mode| mode == ActionLearning::Perturbation)
+            .map(|_| 0);
+        self
     }
 
     pub(crate) fn with_parameters(mut self, parameters: Parameters) -> Self {
@@ -157,10 +177,25 @@ impl Embryo {
                 // Inject a nonzero stimulus even when the draw lands on zero.
                 if x == 0 { 1 } else { x }
             } else {
-                0
+                self.action_noise
+                    .as_mut()
+                    .map_or(0, |rng| rng.signed(TONIC_NOISE))
             }
         });
-        let outputs = self.network.tick(&inputs, &noise, None);
+        let outputs = if let Some(windows) = &mut self.effective_action_windows {
+            let mut action_changed = false;
+            let outputs =
+                self.network
+                    .tick_with_perturbation_credit(&inputs, &noise, |i, base, actual| {
+                        let credit = perturbation_credit(i, base, actual);
+                        action_changed |= i >= HIDDEN && credit != 0;
+                        credit
+                    });
+            *windows += u64::from(action_changed);
+            outputs
+        } else {
+            self.network.tick(&inputs, &noise, None)
+        };
         let readout = [outputs[HIDDEN], outputs[HIDDEN + 1]];
         self.previous_duty = readout.map(duty);
         (
@@ -209,6 +244,15 @@ fn duty(value: Signal) -> i16 {
     i16::try_from(magnitude * i32::from(value.signum())).unwrap()
 }
 
+fn perturbation_credit(neuron: usize, base: Signal, actual: Signal) -> Signal {
+    if neuron < HIDDEN {
+        actual.saturating_sub(base)
+    } else {
+        // The duty difference is in -50..=50. 512 codes represent one percent.
+        (duty(actual) - duty(base)) * 512
+    }
+}
+
 /// `SplitMix64`. Integer wrapping keeps sequences independent of the host.
 struct Random(u64);
 
@@ -254,6 +298,15 @@ mod tests {
         let encoded = encode([Some(i32::MIN), Some(0), Some(i32::MAX), None, None, None]);
         assert_eq!(&encoded[..CHANNELS], &[i16::MIN, 0, i16::MAX, 0, 0, 0]);
         assert_eq!(&encoded[CHANNELS..], &[4096, 4096, 4096, 0, 0, 0]);
+    }
+
+    #[test]
+    fn action_credit_respects_pwm_quantization_and_saturation() {
+        assert_eq!(perturbation_credit(HIDDEN, 0, 256), 0);
+        assert_eq!(perturbation_credit(HIDDEN, 500, 700), 512);
+        assert_eq!(perturbation_credit(HIDDEN, -500, -700), -512);
+        assert_eq!(perturbation_credit(HIDDEN, 20_000, i16::MAX), 0);
+        assert_eq!(perturbation_credit(0, -500, 300), 800);
     }
 
     #[test]

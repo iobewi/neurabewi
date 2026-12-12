@@ -8,7 +8,7 @@ mod reflex;
 mod reward_baseline;
 mod reward_tape;
 
-use embryo::{Embryo, Learning};
+use embryo::{ActionLearning, Embryo, Learning};
 use reward_tape::{Tape, TapeOption};
 
 use neurabewi_link::{DEFAULT_ADDRESS, Hello, Tick, VERSION, local_address, read, write};
@@ -25,6 +25,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         checkpoint_path,
         expected_ticks,
         delta_credit,
+        action_learning,
         center_reward,
         tape_option,
     } = options()?;
@@ -41,7 +42,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|path| checkpoint::load(path, seed))
         .transpose()?;
     let start = || {
-        let mut controller = Embryo::new(seed, noise_seed, learning);
+        let mut controller =
+            Embryo::new(seed, noise_seed, learning).with_action_noise(action_learning);
         if delta_credit {
             controller = controller.with_post_delta_eligibility();
         }
@@ -134,6 +136,7 @@ struct Options {
     checkpoint_path: Option<String>,
     expected_ticks: Option<u64>,
     delta_credit: bool,
+    action_learning: Option<ActionLearning>,
     center_reward: bool,
     tape_option: Option<TapeOption>,
 }
@@ -150,6 +153,7 @@ fn options() -> Result<Options, Box<dyn std::error::Error>> {
     let mut checkpoint_path = None;
     let mut expected_ticks = None;
     let mut delta_credit = false;
+    let mut action_learning = None;
     let mut center_reward = false;
     let mut tape_option = None;
     while let Some(arg) = args.next() {
@@ -158,6 +162,8 @@ fn options() -> Result<Options, Box<dyn std::error::Error>> {
                 noise_seed = Some(args.next().ok_or("missing noise seed")?.parse()?);
             }
             "--center-reward" if !center_reward => center_reward = true,
+            "--action-noise" if action_learning.is_none() => action_learning = Some(ActionLearning::Level),
+            "--credit-noise" if action_learning.is_none() => action_learning = Some(ActionLearning::Perturbation),
             "--credit-delta" if !delta_credit => delta_credit = true,
             "--record-reward" if tape_option.is_none() => {
                 tape_option = Some(TapeOption::Record(args.next().ok_or("missing reward trace path")?));
@@ -179,12 +185,18 @@ fn options() -> Result<Options, Box<dyn std::error::Error>> {
                 checkpoint_path = Some(args.next().ok_or("missing input checkpoint path")?);
             }
             flag if !flag.starts_with('-') && addr.is_none() => addr = Some(arg),
-            _ => return Err("Usage: neurabewi-embryo SEED [ADDRESS] [--noise-seed N] [--learn-contact | --probe-contact | --reflex-train CHECKPOINT WINDOWS [--credit-delta] [--center-reward] [--record-reward PATH | --replay-reward PATH] | --reflex-evaluate [--load CHECKPOINT]]".into()),
+            _ => return Err("Usage: neurabewi-embryo SEED [ADDRESS] [--noise-seed N] [--learn-contact | --probe-contact | --reflex-train CHECKPOINT WINDOWS [--credit-delta | --action-noise | --credit-noise] [--center-reward] [--record-reward PATH | --replay-reward PATH] | --reflex-evaluate [--load CHECKPOINT]]".into()),
         }
     }
-    if (delta_credit || center_reward || tape_option.is_some()) && learning != Learning::TrainReflex
+    if (delta_credit || action_learning.is_some() || center_reward || tape_option.is_some())
+        && learning != Learning::TrainReflex
     {
         return Err("credit and reward trace options require --reflex-train".into());
+    }
+    if delta_credit && action_learning.is_some() {
+        return Err(
+            "--credit-delta cannot be combined with --action-noise or --credit-noise".into(),
+        );
     }
     if center_reward && matches!(tape_option, Some(TapeOption::Replay(_))) {
         return Err("replayed values are already final modulation; omit --center-reward".into());
@@ -202,6 +214,7 @@ fn options() -> Result<Options, Box<dyn std::error::Error>> {
         checkpoint_path,
         expected_ticks,
         delta_credit,
+        action_learning,
         center_reward,
         tape_option,
     })
@@ -236,8 +249,13 @@ fn print_reflex_stats(
                 baseline.raw_sum, baseline.centered_sum
             )
         });
+    let action_credit = controller
+        .effective_action_windows
+        .map_or_else(String::new, |count| {
+            format!(" effective_action_windows={count}")
+        });
     eprintln!(
-        "steady_windows={} longest_streak={} completed_bouts={} peak_uA={} peak_windows={} reversals={} fresh_windows={} changed_weights={changed_weights} weight_peak={weight_peak} changed_biases={changed_biases} bias_peak={bias_peak}{noise}{reward_sums}",
+        "steady_windows={} longest_streak={} completed_bouts={} peak_uA={} peak_windows={} reversals={} fresh_windows={} changed_weights={changed_weights} weight_peak={weight_peak} changed_biases={changed_biases} bias_peak={bias_peak}{noise}{reward_sums}{action_credit}",
         stats.stable_windows,
         stats.longest_stable,
         stats.completed,

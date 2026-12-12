@@ -199,3 +199,51 @@ fn post_delta_trace_ignores_unchanged_response_at_zero_retention() {
     assert_eq!(delta.tick(&[16_000], &[4_000], None), [4_000]);
     assert_eq!(delta.synapses()[0].eligibility(), -1953);
 }
+
+#[test]
+fn exploration_credits_only_the_effective_output_difference() {
+    let edge = Synapse::new(
+        Source::Input(0),
+        0,
+        0,
+        Config {
+            eligibility_retention: 0,
+            ..config()
+        },
+    );
+    let mut net = Network::new([neuron()], [edge])
+        .unwrap()
+        .with_bias_learning(4096, 0, 1024);
+    let difference = |i, base: i16, actual: i16| {
+        assert_eq!(i, 0);
+        actual.saturating_sub(base)
+    };
+    assert_eq!(
+        net.tick_with_perturbation_credit(&[16_000], &[-4096], difference),
+        [-4096]
+    );
+    assert_eq!(net.synapses()[0].eligibility(), -2000);
+    net.modulate(i16::MAX);
+    assert!(net.synapses()[0].weight() < 0);
+    assert!(net.biases()[0] < 0);
+
+    let edge = Synapse::new(
+        Source::Input(0),
+        0,
+        i16::MAX,
+        Config {
+            eligibility_retention: 0,
+            ..config()
+        },
+    );
+    let mut saturated = Network::new([neuron()], [edge; 2])
+        .unwrap()
+        .with_bias_learning(4096, 0, 1024);
+    assert_eq!(
+        saturated.tick_with_perturbation_credit(&[i16::MAX], &[4096], difference),
+        [i16::MAX]
+    );
+    assert_eq!(saturated.synapses().map(|s| s.eligibility()), [0; 2]);
+    saturated.modulate(i16::MAX);
+    assert_eq!(saturated.biases(), [0]);
+}
