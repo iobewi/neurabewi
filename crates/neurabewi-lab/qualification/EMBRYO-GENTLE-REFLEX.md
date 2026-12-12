@@ -117,3 +117,5 @@ Les deux témoins ont moins d’inversions et davantage de fenêtres stables dan
 Les gains voisins qui sont juste au-dessus du PWM appris au calibrage ont aussi été évalués. Pour la graine 42, [×0,88](fixtures/embryo-seed42-gain088.json) donne 3,53 % de PWM moyen, 59,1 inversions par essai et 6 séquences complètes au total. Pour la graine 7, [×0,66](fixtures/embryo-seed7-gain066.json) donne 3,93 %, 14,0 inversions et 65 séquences. Ces témoins inversent encore moins dans les vingt paires, dont dix où leur PWM moyen est au moins aussi élevé que celui des paramètres appris. Les résultats sur les séquences gardent le même sens.
 
 Sur l’ensemble des trois graines, l’augmentation des inversions avec les paramètres appris se reproduit à amplitude voisine. L’effet sur les séquences complètes dépend de la graine. L’expérience mesure l’effet des paramètres obtenus avec la récompense et la règle synaptique actuelles. Elle ne permet pas de départager la contribution de ces deux choix.
+
+L’[essai de deux traces synaptiques et d’une récompense décalée](EMBRYO-CREDIT-COMPARISON.md) prolonge ce protocole avec les mêmes témoins.

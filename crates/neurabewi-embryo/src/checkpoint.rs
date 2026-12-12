@@ -36,7 +36,21 @@ pub(crate) fn save(path: &str, seed: u64, parameters: Parameters) -> io::Result<
         weights: parameters.0.to_vec(),
         biases: parameters.1.to_vec(),
     };
-    let bytes = serde_json::to_vec(&checkpoint)?;
+    write_new_json(path, &checkpoint)
+}
+
+pub(crate) fn require_new_path(path: &str, description: &str) -> io::Result<()> {
+    if std::path::Path::new(path).try_exists()? {
+        return Err(io::Error::new(
+            ErrorKind::AlreadyExists,
+            format!("{description} already exists: {path}"),
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn write_new_json(path: &str, value: &impl Serialize) -> io::Result<()> {
+    let bytes = serde_json::to_vec(value)?;
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)

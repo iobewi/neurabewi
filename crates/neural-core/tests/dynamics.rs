@@ -173,3 +173,29 @@ fn restored_bias_and_weight_affect_inference_with_zero_learning_rates() {
     assert_eq!(frozen.synapses()[0].weight(), 16_384);
     assert_eq!(frozen.biases(), [256]);
 }
+
+#[test]
+fn post_delta_trace_ignores_unchanged_response_at_zero_retention() {
+    let edge = Synapse::new(
+        Source::Input(0),
+        0,
+        0,
+        Config {
+            eligibility_retention: 0,
+            ..config()
+        },
+    );
+    let mut level = Network::<1, 1, 1>::new([neuron()], [edge]).unwrap();
+    let mut delta = Network::<1, 1, 1>::new([neuron()], [edge])
+        .unwrap()
+        .with_post_delta_eligibility();
+    for net in [&mut level, &mut delta] {
+        assert_eq!(net.tick(&[16_000], &[8_000], None), [8_000]);
+        assert_eq!(net.synapses()[0].eligibility(), 3906);
+        assert_eq!(net.tick(&[16_000], &[8_000], None), [8_000]);
+    }
+    assert_eq!(level.synapses()[0].eligibility(), 3906);
+    assert_eq!(delta.synapses()[0].eligibility(), 0);
+    assert_eq!(delta.tick(&[16_000], &[4_000], None), [4_000]);
+    assert_eq!(delta.synapses()[0].eligibility(), -1953);
+}

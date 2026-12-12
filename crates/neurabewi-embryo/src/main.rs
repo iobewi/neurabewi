@@ -5,8 +5,10 @@ mod checkpoint;
 mod contact;
 mod embryo;
 mod reflex;
+mod reward_tape;
 
 use embryo::{Embryo, Learning};
+use reward_tape::{Tape, TapeOption};
 
 use neurabewi_link::{DEFAULT_ADDRESS, Hello, Tick, VERSION, local_address, read, write};
 use std::io::ErrorKind;
@@ -21,26 +23,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         learning,
         checkpoint_path,
         expected_ticks,
+        delta_credit,
+        tape_option,
     } = options()?;
     if let Some(path) = checkpoint_path
         .as_deref()
         .filter(|_| learning == Learning::TrainReflex)
     {
-        if std::path::Path::new(path).try_exists()? {
-            return Err(std::io::Error::new(
-                ErrorKind::AlreadyExists,
-                format!("checkpoint already exists: {path}"),
-            )
-            .into());
-        }
+        checkpoint::require_new_path(path, "checkpoint")?;
     }
+    let mut tape = Tape::open(tape_option, expected_ticks)?;
     let saved = checkpoint_path
         .as_deref()
         .filter(|_| learning == Learning::EvaluateReflex)
         .map(|path| checkpoint::load(path, seed))
         .transpose()?;
     let start = || {
-        let controller = Embryo::new(seed, noise_seed, learning);
+        let mut controller = Embryo::new(seed, noise_seed, learning);
+        if delta_credit {
+            controller = controller.with_post_delta_eligibility();
+        }
         if let Some(parameters) = saved {
             controller.with_parameters(parameters)
         } else {
@@ -84,6 +86,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         if let Some(path) = checkpoint_path {
                             checkpoint::save(&path, seed, final_parameters)?;
                         }
+                        tape.finish()?;
                     }
                 }
                 return Ok(());
@@ -91,11 +94,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             Err(error) => return Err(error.into()),
         };
         if generation != Some(tick.id.generation) {
+            if generation.is_some() && !matches!(tape, Tape::Off) {
+                return Err("reward replay and recording require a single generation".into());
+            }
             controller = start();
             generation = Some(tick.id.generation);
             ticks = 0;
         }
-        let (output, reward) = controller.tick(tick);
+        let (output, reward) = controller.tick(tick, tape.reward(ticks)?);
         if !learning.reflex() && learning != Learning::Off && reward.modulation() != 0 {
             let (weights, biases) = controller.parameters();
             let (changed_weights, weight_peak) = differences(&initial.0, &weights);
@@ -106,6 +112,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
         write(&mut stream, &output).await?;
+        tape.record(reward.modulation());
         ticks += 1;
     }
 }
@@ -117,6 +124,8 @@ struct Options {
     learning: Learning,
     checkpoint_path: Option<String>,
     expected_ticks: Option<u64>,
+    delta_credit: bool,
+    tape_option: Option<TapeOption>,
 }
 
 fn options() -> Result<Options, Box<dyn std::error::Error>> {
@@ -130,10 +139,19 @@ fn options() -> Result<Options, Box<dyn std::error::Error>> {
     let mut learning = Learning::Off;
     let mut checkpoint_path = None;
     let mut expected_ticks = None;
+    let mut delta_credit = false;
+    let mut tape_option = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--noise-seed" if noise_seed.is_none() => {
                 noise_seed = Some(args.next().ok_or("missing noise seed")?.parse()?);
+            }
+            "--credit-delta" if !delta_credit => delta_credit = true,
+            "--record-reward" if tape_option.is_none() => {
+                tape_option = Some(TapeOption::Record(args.next().ok_or("missing reward trace path")?));
+            }
+            "--replay-reward" if tape_option.is_none() => {
+                tape_option = Some(TapeOption::Replay(args.next().ok_or("missing reward trace path")?));
             }
             "--learn-contact" if learning == Learning::Off => learning = Learning::Enabled,
             "--probe-contact" if learning == Learning::Off => learning = Learning::Probe,
@@ -149,7 +167,15 @@ fn options() -> Result<Options, Box<dyn std::error::Error>> {
                 checkpoint_path = Some(args.next().ok_or("missing input checkpoint path")?);
             }
             flag if !flag.starts_with('-') && addr.is_none() => addr = Some(arg),
-            _ => return Err("Usage: neurabewi-embryo SEED [ADDRESS] [--noise-seed N] [--learn-contact | --probe-contact | --reflex-train CHECKPOINT WINDOWS | --reflex-evaluate [--load CHECKPOINT]]".into()),
+            _ => return Err("Usage: neurabewi-embryo SEED [ADDRESS] [--noise-seed N] [--learn-contact | --probe-contact | --reflex-train CHECKPOINT WINDOWS [--credit-delta] [--record-reward PATH | --replay-reward PATH] | --reflex-evaluate [--load CHECKPOINT]]".into()),
+        }
+    }
+    if (delta_credit || tape_option.is_some()) && learning != Learning::TrainReflex {
+        return Err("credit and reward trace options require --reflex-train".into());
+    }
+    if let Some(TapeOption::Record(ref path)) = tape_option {
+        if checkpoint_path.as_ref() == Some(path) {
+            return Err("the checkpoint and reward trace require distinct paths".into());
         }
     }
     Ok(Options {
@@ -159,6 +185,8 @@ fn options() -> Result<Options, Box<dyn std::error::Error>> {
         learning,
         checkpoint_path,
         expected_ticks,
+        delta_credit,
+        tape_option,
     })
 }
 

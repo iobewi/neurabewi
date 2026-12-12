@@ -110,7 +110,12 @@ impl Embryo {
         self
     }
 
-    pub(crate) fn tick(&mut self, tick: Tick) -> (Output, Reward) {
+    pub(crate) fn with_post_delta_eligibility(mut self) -> Self {
+        self.network = self.network.with_post_delta_eligibility();
+        self
+    }
+
+    pub(crate) fn tick(&mut self, tick: Tick, forced_reward: Option<Signal>) -> (Output, Reward) {
         let reward = match self.learning {
             Learning::Off => Reward::default(),
             Learning::Probe | Learning::Enabled => {
@@ -125,7 +130,8 @@ impl Embryo {
             },
         };
         if self.learning.plastic() {
-            self.network.modulate(reward.modulation());
+            self.network
+                .modulate(forced_reward.unwrap_or_else(|| reward.modulation()));
         }
         let inputs = encode(tick.measurements);
         let noise = std::array::from_fn(|i| {

@@ -17,6 +17,7 @@ pub struct Network<const N: usize, const S: usize, const I: usize> {
     bias_rate: u16,
     bias_retention: u16,
     bias_limit: i64,
+    post_delta_eligibility: bool,
 }
 
 impl<const N: usize, const S: usize, const I: usize> Network<N, S, I> {
@@ -45,6 +46,7 @@ impl<const N: usize, const S: usize, const I: usize> Network<N, S, I> {
             bias_rate: 0,
             bias_retention: 0,
             bias_limit: 0,
+            post_delta_eligibility: false,
         })
     }
 
@@ -57,6 +59,15 @@ impl<const N: usize, const S: usize, const I: usize> Network<N, S, I> {
     #[must_use]
     pub fn synapses(&self) -> [Synapse; S] {
         core::array::from_fn(|i| self.synapses.snapshot(i))
+    }
+
+    /// Trace the correlation with the change in the target output, instead of
+    /// its level. The signed difference saturates to the signal range.
+    /// The rule affects synaptic eligibility only.
+    #[must_use]
+    pub fn with_post_delta_eligibility(mut self) -> Self {
+        self.post_delta_eligibility = true;
+        self
     }
 
     /// Install weights and biases on a newly constructed network.
@@ -147,9 +158,14 @@ impl<const N: usize, const S: usize, const I: usize> Network<N, S, I> {
                 + i64::from(endogenous[i])
                 + i64::from(self.bias.0[i])) as i32
         }));
+        let before = self.post_delta_eligibility.then_some(self.neurons.output.0);
         scalar::advance(&mut self.neurons, &drive.0);
         let post = Aligned(core::array::from_fn(|i| {
-            self.neurons.output.0[self.synapses.target.0[i]]
+            let target = self.synapses.target.0[i];
+            let after = self.neurons.output.0[target];
+            before
+                .as_ref()
+                .map_or(after, |old| after.saturating_sub(old[target]))
         }));
         scalar::observe(&mut self.synapses, &post.0);
         if self.bias_rate != 0 {
