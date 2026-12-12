@@ -12,13 +12,21 @@ const QUIET_TICKS: u8 = 3;
 const RETURN_TICKS: u8 = 24;
 
 #[derive(Default)]
+enum Bout {
+    #[default]
+    Seeking,
+    Returning(u8),
+    WaitingForRest,
+}
+
+#[derive(Default)]
 pub(crate) struct Reflex {
     previous: [Option<i32>; 2],
     last_direction: [i16; 2],
     phase_quiet: [u8; 2],
     stable: u8,
     quiet: u8,
-    return_after: Option<u8>,
+    bout: Bout,
     pub(crate) stats: Stats,
 }
 
@@ -97,27 +105,31 @@ impl Reflex {
         } else {
             0
         };
-        if let Some(wait) = &mut self.return_after {
+        if let Bout::Returning(wait) = &mut self.bout {
             *wait = wait.saturating_add(1);
         }
         if excessive || reversals != 0 {
-            self.return_after = Some(RETURN_TICKS);
+            self.bout = Bout::WaitingForRest;
             return if excessive { -8_192 } else { -4_096 };
         }
-        if self.quiet == QUIET_TICKS
-            && self
-                .return_after
-                .take()
-                .is_some_and(|wait| wait < RETURN_TICKS)
-        {
-            self.stats.completed += 1;
-            return 8_192;
+        if self.quiet == QUIET_TICKS {
+            return match core::mem::take(&mut self.bout) {
+                Bout::Returning(wait) if wait <= RETURN_TICKS => {
+                    self.stats.completed += 1;
+                    8_192
+                }
+                // A missing measurement at the deadline may have deferred
+                // the penalty until this fresh, but late, return.
+                Bout::Returning(_) => -4_096,
+                _ => 0,
+            };
         }
-        if self.return_after == Some(RETURN_TICKS) && fresh {
+        if matches!(self.bout, Bout::Returning(wait) if wait >= RETURN_TICKS) && fresh {
+            self.bout = Bout::WaitingForRest;
             return -4_096;
         }
-        if self.stable == STABLE_TICKS && self.return_after.is_none() {
-            self.return_after = Some(0);
+        if self.stable == STABLE_TICKS && matches!(self.bout, Bout::Seeking) {
+            self.bout = Bout::Returning(0);
             return 4_096;
         }
         0
@@ -153,6 +165,37 @@ mod tests {
         }
         assert_eq!(reflex.observe([Some(160_000), None], [3, 0]), -8192);
         assert_eq!(reflex.observe([Some(-35_000), Some(0)], [-3, 0]), -4096);
+        assert_eq!(reflex.stats.completed, 0);
+    }
+
+    #[test]
+    fn third_quiet_window_on_deadline_counts_as_a_return() {
+        let mut reflex = Reflex::default();
+        for window in 0..=(RETURN_TICKS + STABLE_TICKS - QUIET_TICKS) {
+            let reward = reflex.observe([Some(35_000), Some(0)], [3, 0]);
+            assert_eq!(reward, if window == STABLE_TICKS { 4096 } else { 0 });
+        }
+        for window in 1..=QUIET_TICKS {
+            let reward = reflex.observe([Some(0); 2], [0; 2]);
+            assert_eq!(reward, if window == QUIET_TICKS { 8192 } else { 0 });
+        }
+        assert_eq!(reflex.stats.completed, 1);
+    }
+
+    #[test]
+    fn missing_measurements_defer_overdue_penalty_once() {
+        let mut reflex = Reflex::default();
+        for window in 0..(RETURN_TICKS + STABLE_TICKS) {
+            let reward = reflex.observe([Some(35_000), Some(0)], [3, 0]);
+            assert_eq!(reward, if window == STABLE_TICKS { 4096 } else { 0 });
+        }
+        for _ in 0..2 {
+            assert_eq!(reflex.observe([None, Some(0)], [3, 0]), 0);
+        }
+        assert_eq!(reflex.observe([Some(35_000), Some(0)], [3, 0]), -4096);
+        for _ in 0..5 {
+            assert_eq!(reflex.observe([Some(0); 2], [0; 2]), 0);
+        }
         assert_eq!(reflex.stats.completed, 0);
     }
 }

@@ -21,6 +21,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         checkpoint_path,
         expected_ticks,
     } = options()?;
+    if let Some(path) = checkpoint_path
+        .as_deref()
+        .filter(|_| learning == Learning::TrainReflex)
+    {
+        if std::path::Path::new(path).try_exists()? {
+            return Err(std::io::Error::new(
+                ErrorKind::AlreadyExists,
+                format!("checkpoint already exists: {path}"),
+            )
+            .into());
+        }
+    }
     let saved = checkpoint_path
         .as_deref()
         .filter(|_| learning == Learning::EvaluateReflex)
