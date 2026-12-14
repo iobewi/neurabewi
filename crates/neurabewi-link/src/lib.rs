@@ -37,8 +37,69 @@ pub struct TickId {
     pub cycle: u64,
 }
 
+/// Quality of a published sample at the snapshot time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Quality {
+    /// Valid and within the configured maximum age.
+    Fresh,
+    /// Valid but older than the configured maximum age.
+    Stale,
+    /// Failed, clipped or outside the configured validity limits.
+    Invalid,
+}
+
+/// Published SAR acquisition in native codes, with its original metadata.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reading {
+    /// Per-channel acquisition sequence.
+    pub sequence: u32,
+    /// Start of the acquisition in virtual nanoseconds.
+    pub t_start: u64,
+    /// End of conversion in virtual nanoseconds.
+    pub t_ready: u64,
+    /// Publication time in virtual nanoseconds.
+    pub t_available: u64,
+    /// Code, retained even on clipping, or absent on acquisition failure.
+    pub raw: Option<u16>,
+    /// Clipping observed by the acquisition chain.
+    pub saturated: bool,
+    /// Quality evaluated at the snapshot time.
+    pub quality: Quality,
+}
+
+impl Reading {
+    /// Return the code only if it is valid, fresh and already published.
+    #[must_use]
+    pub fn fresh_code(self, now: u64) -> Option<u16> {
+        if self.quality == Quality::Fresh
+            && !self.saturated
+            && self.t_start <= self.t_ready
+            && self.t_ready <= self.t_available
+            && self.t_available <= now
+        {
+            self.raw
+        } else {
+            None
+        }
+    }
+}
+
+/// Four operational SAR channels. An absent reading has no published acquisition.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Measurements {
+    /// INA240 A and B in that order.
+    pub current: [Option<Reading>; 2],
+    /// VM divider.
+    pub bus: Option<Reading>,
+    /// NTC divider.
+    pub temperature: Option<Reading>,
+}
+
 /// Child-facing publication used by the controller.
-#[derive(Clone, Copy, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Tick {
     /// Identifier echoed by the reply.
@@ -47,10 +108,8 @@ pub struct Tick {
     pub now: u64,
     /// SAR resolution, shared by the four operational channels.
     pub adc_bits: u8,
-    /// Raw SAR codes: current A/B, two reserved slots, bus and thermistor.
-    /// Reserved ADS slots are always `None` in operation.
-    /// Absent, invalid or stale values are represented by `None`.
-    pub measurements: [Option<u16>; 6],
+    /// Raw SAR acquisitions. ADS1115 and AS5600 data are outside this contract.
+    pub measurements: Measurements,
 }
 
 /// Controller reply with duties and diagnostic data.
@@ -122,4 +181,93 @@ pub async fn write<T: Serialize>(
     let mut frame = Vec::from(size.to_be_bytes());
     frame.extend_from_slice(&body);
     stream.write_all(&frame).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    const READING: Reading = Reading {
+        sequence: 17,
+        t_start: 10,
+        t_ready: 20,
+        t_available: 30,
+        raw: Some(2048),
+        saturated: false,
+        quality: Quality::Fresh,
+    };
+
+    #[test]
+    fn v2_round_trip_keeps_codes_and_metadata_and_excludes_reserved_sensors() {
+        let tick = Tick {
+            id: TickId {
+                generation: 1,
+                cycle: 19,
+            },
+            now: 50,
+            adc_bits: 12,
+            measurements: Measurements {
+                current: [Some(READING), None],
+                bus: None,
+                temperature: Some(Reading {
+                    quality: Quality::Invalid,
+                    raw: None,
+                    ..READING
+                }),
+            },
+        };
+        let json = serde_json::to_value(tick).unwrap();
+        assert_eq!(serde_json::from_value::<Tick>(json.clone()).unwrap(), tick);
+        for reserved in ["voltage", "angle", "ads1115", "as5600"] {
+            let mut forged = json.clone();
+            forged["measurements"][reserved] = json!(17);
+            assert!(serde_json::from_value::<Tick>(forged).is_err());
+        }
+
+        let v1 = json!({
+            "id": { "generation": 1, "cycle": 19 },
+            "now": 50,
+            "measurements": [1000, -1000, 2000, null, 4_100_000, 2500]
+        });
+        assert!(serde_json::from_value::<Tick>(v1.clone()).is_err());
+        // A resolution field cannot turn the historical physical array into a v2 tick.
+        let mut v1_with_adc_bits = v1;
+        v1_with_adc_bits["adc_bits"] = json!(12);
+        assert!(serde_json::from_value::<Tick>(v1_with_adc_bits).is_err());
+    }
+
+    #[test]
+    fn only_a_fresh_available_unsaturated_code_reaches_the_encoder() {
+        assert_eq!(READING.fresh_code(30), Some(2048));
+        assert_eq!(READING.fresh_code(29), None);
+        for reading in [
+            Reading {
+                quality: Quality::Stale,
+                ..READING
+            },
+            Reading {
+                quality: Quality::Invalid,
+                ..READING
+            },
+            Reading {
+                raw: None,
+                ..READING
+            },
+            Reading {
+                saturated: true,
+                ..READING
+            },
+            Reading {
+                t_start: 21,
+                ..READING
+            },
+            Reading {
+                t_available: 19,
+                ..READING
+            },
+        ] {
+            assert_eq!(reading.fresh_code(50), None);
+        }
+    }
 }

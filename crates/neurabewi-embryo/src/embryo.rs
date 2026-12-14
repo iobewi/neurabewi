@@ -61,7 +61,15 @@ impl Embryo {
     }
 
     pub(crate) fn tick(&mut self, tick: Tick) -> Output {
-        let inputs = encode(tick.measurements, tick.adc_bits);
+        let code = |reading: Option<neurabewi_link::Reading>| {
+            reading.and_then(|sample| sample.fresh_code(tick.now))
+        };
+        let measures = tick.measurements;
+        let [a, b] = measures.current.map(code);
+        let inputs = encode(
+            [a, b, code(measures.bus), code(measures.temperature)],
+            tick.adc_bits,
+        );
         let noise = std::array::from_fn(|i| {
             if i < HIDDEN {
                 let x = self.noise.signed(TONIC_NOISE);
@@ -83,29 +91,21 @@ impl Embryo {
     }
 }
 
-fn encode(channels: [Option<u16>; CHANNELS], adc_bits: u8) -> [Signal; INPUTS] {
+fn encode(channels: [Option<u16>; 4], adc_bits: u8) -> [Signal; INPUTS] {
+    let mut inputs = [0; INPUTS];
     if !(1..=16).contains(&adc_bits) {
-        return [0; INPUTS];
+        return inputs;
     }
     let max = (1_u32 << adc_bits) - 1;
-    let channels = channels.map(|sample| sample.filter(|&raw| u32::from(raw) <= max));
-    std::array::from_fn(|i| {
-        if matches!(i % CHANNELS, 2 | 3) {
-            return 0;
+    // Keep the original value and availability indices. ADS inputs stay at zero.
+    for (slot, sample) in [0, 1, 4, 5].into_iter().zip(channels) {
+        if let Some(raw) = sample.filter(|&raw| u32::from(raw) <= max) {
+            let code = u32::from(raw) * u32::from(u16::MAX) / max;
+            inputs[slot] = i16::try_from(i32::try_from(code).unwrap() - 32768).unwrap();
+            inputs[CHANNELS + slot] = 4096;
         }
-        if i >= CHANNELS {
-            return if channels[i - CHANNELS].is_some() {
-                4096
-            } else {
-                0
-            };
-        }
-        channels[i].map_or(0, |value| {
-            // Scale the ADC code to Q15 without physical calibration.
-            let code = u32::from(value) * 65535 / max;
-            i16::try_from(i32::try_from(code).unwrap() - 32768).unwrap()
-        })
-    })
+    }
+    inputs
 }
 
 fn duty(value: Signal) -> i16 {
@@ -135,16 +135,33 @@ mod tests {
     use super::*;
 
     #[test]
-    fn encodes_raw_codes_and_ignores_reserved_channels() {
-        assert_eq!(encode([None; CHANNELS], 12), [0; INPUTS]);
-        let encoded = encode(
-            [Some(0), Some(4095), Some(123), None, Some(4096), Some(2048)],
-            12,
-        );
+    fn encodes_raw_codes_and_leaves_reserved_inputs_at_zero() {
+        assert_eq!(encode([None; 4], 12), [0; INPUTS]);
+        let encoded = encode([Some(0), Some(4095), Some(4096), Some(2048)], 12);
         assert_eq!(&encoded[..CHANNELS], &[i16::MIN, i16::MAX, 0, 0, 0, 7]);
         assert_eq!(&encoded[CHANNELS..], &[4096, 4096, 0, 0, 0, 4096]);
-        assert_eq!(encode([Some(1); CHANNELS], 0), [0; INPUTS]);
-        assert_eq!(encode([Some(65535); CHANNELS], 16)[0], i16::MAX);
+        for bits in [0, 17, u8::MAX] {
+            assert_eq!(encode([Some(1); 4], bits), [0; INPUTS]);
+        }
+    }
+
+    #[test]
+    fn covered_adc_resolutions_encode_monotonically_and_distinguish_zero() {
+        for bits in 1..=16 {
+            let max = u16::MAX >> (16 - bits);
+            let mut previous = i16::MIN;
+            assert_eq!(encode([Some(0); 4], bits)[0], i16::MIN);
+            for raw in 0..=max {
+                let input = encode([Some(raw); 4], bits);
+                assert!(input[0] >= previous);
+                assert_eq!(input[CHANNELS], 4096);
+                previous = input[0];
+            }
+            assert_eq!(previous, i16::MAX);
+        }
+        let midpoint = encode([Some(32_768), None, None, None], 16);
+        assert_eq!(midpoint[0], 0);
+        assert_eq!(midpoint[CHANNELS], 4096);
     }
 
     #[test]

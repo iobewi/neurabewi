@@ -10,7 +10,7 @@ flowchart TD
   B -->|Angle réel AS5600| P
   P -->|Dès enfance : consigne / récompense / niveau| E[Enfant : réseau et apprentissage local]
   E -->|Dès enfance : résultat estimé et perceptions| P
-  B -->|Courants et tensions| E
+  B -->|Codes INA240 A/B, VM et NTC| E
   E -->|Excitations électriques| B
   M[Enveloppe de maturation déterministe] --> B
   P -->|Niveau autorisé| M
@@ -23,10 +23,10 @@ Le parent est un environnement éducatif qui observe des résultats, stimule phy
 
 | Information / fonction | Enfant | Parent éducatif | Protection indépendante |
 |---|---|---|---|
-| Courants phase A et B | Oui | Non | Oui |
-| Tensions phase A et B | Oui | Non | Selon besoin |
-| Tension du bus VM | Oui | Non | Oui |
-| Température moteur | Oui | Non dans le protocole nominal | Oui |
+| Codes SAR INA240, phases A et B | Oui | Non | Oui |
+| Codes différentiels ADS1115, phases A et B | Non, instrumentation de caractérisation et de qualification | Non | Non prévu |
+| Code SAR du bus VM | Oui | Non | Oui |
+| Code SAR de la NTC | Oui | Non | Oui |
 | Historique des excitations / PWM | Oui | Non | Selon besoin |
 | États récurrents, poids, gradients | Oui | Non | — |
 | Angle réel AS5600 et dérivées de référence | Non | Oui | Non prévu |

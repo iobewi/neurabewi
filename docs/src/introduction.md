@@ -8,7 +8,7 @@ Un actionneur conventionnel reçoit des instructions qui déterminent comment al
 
 ## Apprendre avant de maîtriser
 
-L'enfant neuronal observe les courants, les tensions et la température de son moteur. Il explore ses possibilités d'action, tandis qu'un parent éducatif peut interagir physiquement avec lui. Durant la phase embryonnaire, aucune récompense numérique n'est transmise ; elle n'apparaît qu'à partir de l'enfance. Le parent connaît l'angle réel ; l'enfant ne reçoit jamais cette mesure. Une protection déterministe indépendante limite les expériences.
+L’enfant neuronal observe son moteur à partir des codes bruts des voies de courant, du bus d’alimentation et de la thermistance. Il explore ses possibilités d'action, tandis qu'un parent éducatif peut interagir physiquement avec lui. Durant la phase embryonnaire, aucune récompense numérique n'est transmise ; elle n'apparaît qu'à partir de l'enfance. Le parent connaît l'angle réel ; l'enfant ne reçoit jamais cette mesure. Une protection déterministe indépendante limite les expériences.
 
 ![Les quatre étapes du développement de l'actionneur.](illustrations/education.svg)
 

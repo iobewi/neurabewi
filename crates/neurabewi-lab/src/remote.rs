@@ -3,12 +3,15 @@
 use crate::{Mode, Mutation, Phase, Request, send_request};
 use axum::http::StatusCode;
 use neurabewi_link::{
-    Hello, MAX_DUTY_PERCENT, Output, TICK_CYCLES, Tick, TickId, VERSION, read, write,
+    Hello, MAX_DUTY_PERCENT, Measurements, Output, TICK_CYCLES, Tick, TickId, VERSION, read, write,
 };
 use serde::Serialize;
 use std::io::{self, ErrorKind};
 use std::time::Duration;
-use stepper_sim::bench::{ChildFrame, Quality, Reading};
+use stepper_sim::{
+    bench::{ChildFrame, Quality, Reading},
+    sensors::physical::RawSarSample,
+};
 use tokio::{
     net::{TcpListener, TcpStream},
     sync::mpsc,
@@ -54,29 +57,39 @@ impl Activity {
     }
 }
 
-pub(crate) fn publication(id: TickId, frame: &ChildFrame, adc_bits: u8) -> Tick {
+pub(crate) fn publication(id: TickId, frame: &ChildFrame) -> Tick {
     let now = frame.now;
     Tick {
         id,
         now,
-        adc_bits,
-        measurements: [
-            fresh(frame.current[0], now).map(|s| s.adc.raw),
-            fresh(frame.current[1], now).map(|s| s.adc.raw),
-            None,
-            None,
-            fresh(frame.bus, now).map(|s| s.adc.raw),
-            fresh(frame.temperature, now).map(|s| s.adc.raw),
-        ],
+        adc_bits: frame.adc_bits,
+        measurements: Measurements {
+            current: frame.current.map(|reading| publish_reading(reading, now)),
+            bus: publish_reading(frame.bus, now),
+            temperature: publish_reading(frame.temperature, now),
+        },
     }
 }
 
-fn fresh<T>(reading: Reading<T>, now: u64) -> Option<T> {
+fn publish_reading(reading: Reading<RawSarSample>, now: u64) -> Option<neurabewi_link::Reading> {
     let observation = reading.observation?;
-    if reading.quality != Quality::Fresh || observation.age(now).is_none() {
-        return None;
-    }
-    observation.value.ok()
+    observation.age(now)?;
+    let quality = match reading.quality {
+        Quality::Missing => return None,
+        Quality::Fresh => neurabewi_link::Quality::Fresh,
+        Quality::Stale => neurabewi_link::Quality::Stale,
+        Quality::Invalid => neurabewi_link::Quality::Invalid,
+    };
+    let sample = observation.value.ok();
+    Some(neurabewi_link::Reading {
+        sequence: observation.sequence,
+        t_start: observation.t_start,
+        t_ready: observation.t_ready,
+        t_available: observation.t_available,
+        raw: sample.map(|s| s.raw),
+        saturated: sample.is_some_and(|s| s.saturated),
+        quality,
+    })
 }
 
 pub(crate) struct Link {
@@ -109,7 +122,6 @@ impl Link {
     pub(crate) fn gate(
         &mut self,
         id: TickId,
-        adc_bits: u8,
         frame: impl FnOnce() -> ChildFrame,
     ) -> Result<bool, ()> {
         if id.cycle < self.next_cycle {
@@ -117,7 +129,7 @@ impl Link {
         }
         if self.pending.is_none() {
             self.send
-                .try_send(publication(id, &frame(), adc_bits))
+                .try_send(publication(id, &frame()))
                 .map_err(|_| ())?;
             self.pending = Some(id);
         }
@@ -149,7 +161,10 @@ impl Peer {
         if hello.version != VERSION {
             return Err(io::Error::new(
                 ErrorKind::InvalidData,
-                "unsupported controller protocol version",
+                format!(
+                    "unsupported controller protocol version {} (required: {VERSION})",
+                    hello.version
+                ),
             ));
         }
         Ok(Self {
@@ -287,7 +302,9 @@ mod tests {
         lab.running = true;
         assert!(lab.tick(generation));
         let initial = receive.try_recv().unwrap();
-        assert_eq!(initial.measurements, [None; 6]);
+        assert_eq!(initial.measurements.current, [None; 2]);
+        assert_eq!(initial.measurements.bus, None);
+        assert_eq!(initial.measurements.temperature, None);
         assert_eq!(lab.cycles, 0);
         assert!(lab.tick(generation));
         assert!(receive.try_recv().is_err());
@@ -411,7 +428,7 @@ mod tests {
     }
 
     #[test]
-    fn publication_excludes_stale_invalid_and_future_values() {
+    fn publication_preserves_raw_codes_metadata_and_quality() {
         let mut lab = Session::new();
         lab.advance_cycle().unwrap();
         let mut frame = lab.bench.child_frame();
@@ -419,22 +436,68 @@ mod tests {
             generation: 0,
             cycle: 1,
         };
-        let measures = publication(id, &frame, 12).measurements;
-        assert_eq!(
-            measures[0],
-            frame.current[0].observation.map(|o| o.value.unwrap().adc.raw)
-        );
-        assert_eq!(
-            measures[1],
-            frame.current[1].observation.map(|o| o.value.unwrap().adc.raw)
-        );
-        assert_eq!(measures[2..4], [None; 2]);
-        assert!(measures[4].is_some() && measures[5].is_some());
+        let tick = publication(id, &frame);
+        assert_eq!(tick.adc_bits, frame.adc_bits);
+        assert_eq!(tick.now, frame.now);
+        for (reading, source) in tick.measurements.current.into_iter().zip(frame.current) {
+            let reading = reading.unwrap();
+            let source = source.observation.unwrap();
+            assert_eq!(
+                reading.fresh_code(frame.now),
+                Some(source.value.unwrap().raw)
+            );
+            assert_eq!(reading.sequence, source.sequence);
+            assert_eq!(reading.t_start, source.t_start);
+            assert_eq!(reading.t_ready, source.t_ready);
+            assert_eq!(reading.t_available, source.t_available);
+        }
         frame.current[0].quality = Quality::Stale;
         frame.current[1].quality = Quality::Invalid;
+        frame.current[1]
+            .observation
+            .as_mut()
+            .unwrap()
+            .value
+            .as_mut()
+            .unwrap()
+            .saturated = true;
         frame.bus.observation.as_mut().unwrap().t_available = frame.now + 1;
-        let measures = publication(id, &frame, 12).measurements;
-        assert_eq!(measures[..5], [None; 5]);
-        assert!(measures[5].is_some());
+        let measures = publication(id, &frame).measurements;
+        let [stale, invalid] = measures.current.map(Option::unwrap);
+        assert_eq!(stale.quality, neurabewi_link::Quality::Stale);
+        assert_eq!(invalid.quality, neurabewi_link::Quality::Invalid);
+        assert!(invalid.saturated);
+        assert!(invalid.raw.is_some());
+        assert_eq!(stale.fresh_code(frame.now), None);
+        assert_eq!(invalid.fresh_code(frame.now), None);
+        assert_eq!(measures.bus, None);
+        assert!(
+            measures
+                .temperature
+                .unwrap()
+                .fresh_code(frame.now)
+                .is_some()
+        );
+    }
+
+    #[tokio::test]
+    async fn handshake_rejects_v1_before_exchange() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut client = TcpStream::connect(listener.local_addr().unwrap())
+            .await
+            .unwrap();
+        let (server, _) = listener.accept().await.unwrap();
+        write(
+            &mut client,
+            &Hello {
+                version: 1,
+                seed: 7,
+            },
+        )
+        .await
+        .unwrap();
+        let error = Peer::handshake(server).await.err().unwrap();
+        assert_eq!(error.kind(), ErrorKind::InvalidData);
+        assert!(error.to_string().contains("version 1 (required: 2)"));
     }
 }

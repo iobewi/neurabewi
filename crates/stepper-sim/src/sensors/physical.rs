@@ -26,6 +26,15 @@ pub struct SarAdc {
     pub full_scale_uv: u32,
 }
 
+/// Converter code with its acquisition clipping flag.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RawSarSample {
+    /// Unsigned converter code.
+    pub raw: u16,
+    /// SAR endpoint or clipping by the upstream amplifier.
+    pub saturated: bool,
+}
+
 /// Raw SAR code and reconstructed voltage, with explicit clipping indication.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SarSample {
@@ -43,25 +52,51 @@ impl SarAdc {
     /// # Errors
     /// Invalid bit count or full scale, or a nonfinite input.
     pub fn sample(self, uv: f64) -> Result<SarSample, SensorError> {
+        Ok(self.reconstruct(self.sample_raw(uv)?))
+    }
+
+    pub(crate) fn max_code(self) -> Result<u16, SensorError> {
         if !(1..=16).contains(&self.bits) || self.full_scale_uv == 0 {
             return Err(SensorError::Configuration);
         }
+        Ok(u16::MAX >> (16 - self.bits))
+    }
+
+    fn sample_raw(self, uv: f64) -> Result<RawSarSample, SensorError> {
+        let max = self.max_code()?;
         if !uv.is_finite() {
             return Err(SensorError::Input);
         }
-        let max = (1_u32 << self.bits) - 1;
         let scaled = (uv / f64::from(self.full_scale_uv) * f64::from(max))
             .round()
             .clamp(0.0, f64::from(max));
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let raw = scaled as u16;
-        let reconstructed =
-            (u64::from(raw) * u64::from(self.full_scale_uv) + u64::from(max) / 2) / u64::from(max);
-        Ok(SarSample {
+        Ok(RawSarSample {
             raw,
-            microvolts: u32::try_from(reconstructed).map_err(|_| SensorError::Input)?,
-            saturated: raw == 0 || u32::from(raw) == max,
+            saturated: raw == 0 || raw == max,
         })
+    }
+
+    fn scaled_voltage(self, raw: u16, max: u16) -> u64 {
+        // Numerator of the rounded reconstruction; used directly for limit checks.
+        u64::from(raw) * u64::from(self.full_scale_uv) + u64::from(max) / 2
+    }
+
+    fn microvolts(self, raw: u16, max: u16) -> u32 {
+        u32::try_from(self.scaled_voltage(raw, max) / u64::from(max))
+            .expect("ADC voltage fits in its configured full scale")
+    }
+
+    fn reconstruct(self, sample: RawSarSample) -> SarSample {
+        let max = self
+            .max_code()
+            .expect("ADC configuration checked during acquisition");
+        SarSample {
+            raw: sample.raw,
+            microvolts: self.microvolts(sample.raw, max),
+            saturated: sample.raw == 0 || sample.raw == max,
+        }
     }
 }
 
@@ -106,15 +141,34 @@ impl CurrentChannel {
     /// # Errors
     /// Invalid output range, ADC configuration or unrepresentable input.
     pub fn sample(self, amperes: f64) -> Result<CurrentSample, SensorError> {
+        self.reconstruct(self.sample_raw(amperes)?)
+    }
+
+    pub(crate) fn sample_raw(self, amperes: f64) -> Result<RawSarSample, SensorError> {
         if self.min_uv < 0 || self.max_uv <= self.min_uv {
             return Err(SensorError::Configuration);
         }
         let output = self.sense.output_uv(signed_micro(amperes)?);
         let clipped = output.clamp(self.min_uv, self.max_uv);
-        let adc = self.adc.sample(f64::from(clipped))?;
+        let mut sample = self.adc.sample_raw(f64::from(clipped))?;
+        let max = self.adc.max_code()?;
+        let scaled = self.adc.scaled_voltage(sample.raw, max);
+        let limit = |uv: i64| u64::try_from(uv).expect("positive voltage limit") * u64::from(max);
+        if scaled >= limit(i64::from(i32::MAX) + 1) {
+            return Err(SensorError::Input);
+        }
+        sample.saturated |= output <= self.min_uv
+            || output >= self.max_uv
+            || scaled < limit(i64::from(self.min_uv) + 1)
+            || scaled >= limit(i64::from(self.max_uv));
+        Ok(sample)
+    }
+
+    pub(crate) fn reconstruct(self, sample: RawSarSample) -> Result<CurrentSample, SensorError> {
+        let adc = self.adc.reconstruct(sample);
         let uv = i32::try_from(adc.microvolts).map_err(|_| SensorError::Input)?;
         let mut current = self.sense.measure(uv, self.min_uv, self.max_uv);
-        current.saturated |= adc.saturated || output <= self.min_uv || output >= self.max_uv;
+        current.saturated = sample.saturated;
         Ok(CurrentSample { adc, current })
     }
 }
@@ -236,6 +290,26 @@ impl PhaseVoltage {
         negative_v: f64,
         ticket: Ticket,
     ) -> Result<PhaseSample, SensorError> {
+        self.sample_pins_raw(positive_v, negative_v, ticket)
+            .map(|code| self.reconstruct(code))
+    }
+
+    pub(crate) fn sample_pins_raw(
+        self,
+        positive_v: f64,
+        negative_v: f64,
+        ticket: Ticket,
+    ) -> Result<Conversion, SensorError> {
+        self.validate_pins(positive_v, negative_v, ticket)?;
+        Self::convert((positive_v - negative_v) * 1e6, ticket)
+    }
+
+    pub(crate) fn validate_pins(
+        self,
+        positive_v: f64,
+        negative_v: f64,
+        ticket: Ticket,
+    ) -> Result<(), SensorError> {
         if !valid_divider(self.divider)
             || self.pin_min_uv >= self.pin_max_uv
             || !matches!(ticket.channel, Channel::Diff01 | Channel::Diff23)
@@ -251,7 +325,7 @@ impl PhaseVoltage {
                 return Err(SensorError::InputRange);
             }
         }
-        self.convert((positive_v - negative_v) * 1e6, ticket)
+        Ok(())
     }
 
     /// Convert a differential terminal voltage using matched, settled dividers.
@@ -271,10 +345,10 @@ impl PhaseVoltage {
             return Err(SensorError::Configuration);
         }
         let divided = self.divider.divided_uv(signed_micro(volts)?);
-        self.convert(f64::from(divided), ticket)
+        Self::convert(f64::from(divided), ticket).map(|code| self.reconstruct(code))
     }
 
-    fn convert(self, uv: f64, ticket: Ticket) -> Result<PhaseSample, SensorError> {
+    fn convert(uv: f64, ticket: Ticket) -> Result<Conversion, SensorError> {
         if !uv.is_finite() {
             return Err(SensorError::Input);
         }
@@ -283,11 +357,14 @@ impl PhaseVoltage {
             .clamp(-32768.0, 32767.0);
         #[allow(clippy::cast_possible_truncation)]
         let raw = code as i16;
-        let conversion = Conversion { ticket, raw };
-        Ok(PhaseSample {
+        Ok(Conversion { ticket, raw })
+    }
+
+    pub(crate) fn reconstruct(self, conversion: Conversion) -> PhaseSample {
+        PhaseSample {
             conversion,
             phase_uv: self.divider.input_uv(conversion.microvolts()),
-        })
+        }
     }
 }
 
@@ -316,11 +393,24 @@ impl BusChannel {
     /// # Errors
     /// Invalid divider, ADC or unrepresentable input.
     pub fn sample(self, bus_voltage_v: f64) -> Result<BusSample, SensorError> {
+        self.reconstruct(self.sample_raw(bus_voltage_v)?)
+    }
+
+    pub(crate) fn sample_raw(self, bus_voltage_v: f64) -> Result<RawSarSample, SensorError> {
         if !valid_divider(self.divider) {
             return Err(SensorError::Configuration);
         }
         let uv = self.divider.divided_uv(signed_micro(bus_voltage_v)?);
-        let adc = self.adc.sample(f64::from(uv))?;
+        let sample = self.adc.sample_raw(f64::from(uv))?;
+        let max = self.adc.max_code()?;
+        if self.adc.scaled_voltage(sample.raw, max) >= (1_u64 << 31) * u64::from(max) {
+            return Err(SensorError::Input);
+        }
+        Ok(sample)
+    }
+
+    pub(crate) fn reconstruct(self, sample: RawSarSample) -> Result<BusSample, SensorError> {
+        let adc = self.adc.reconstruct(sample);
         let reconstructed = i32::try_from(adc.microvolts).map_err(|_| SensorError::Input)?;
         Ok(BusSample {
             adc,
@@ -391,7 +481,12 @@ impl TemperatureChannel<'_> {
     /// # Errors
     /// Invalid physical NTC, divider, ADC or temperature.
     pub fn sample(self, surface_c: f64) -> Result<TemperatureSample, SensorError> {
-        self.sample_resistance(self.model.resistance(surface_c)?)
+        self.sample_raw(surface_c)
+            .map(|sample| self.reconstruct(sample))
+    }
+
+    pub(crate) fn sample_raw(self, surface_c: f64) -> Result<RawSarSample, SensorError> {
+        self.sample_resistance_raw(self.model.resistance(surface_c)?)
     }
 
     /// Sample a resistance directly, including zero and the open-circuit limit.
@@ -399,16 +494,40 @@ impl TemperatureChannel<'_> {
     /// # Errors
     /// Invalid divider or ADC configuration.
     pub fn sample_resistance(self, ohm: u32) -> Result<TemperatureSample, SensorError> {
+        self.sample_resistance_raw(ohm)
+            .map(|sample| self.reconstruct(sample))
+    }
+
+    fn sample_resistance_raw(self, ohm: u32) -> Result<RawSarSample, SensorError> {
         if self.divider.fixed_ohm == 0 || self.divider.supply_uv == 0 {
             return Err(SensorError::Configuration);
         }
-        let adc = self.adc.sample(f64::from(self.divider.output_uv(ohm)))?;
+        self.adc.sample_raw(f64::from(self.divider.output_uv(ohm)))
+    }
+
+    pub(crate) fn valid_codes(self) -> Option<std::ops::RangeInclusive<u16>> {
+        let max = self.adc.max_code().ok()?;
+        let points = self.table.points();
+        let resistance = points.last()?.ohm..=points.first()?.ohm;
+        // The inverse of the divider is monotone between the rails.
+        // Search the endpoints once when configuring the bench.
+        let mut valid = (1..max).filter(|&raw| {
+            self.divider
+                .sensor_ohm(self.adc.microvolts(raw, max))
+                .is_some_and(|ohm| resistance.contains(&ohm))
+        });
+        let first = valid.next()?;
+        Some(first..=valid.next_back().unwrap_or(first))
+    }
+
+    pub(crate) fn reconstruct(self, sample: RawSarSample) -> TemperatureSample {
+        let adc = self.adc.reconstruct(sample);
         let temperature = if adc.saturated {
             Err(RailFault)
         } else {
             hw_ntc::temperature_from_output(&self.divider, &self.table, adc.microvolts)
         };
-        Ok(TemperatureSample { adc, temperature })
+        TemperatureSample { adc, temperature }
     }
 }
 

@@ -180,7 +180,7 @@ impl Session {
     fn record(&mut self) {
         let p = self.bench.observe();
         let sample = Sample {
-            time_ns: self.bench.child_frame().now,
+            time_ns: self.bench.now(),
             current_a: p.motor.current_a,
             current_b: p.motor.current_b,
             bus_v: p.bus_voltage_v,
@@ -262,7 +262,6 @@ impl Session {
                         generation,
                         cycle: self.cycles,
                     },
-                    self.configuration.adc_bits,
                     || self.bench.child_frame(),
                 ) {
                     Ok(true) => {}
@@ -289,6 +288,7 @@ impl Session {
                 .push(self.perception_observer.record(
                     self.cycles,
                     &self.bench.child_frame(),
+                    self.bench.phase_voltage_frame(),
                     &self.bench.parent_frame(),
                 ));
             completed += 1;
@@ -320,7 +320,7 @@ struct Snapshot {
     embryo: Option<remote::Activity>,
     latest: Sample,
     rotor_angle_rad: f64,
-    child: stepper_sim::bench::ChildFrame,
+    child: stepper_sim::bench::DiagnosticFrame,
     parent: stepper_sim::bench::ParentFrame,
     pins: Option<[stepper_sim::monitoring::PinStats; 4]>,
 }
@@ -342,7 +342,7 @@ fn capture(s: &Session, generation: u64) -> Snapshot {
         embryo: s.controller.as_ref().map(|controller| controller.activity),
         latest: s.latest.unwrap(),
         rotor_angle_rad: s.bench.rotor_angle_rad(),
-        child: s.bench.child_frame(),
+        child: s.bench.diagnostic_frame(),
         parent: s.bench.parent_frame(),
         pins: s.bench.pin_stats(),
     }
@@ -573,7 +573,7 @@ fn mutate(s: &mut Session, generation: &mut u64, mutation: &Mutation) -> StatusC
                 generation: *generation,
                 cycle: s.cycles,
             };
-            if !link.accept(current, s.bench.child_frame().now, *output) {
+            if !link.accept(current, s.bench.now(), *output) {
                 return StatusCode::CONFLICT;
             }
         }

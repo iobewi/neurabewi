@@ -1,5 +1,6 @@
 //! Privileged perception history for the nominal laboratory profile.
 //! No modification of the child/parent contracts or the physical solver.
+use hw_ads1115::Conversion;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use stepper_sim::{
@@ -80,21 +81,20 @@ impl Observer {
         &mut self,
         cycle: u64,
         child: &ChildFrame,
+        voltage: [Reading<Conversion>; 2],
         parent: &ParentFrame,
     ) -> Record {
         let current = child
             .current
-            .map(|r| event(r, |v| (Some(i64::from(v.adc.raw)), None)));
-        let voltage = child
-            .voltage
-            .map(|r| event(r, |v| (Some(i64::from(v.conversion.raw)), None)));
+            .map(|r| event(r, |v| (Some(i64::from(v.raw)), None)));
+        let phase_events = voltage.map(|r| event(r, |v| (Some(i64::from(v.raw)), None)));
         let latest = [
             current[0],
             current[1],
-            voltage[0],
-            voltage[1],
-            event(child.bus, |v| (Some(i64::from(v.adc.raw)), None)),
-            event(child.temperature, |v| (Some(i64::from(v.adc.raw)), None)),
+            phase_events[0],
+            phase_events[1],
+            event(child.bus, |v| (Some(i64::from(v.raw)), None)),
+            event(child.temperature, |v| (Some(i64::from(v.raw)), None)),
             event(parent.angle, |v| (v.position, Some(v.delta))),
         ];
         let events = std::array::from_fn(|i| {
@@ -111,8 +111,8 @@ impl Observer {
             quality: [
                 child.current[0].quality.into(),
                 child.current[1].quality.into(),
-                child.voltage[0].quality.into(),
-                child.voltage[1].quality.into(),
+                voltage[0].quality.into(),
+                voltage[1].quality.into(),
                 child.bus.quality.into(),
                 child.temperature.quality.into(),
                 parent.angle.quality.into(),
@@ -270,7 +270,7 @@ mod tests {
                 .unwrap();
             let child = bench.child_frame();
             let parent = bench.parent_frame();
-            let r = observer.record(cycle, &child, &parent);
+            let r = observer.record(cycle, &child, bench.phase_voltage_frame(), &parent);
             for (i, e) in r.events.into_iter().enumerate() {
                 if let Some(e) = e {
                     counts[i] += 1;
@@ -287,7 +287,7 @@ mod tests {
                     .unwrap()
                     .value
                     .ok()
-                    .map(|v| i64::from(v.adc.raw))
+                    .map(|v| i64::from(v.raw))
             );
             assert_eq!(
                 previous[6].unwrap().raw,

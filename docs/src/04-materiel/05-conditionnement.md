@@ -7,7 +7,7 @@ Cette étape fixe la sensibilité, la pleine échelle, le filtrage et la protect
 | Mesure | Observée par | Conditionnement retenu | Conversion |
 |---|---|---|---|
 | Courants de phase | Enfant, protection | [4.5.1 INA240A1 et shunt](05-conditionnement/01-ina240a1.md) | [ADC interne ESP32-P4](06-conversion/01-adc-esp32-p4.md) |
-| Tensions de phase | Enfant | [4.5.2 Diviseurs RC](05-conditionnement/02-diviseurs-rc.md) | [ADS1115](06-conversion/02-ads1115.md) |
+| Tensions de phase | Caractérisation et qualification | [4.5.2 Diviseurs RC](05-conditionnement/02-diviseurs-rc.md) | [ADS1115](06-conversion/02-ads1115.md) |
 | Tension du bus VM | Enfant, protection | [Diviseur RC du bus VM](05-conditionnement/02-diviseurs-rc.md#tension-du-bus-vm) | [ADC interne ESP32-P4](06-conversion/01-adc-esp32-p4.md) |
 | Température moteur | Enfant, protection | [4.5.3 Pont NTC](05-conditionnement/03-pont-ntc.md) | [ADC interne ESP32-P4](06-conversion/01-adc-esp32-p4.md) |
 
@@ -46,7 +46,7 @@ La valeur informative des tensions mesurées au-delà des commandes PWM est une 
 
 ## Tension du bus VM
 
-La mesure renseigne l'enfant sur la tension réellement disponible aux ponts, notamment lorsque l'alimentation limite le courant. Le [diviseur RC du bus VM](05-conditionnement/02-diviseurs-rc.md#tension-du-bus-vm) alimente une voie ADC dédiée. Le montage et ses protections restent à qualifier lors de l'essai HW-07.
+Le code du SAR renseigne l’enfant sur le niveau du bus disponible aux ponts, notamment lorsque l’alimentation limite le courant. Le [diviseur RC du bus VM](05-conditionnement/02-diviseurs-rc.md#tension-du-bus-vm) alimente une voie ADC dédiée. Le montage et ses protections restent à qualifier lors de l'essai HW-07.
 
 ## Température moteur
 

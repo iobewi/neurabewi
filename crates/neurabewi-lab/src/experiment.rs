@@ -54,7 +54,7 @@ pub(crate) async fn run(
                     generation: u64::try_from(generation)?,
                     cycle: lab.cycles,
                 };
-                let output = peer.exchange(publication(id, &frame, profile.adc_bits)).await?;
+                let output = peer.exchange(publication(id, &frame)).await?;
                 activity.record(start, output);
                 [lab.command.a, lab.command.b] = activity.phases;
             }

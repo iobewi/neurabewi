@@ -28,7 +28,7 @@ Un réseau GRU dense de 16 entrées, 64 états et 10 sorties nécessite approxim
 |---|---|
 | PWM | Fréquence ouverte ; 20–40 kHz ancienne hypothèse, comparer aussi des fréquences inférieures dans une enveloppe sûre |
 | Acquisition rapide des courants | Cadence à qualifier ; hypothèse agrégée de 80–160 kéch./s non validée |
-| Tensions de phase | ADS1115 : au plus 430 conversions/s par phase en alternance idéale (voir [tensions](../04-materiel/05-conditionnement.md#tensions-de-phase)) |
+| Tensions de phase en instrumentation | ADS1115 : au plus 430 conversions/s par phase en alternance idéale (voir [tensions](../04-materiel/05-conditionnement.md#tensions-de-phase)) |
 | Inférence sensorimotrice | 1–5 kHz |
 | Perception rapide / douleur | 1–5 kHz ou selon observabilité |
 | Fatigue / capacité lente | 10–100 Hz |
