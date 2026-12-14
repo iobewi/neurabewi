@@ -26,21 +26,37 @@ pub(crate) fn transmit<const S: usize>(s: &mut Synapses<S>, pre: &[Signal; S]) {
     }
 }
 
+fn integrate(potential: i32, retention: u16, drive: i32) -> i64 {
+    (scale(i64::from(potential), retention) + i64::from(drive.clamp(-262_144, 262_144)))
+        .clamp(-262_144, 262_144)
+}
+
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "potential is clamped and activity coefficients keep attenuation in 0..=ONE"
+    reason = "activity and gain keep attenuation in 0..=ONE"
+)]
+fn attenuated_output(potential: i64, activity: u16, gain: u16) -> Signal {
+    let attenuation = scale(i64::from(activity), gain);
+    let remaining = ONE - attenuation as u16;
+    signal(scale(i64::from(signal(potential)), remaining))
+}
+
+pub(crate) fn reference_output<const N: usize>(n: &Neurons<N>, i: usize, drive: i32) -> Signal {
+    let potential = integrate(n.potential.0[i], n.retention.0[i], drive);
+    attenuated_output(potential, n.activity.0[i], n.adaptation_gain.0[i])
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "potential and activity are explicitly clamped"
 )]
 pub(crate) fn advance<const N: usize>(n: &mut Neurons<N>, inputs: &[i32; N]) {
     for (i, &input) in inputs.iter().enumerate() {
-        let v = scale(i64::from(n.potential.0[i]), n.retention.0[i])
-            + i64::from(input.clamp(-262_144, 262_144));
-        n.potential.0[i] = v.clamp(-262_144, 262_144) as i32;
-        let attenuation = scale(i64::from(n.activity.0[i]), n.adaptation_gain.0[i]) as u16;
-        n.output.0[i] = signal(scale(
-            i64::from(signal(i64::from(n.potential.0[i]))),
-            ONE - attenuation,
-        ));
+        let potential = integrate(n.potential.0[i], n.retention.0[i], input);
+        n.potential.0[i] = potential as i32;
+        n.output.0[i] = attenuated_output(potential, n.activity.0[i], n.adaptation_gain.0[i]);
         let retention = n.activity_retention.0[i].min(ONE);
         n.activity.0[i] = (scale(i64::from(n.activity.0[i]), retention)
             + scale(i64::from(n.output.0[i]).abs(), ONE - retention))

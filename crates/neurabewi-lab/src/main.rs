@@ -875,13 +875,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut http = local_address("127.0.0.1:8080")?;
     let mut controller = local_address(DEFAULT_ADDRESS)?;
     let mut trial = None;
+    let mut reflex = None;
+    let mut angle_mdeg = None;
     while let Some(flag) = args.next() {
         match flag.as_str() {
             "--http" => http = local_address(&args.next().ok_or("missing HTTP address")?)?,
             "--controller" => controller = local_address(&args.next().ok_or("missing controller address")?)?,
-            "--embryo-trial" => trial = Some(args.next().ok_or("missing trial seed")?.parse()?),
-            _ => return Err("Usage: neurabewi-lab [--http ADDRESS] [--controller ADDRESS] [--embryo-trial SEED]. For Embryo, start neurabewi-embryo separately.".into()),
+            "--embryo-trial" if reflex.is_none() && trial.is_none() => {
+                trial = Some(args.next().ok_or("missing trial seed")?.parse()?);
+            }
+            "--reflex-trial" if trial.is_none() && reflex.is_none() => {
+                let seed = args.next().ok_or("missing trial seed")?.parse()?;
+                let windows = args.next().ok_or("missing number of windows")?.parse::<u32>()?;
+                if windows == 0 { return Err("reflex trial needs at least one window".into()) }
+                reflex = Some((seed, windows));
+            }
+            "--initial-angle-mdeg" if angle_mdeg.is_none() => {
+                angle_mdeg = Some(args.next().ok_or("missing initial angle")?.parse::<i32>()?);
+            }
+            _ => return Err("Usage: neurabewi-lab [--http ADDRESS] [--controller ADDRESS] [--embryo-trial SEED | --reflex-trial SEED WINDOWS [--initial-angle-mdeg ANGLE]]. For Embryo, start neurabewi-embryo separately.".into()),
         }
+    }
+    if reflex.is_none() && angle_mdeg.is_some() {
+        return Err("--initial-angle-mdeg requires --reflex-trial".into());
     }
     let controller_listener = tokio::net::TcpListener::bind(controller).await?;
     if let Some(seed) = trial {
@@ -889,7 +905,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "Contrôleur attendu sur {}",
             controller_listener.local_addr()?
         );
-        return experiment::run(seed, controller_listener).await;
+        return experiment::run(seed, controller_listener, None).await;
+    }
+    if let Some((seed, windows)) = reflex {
+        eprintln!(
+            "Contrôleur attendu sur {}",
+            controller_listener.local_addr()?
+        );
+        let spec = experiment::ReflexTrial {
+            windows,
+            angle_mdeg: angle_mdeg.unwrap_or(0),
+        };
+        return experiment::run(seed, controller_listener, Some(spec)).await;
     }
     let listener = tokio::net::TcpListener::bind(http).await?;
     let session = Session::configured(profile::BenchProfile::default())?;

@@ -14,34 +14,45 @@ const PULSE_START: u64 = 80;
 const PULSE_END: u64 = 110;
 const TORQUE_MNM: f64 = 12.0;
 
+pub(crate) struct ReflexTrial {
+    pub(crate) windows: u32,
+    pub(crate) angle_mdeg: i32,
+}
+
 pub(crate) async fn run(
     seed: u64,
     listener: TcpListener,
+    reflex: Option<ReflexTrial>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let (stream, _) = listener.accept().await?;
     let mut peer = Peer::handshake(stream).await?;
     if peer.seed != seed {
         return Err(format!("expected controller seed {seed}, got {}", peer.seed).into());
     }
-    let profile = BenchProfile::default();
+    let mut profile = BenchProfile::default();
+    let mut windows = WINDOWS;
+    let scenarios: &[(&str, bool, bool)] = if let Some(reflex) = reflex {
+        profile.initial_angle_rad = (f64::from(reflex.angle_mdeg) / 1000.0).to_radians();
+        windows = u64::from(reflex.windows);
+        &[("reflex", true, false)]
+    } else {
+        &[
+            ("coast", false, false),
+            ("exploration", true, false),
+            ("parent_coast", false, true),
+            ("parent_exploration", true, true),
+        ]
+    };
     eprintln!("seed={seed}; profile={}", serde_json::to_string(&profile)?);
     let mut trace = io::BufWriter::new(io::stdout().lock());
     writeln!(
         trace,
         "trial,seed,window,start_ns,parent_mNm,mode_A,duty_A_pct,mode_B,duty_B_pct,output_A,output_B,neuron_peak,fresh_mask,current_A_end_A,current_B_end_A,current_A_abs_peak_A,current_B_abs_peak_A,angle_end_rad,angle_min_rad,angle_max_rad"
     )?;
-    for (generation, (name, neural, pulse)) in [
-        ("coast", false, false),
-        ("exploration", true, false),
-        ("parent_coast", false, true),
-        ("parent_exploration", true, true),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    for (generation, &(name, neural, pulse)) in scenarios.iter().enumerate() {
         let mut lab = Session::configured(profile.clone())?;
         let mut activity = Activity::new(seed);
-        for window in 0..WINDOWS {
+        for window in 0..windows {
             lab.command.torque_mnm = if pulse && (PULSE_START..PULSE_END).contains(&window) {
                 TORQUE_MNM
             } else {
