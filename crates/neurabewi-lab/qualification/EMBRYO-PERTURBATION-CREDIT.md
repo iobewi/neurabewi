@@ -56,11 +56,11 @@ Le rejeu sans décalage de la modulation de la graine 42 avec la même règle re
 
 ## Mandat de revue sur le banc pour Claude
 
-Utilise un worktree séparé sur la tête de la PR #17. Prends des ports libres et garde le Lab du port 8080 disponible. Travaille en revue seule et laisse la PR en brouillon.
+Utilise un worktree séparé sur la tête de la PR #17. Fais tous les essais interactifs dans le Lab habituel sur `http://127.0.0.1:8080` pour que Lionel puisse les suivre dans son onglet. Si le binaire du Lab doit changer, annonce le redémarrage puis relance le service sur le même port avec sa configuration habituelle. Les essais headless de mesure peuvent tourner sur un port contrôleur libre, en parallèle. Travaille en revue seule et laisse la PR en brouillon.
 
 1. Vérifie que le calcul sans bruit part du même état avant le tick et n’applique aucune seconde commande au moteur. Teste le signe du crédit, la zone morte et la saturation PWM. Vérifie que la récompense du tick modifie les traces des ticks précédents.
 2. Rejoue les trois bras et le témoin pour les graines 0, 7 et 42. Compare les traces, les poids et biais figés, les fenêtres avec un effet PWM, les pics observés, les inversions et les séquences complètes. Refais le rejeu sans décalage de la graine 42. Pour juger la graine 0, examine le PWM moyen avec les inversions.
-3. Observe sur un Lab interactif séparé au moins le témoin et le checkpoint issu de la perturbation. Démarre par exemple le Lab avec « --http 127.0.0.1:8097 --controller 127.0.0.1:8098 » et raccorde le client en « --reflex-evaluate --load ». Garde le couple parental nul. Indique ce qui est visible dans les commandes et les courants. Utilise les essais headless pour la comparaison quantitative reproductible.
+3. Sur le Lab `8080`, montre au minimum le témoin et le checkpoint issu de la perturbation, enchaînés dans la même interface. Mets le Lab en pause entre les deux et raccorde successivement les clients en « --reflex-evaluate --load » au port contrôleur déjà configuré sur cette instance. Garde le couple parental nul et repars du même état pour chaque essai. Annonce le checkpoint et la graine avant de lancer chaque essai pour que Lionel puisse suivre les commandes et les courants en direct. Laisse le Lab en pause sur `8080` à la fin, avec les dernières courbes consultables. Utilise les essais headless pour la comparaison quantitative reproductible.
 4. Exécute fmt, Clippy strict, les tests Release du workspace et le contrôle RISC-V bare-metal.
 
 Donne deux verdicts, un sur la validité du crédit mesuré et un sur le réflexe obtenu. Pour toute divergence avec ce rapport, fournis la graine, les arguments et le premier cycle différent.
