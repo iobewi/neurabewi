@@ -2,7 +2,6 @@
 
 use crate::{Mode, Mutation, Phase, Request, send_request};
 use axum::http::StatusCode;
-use hw_ntc::Temperature;
 use neurabewi_link::{
     Hello, MAX_DUTY_PERCENT, Output, TICK_CYCLES, Tick, TickId, VERSION, read, write,
 };
@@ -55,21 +54,19 @@ impl Activity {
     }
 }
 
-pub(crate) fn publication(id: TickId, frame: &ChildFrame) -> Tick {
+pub(crate) fn publication(id: TickId, frame: &ChildFrame, adc_bits: u8) -> Tick {
     let now = frame.now;
     Tick {
         id,
         now,
+        adc_bits,
         measurements: [
-            fresh(frame.current[0], now).map(|s| s.current.ua),
-            fresh(frame.current[1], now).map(|s| s.current.ua),
-            fresh(frame.voltage[0], now).map(|s| s.phase_uv),
-            fresh(frame.voltage[1], now).map(|s| s.phase_uv),
-            fresh(frame.bus, now).map(|s| s.bus_uv),
-            fresh(frame.temperature, now).and_then(|s| match s.temperature {
-                Ok(Temperature::Centi(value)) => Some(value),
-                _ => None,
-            }),
+            fresh(frame.current[0], now).map(|s| s.adc.raw),
+            fresh(frame.current[1], now).map(|s| s.adc.raw),
+            None,
+            None,
+            fresh(frame.bus, now).map(|s| s.adc.raw),
+            fresh(frame.temperature, now).map(|s| s.adc.raw),
         ],
     }
 }
@@ -112,6 +109,7 @@ impl Link {
     pub(crate) fn gate(
         &mut self,
         id: TickId,
+        adc_bits: u8,
         frame: impl FnOnce() -> ChildFrame,
     ) -> Result<bool, ()> {
         if id.cycle < self.next_cycle {
@@ -119,7 +117,7 @@ impl Link {
         }
         if self.pending.is_none() {
             self.send
-                .try_send(publication(id, &frame()))
+                .try_send(publication(id, &frame(), adc_bits))
                 .map_err(|_| ())?;
             self.pending = Some(id);
         }
@@ -421,13 +419,21 @@ mod tests {
             generation: 0,
             cycle: 1,
         };
-        let measures = publication(id, &frame).measurements;
-        assert!(measures[0].is_some() && measures[1].is_some());
+        let measures = publication(id, &frame, 12).measurements;
+        assert_eq!(
+            measures[0],
+            frame.current[0].observation.map(|o| o.value.unwrap().adc.raw)
+        );
+        assert_eq!(
+            measures[1],
+            frame.current[1].observation.map(|o| o.value.unwrap().adc.raw)
+        );
+        assert_eq!(measures[2..4], [None; 2]);
         assert!(measures[4].is_some() && measures[5].is_some());
         frame.current[0].quality = Quality::Stale;
         frame.current[1].quality = Quality::Invalid;
         frame.bus.observation.as_mut().unwrap().t_available = frame.now + 1;
-        let measures = publication(id, &frame).measurements;
+        let measures = publication(id, &frame, 12).measurements;
         assert_eq!(measures[..5], [None; 5]);
         assert!(measures[5].is_some());
     }

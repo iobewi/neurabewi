@@ -7,7 +7,7 @@ use std::net::SocketAddr;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 /// Version of the controller protocol.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 /// Default loopback address for the separate controller connection.
 pub const DEFAULT_ADDRESS: &str = "127.0.0.1:8082";
 /// Virtual PWM cycles per controller update.
@@ -45,9 +45,12 @@ pub struct Tick {
     pub id: TickId,
     /// Virtual publication snapshot time, in nanoseconds.
     pub now: u64,
-    /// Fresh currents A/B (µA), voltages A/B and VM (µV), temperature (centi-°C).
+    /// SAR resolution, shared by the four operational channels.
+    pub adc_bits: u8,
+    /// Raw SAR codes: current A/B, two reserved slots, bus and thermistor.
+    /// Reserved ADS slots are always `None` in operation.
     /// Absent, invalid or stale values are represented by `None`.
-    pub measurements: [Option<i32>; 6],
+    pub measurements: [Option<u16>; 6],
 }
 
 /// Controller reply with duties and diagnostic data.

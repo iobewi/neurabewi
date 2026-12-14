@@ -262,6 +262,7 @@ impl Session {
                         generation,
                         cycle: self.cycles,
                     },
+                    self.configuration.adc_bits,
                     || self.bench.child_frame(),
                 ) {
                     Ok(true) => {}

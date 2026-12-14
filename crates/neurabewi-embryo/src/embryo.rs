@@ -61,7 +61,7 @@ impl Embryo {
     }
 
     pub(crate) fn tick(&mut self, tick: Tick) -> Output {
-        let inputs = encode(tick.measurements);
+        let inputs = encode(tick.measurements, tick.adc_bits);
         let noise = std::array::from_fn(|i| {
             if i < HIDDEN {
                 let x = self.noise.signed(TONIC_NOISE);
@@ -83,10 +83,16 @@ impl Embryo {
     }
 }
 
-fn encode(channels: [Option<i32>; CHANNELS]) -> [Signal; INPUTS] {
-    let zero = [0, 0, 0, 0, 4_100_000, 2500];
-    let span = [900_000, 900_000, 5_000_000, 5_000_000, 5_000_000, 2500];
+fn encode(channels: [Option<u16>; CHANNELS], adc_bits: u8) -> [Signal; INPUTS] {
+    if !(1..=16).contains(&adc_bits) {
+        return [0; INPUTS];
+    }
+    let max = (1_u32 << adc_bits) - 1;
+    let channels = channels.map(|sample| sample.filter(|&raw| u32::from(raw) <= max));
     std::array::from_fn(|i| {
+        if matches!(i % CHANNELS, 2 | 3) {
+            return 0;
+        }
         if i >= CHANNELS {
             return if channels[i - CHANNELS].is_some() {
                 4096
@@ -95,8 +101,9 @@ fn encode(channels: [Option<i32>; CHANNELS]) -> [Signal; INPUTS] {
             };
         }
         channels[i].map_or(0, |value| {
-            let code = (i64::from(value) - zero[i]) * i64::from(neural_core::ONE) / span[i];
-            i16::try_from(code.clamp(i64::from(i16::MIN), i64::from(i16::MAX))).unwrap()
+            // Scale the ADC code to Q15 without physical calibration.
+            let code = u32::from(value) * 65535 / max;
+            i16::try_from(i32::try_from(code).unwrap() - 32768).unwrap()
         })
     })
 }
@@ -128,11 +135,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn encodes_available_zero_and_saturates_extremes() {
-        assert_eq!(encode([None; CHANNELS]), [0; INPUTS]);
-        let encoded = encode([Some(i32::MIN), Some(0), Some(i32::MAX), None, None, None]);
-        assert_eq!(&encoded[..CHANNELS], &[i16::MIN, 0, i16::MAX, 0, 0, 0]);
-        assert_eq!(&encoded[CHANNELS..], &[4096, 4096, 4096, 0, 0, 0]);
+    fn encodes_raw_codes_and_ignores_reserved_channels() {
+        assert_eq!(encode([None; CHANNELS], 12), [0; INPUTS]);
+        let encoded = encode(
+            [Some(0), Some(4095), Some(123), None, Some(4096), Some(2048)],
+            12,
+        );
+        assert_eq!(&encoded[..CHANNELS], &[i16::MIN, i16::MAX, 0, 0, 0, 7]);
+        assert_eq!(&encoded[CHANNELS..], &[4096, 4096, 0, 0, 0, 4096]);
+        assert_eq!(encode([Some(1); CHANNELS], 0), [0; INPUTS]);
+        assert_eq!(encode([Some(65535); CHANNELS], 16)[0], i16::MAX);
     }
 
     #[test]
