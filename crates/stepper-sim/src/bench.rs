@@ -323,6 +323,7 @@ pub struct Bench<'a> {
     bus: Point<RawSarSample>,
     temperature: Point<RawSarSample>,
     temperature_valid_codes: Option<RangeInclusive<u16>>,
+    parent_enabled: bool,
     parent: Point<Sample>,
     tracker: AngleTracker,
     voltage: [Latest<Conversion>; 2],
@@ -398,6 +399,7 @@ impl<'a> Bench<'a> {
             bus: Point::default(),
             temperature: Point::default(),
             temperature_valid_codes: config.temperature.valid_codes(),
+            parent_enabled: true,
             parent: Point::default(),
             tracker: AngleTracker::new(config.parent_max_delta),
             voltage: [Latest::default(); 2],
@@ -408,6 +410,46 @@ impl<'a> Bench<'a> {
             blocked: false,
             diagnostics: Diagnostics::default(),
         })
+    }
+
+    /// Disable parent acquisition, including its aperture and publication events.
+    /// Existing parent data are discarded. The default bench remains unchanged.
+    #[must_use]
+    pub fn without_parent(mut self) -> Self {
+        self.parent_enabled = false;
+        self.parent = Point::default();
+        self
+    }
+
+    /// Change the two current apertures at a committed PWM boundary.
+    /// All four SAR schedules must remain valid and non-overlapping.
+    /// Existing observations retain their original timestamps.
+    ///
+    /// # Errors
+    /// Invalid or overlapping acquisition schedules; nothing is changed.
+    pub fn set_current_offsets(&mut self, offsets: [Time; 2]) -> Result<(), BenchError> {
+        let mut current = self.config.current_schedule;
+        for (schedule, offset) in current.iter_mut().zip(offsets) {
+            schedule.offset_ns = offset;
+        }
+        let mut sar = [
+            current[0],
+            current[1],
+            self.config.bus_schedule,
+            self.config.temperature_schedule,
+        ];
+        if !sar.iter().all(|s| s.valid(self.config.period_ns)) {
+            return Err(BenchError::Configuration);
+        }
+        sar.sort_unstable_by_key(|s| s.offset_ns);
+        if sar
+            .windows(2)
+            .any(|s| s[0].offset_ns == s[1].offset_ns || s[0].end_conversion() > s[1].offset_ns)
+        {
+            return Err(BenchError::Configuration);
+        }
+        self.config.current_schedule = current;
+        Ok(())
     }
 
     /// Privileged observer only. Do not pass the bench itself to a controller.
@@ -667,7 +709,10 @@ impl<'a> Bench<'a> {
             self.config.temperature_schedule,
             self.config.parent_schedule,
         ];
-        let apertures = schedules.map(|s| s.due(self.cycles).then_some(origin + s.offset_ns));
+        let mut apertures = schedules.map(|s| s.due(self.cycles).then_some(origin + s.offset_ns));
+        if !self.parent_enabled {
+            apertures[4] = None;
+        }
         self.start_ads()?;
         loop {
             let now = self.clock.now();
@@ -785,7 +830,9 @@ impl<'a> Bench<'a> {
         }
         self.bus.publish(now);
         self.temperature.publish(now);
-        self.parent.publish(now);
+        if self.parent_enabled {
+            self.parent.publish(now);
+        }
         if let Some(job) = self.ads_job.filter(|job| job.read_at == now) {
             let sample = self.ads.read_raw(job.ticket)?;
             self.voltage[channel_index(job.ticket.channel)].publish(sample);

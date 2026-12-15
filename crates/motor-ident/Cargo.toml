@@ -1,0 +1,16 @@
+[package]
+name = "motor-ident"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+hw-ads1115 = { path = "../hw-ads1115" }
+hw-hr8833 = { path = "../hw-hr8833" }
+neurabewi-lab = { path = "../neurabewi-lab" }
+stepper-sim = { path = "../stepper-sim" }
+
+[lints]
+workspace = true
