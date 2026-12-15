@@ -107,21 +107,17 @@ fn estimate(
 ) -> Result<Prediction, String> {
     let r = [0.7, 1.3].map(|v| v * public.resistance_ohm);
     let l = [0.5, 1.5].map(|v| v * public.inductance_h);
-    let best = fit(&captures.calibration, public, r, l, limits)
-        .map_err(|e| format!("fit: {e}"))?;
+    let best = fit(&captures.calibration, public, r, l, limits).map_err(|e| format!("fit: {e}"))?;
     let profile = BenchProfile {
         resistance_ohm: best.resistance_ohm,
         inductance_h: best.inductance_h,
         ..public.clone()
     };
-    let nominal = replay(&captures.validation, public, limits)
-        .map_err(|e| format!("nominal replay: {e}"))?;
+    let nominal =
+        replay(&captures.validation, public, limits).map_err(|e| format!("nominal replay: {e}"))?;
     let fitted = replay(&captures.validation, &profile, limits)
         .map_err(|e| format!("validation replay: {e}"))?;
-    if nominal.count != fitted.count
-        || fitted.count.contains(&0)
-        || best.score.count.contains(&0)
-    {
+    if nominal.count != fitted.count || fitted.count.contains(&0) || best.score.count.contains(&0) {
         return Err("incomplete or unequal channel coverage".into());
     }
     Ok(Prediction {
@@ -169,10 +165,7 @@ impl Outcomes {
                 writeln!(
                     out,
                     "| {name} | {} | {:.6} | {:.6} | {:.6} |",
-                    s.count,
-                    s.median,
-                    s.p95,
-                    s.maximum
+                    s.count, s.median, s.p95, s.maximum
                 )?;
             } else {
                 writeln!(out, "| {name} | 0 | — | — | — |")?;
@@ -239,8 +232,7 @@ fn run(directory: &Path) -> Result<(), Box<dyn std::error::Error>> {
             write!(
                 csv,
                 "{name},{index},{amplitude},{},{},",
-                hidden.resistance_ohm,
-                hidden.inductance_h
+                hidden.resistance_ohm, hidden.inductance_h
             )?;
             match result {
                 Ok(p) => {
@@ -258,11 +250,7 @@ fn run(directory: &Path) -> Result<(), Box<dyn std::error::Error>> {
                     write!(
                         csv,
                         "{status},{},{},{er},{el},{},{},{}",
-                        p.r,
-                        p.l,
-                        p.calibration_mse,
-                        p.nominal_mse,
-                        p.validation_mse
+                        p.r, p.l, p.calibration_mse, p.nominal_mse, p.validation_mse
                     )?;
                     for n in p.samples {
                         write!(csv, ",{n}")?;
@@ -286,6 +274,8 @@ fn run(directory: &Path) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let directory = std::env::args_os().nth(1).ok_or("usage: campaign <output-directory>")?;
+    let directory = std::env::args_os()
+        .nth(1)
+        .ok_or("usage: campaign <output-directory>")?;
     run(Path::new(&directory))
 }
