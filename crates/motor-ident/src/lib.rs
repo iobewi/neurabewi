@@ -11,3 +11,10 @@ pub mod measurement;
 pub mod replay;
 /// Score primitives.
 pub mod score;
+
+/// Deterministic population primitives.
+pub mod population;
+/// Native-code noise adapter.
+pub mod noise;
+/// Descriptive campaign statistics.
+pub mod statistics;
