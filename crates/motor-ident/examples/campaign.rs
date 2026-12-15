@@ -84,11 +84,7 @@ fn capture(
     amplitude: u16,
 ) -> Result<Captures, String> {
     let mut calibration = Noisy::new(SimSource::new(hidden, limits)?, seed, amplitude);
-    let mut validation = Noisy::new(
-        SimSource::new(hidden, limits)?,
-        seed + 1,
-        amplitude,
-    );
+    let mut validation = Noisy::new(SimSource::new(hidden, limits)?, seed + 1, amplitude);
     Ok(Captures {
         calibration: Protocol::Calibration.capture(&mut calibration)?,
         validation: Protocol::Validation.capture(&mut validation)?,
@@ -104,10 +100,15 @@ struct Prediction {
     samples: [u64; 6],
 }
 
-fn estimate(captures: &Captures, public: &BenchProfile, limits: Limits) -> Result<Prediction, String> {
+fn estimate(
+    captures: &Captures,
+    public: &BenchProfile,
+    limits: Limits,
+) -> Result<Prediction, String> {
     let r = [0.7, 1.3].map(|v| v * public.resistance_ohm);
     let l = [0.5, 1.5].map(|v| v * public.inductance_h);
-    let best = fit(&captures.calibration, public, r, l, limits).map_err(|e| format!("fit: {e}"))?;
+    let best = fit(&captures.calibration, public, r, l, limits)
+        .map_err(|e| format!("fit: {e}"))?;
     let profile = BenchProfile {
         resistance_ohm: best.resistance_ohm,
         inductance_h: best.inductance_h,
@@ -117,7 +118,10 @@ fn estimate(captures: &Captures, public: &BenchProfile, limits: Limits) -> Resul
         .map_err(|e| format!("nominal replay: {e}"))?;
     let fitted = replay(&captures.validation, &profile, limits)
         .map_err(|e| format!("validation replay: {e}"))?;
-    if nominal.count != fitted.count || fitted.count.contains(&0) || best.score.count.contains(&0) {
+    if nominal.count != fitted.count
+        || fitted.count.contains(&0)
+        || best.score.count.contains(&0)
+    {
         return Err("incomplete or unequal channel coverage".into());
     }
     Ok(Prediction {
@@ -152,7 +156,10 @@ impl Outcomes {
         )?;
         let r: Vec<_> = self.errors.iter().map(|(r, _)| r.abs() * 100.0).collect();
         let l: Vec<_> = self.errors.iter().map(|(_, l)| l.abs() * 100.0).collect();
-        writeln!(out, "\n| Métrique | n | Médiane | P95 | Maximum |\n|---|---:|---:|---:|---:|")?;
+        writeln!(
+            out,
+            "\n| Métrique | n | Médiane | P95 | Maximum |\n|---|---:|---:|---:|---:|"
+        )?;
         for (name, data) in [
             ("Erreur R (%)", &r),
             ("Erreur L (%)", &l),
@@ -171,7 +178,11 @@ impl Outcomes {
                 writeln!(out, "| {name} | 0 | — | — | — |")?;
             }
         }
-        writeln!(out, "\nCorrélation des erreurs signées R/L : {:?}.", correlation(&self.errors))
+        writeln!(
+            out,
+            "\nCorrélation des erreurs signées R/L : {:?}.",
+            correlation(&self.errors)
+        )
     }
 }
 
@@ -275,8 +286,6 @@ fn run(directory: &Path) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let directory = std::env::args_os()
-        .nth(1)
-        .ok_or("usage: campaign <output-directory>")?;
+    let directory = std::env::args_os().nth(1).ok_or("usage: campaign <output-directory>")?;
     run(Path::new(&directory))
 }
