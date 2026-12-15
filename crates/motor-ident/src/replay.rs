@@ -83,6 +83,13 @@ impl SimSource {
             .map_err(|e| format!("aperture: {e:?}"))
     }
 
+    /// Evaluator-only rotor and electrical state at the committed cycle boundary.
+    /// This is not part of the measurement source contract.
+    #[must_use]
+    pub fn audit_state(&self) -> stepper_sim::State {
+        self.bench.observe().motor
+    }
+
     /// Evaluator-only trace access. Never expose this interface to an estimator.
     /// The ordinary `Source` contract returns only published measurements.
     ///

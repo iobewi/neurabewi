@@ -19,5 +19,7 @@ pub mod population;
 pub mod replay;
 /// Score primitives.
 pub mod score;
+/// Raw-domain stabilization evidence.
+pub mod stability;
 /// Descriptive campaign statistics.
 pub mod statistics;
