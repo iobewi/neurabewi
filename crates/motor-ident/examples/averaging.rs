@@ -5,8 +5,8 @@ use motor_ident::acquisition::NOMINAL_SWEEP;
 use motor_ident::averaging::Binned;
 use motor_ident::replay::{Limits, SimSource};
 use neurabewi_lab::profile::BenchProfile;
-use stepper_sim::bench::{ChildCommand, ElectricalSegment};
 use std::io::{self, Write};
+use stepper_sim::bench::{ChildCommand, ElectricalSegment};
 
 const SETTLE: usize = 4_000;
 const MEASURE: usize = 2_000;
@@ -88,13 +88,29 @@ fn run_plateau(
             (!s.saturated).then_some(i32::from(s.raw))
         };
         if sweep {
-            currents.push(bin, reading, aperture..aperture + 1_001, record.frame.sar.now, point)?;
+            currents.push(
+                bin,
+                reading,
+                aperture..aperture + 1_001,
+                record.frame.sar.now,
+                point,
+            )?;
         } else {
-            fixed_current.push(0, reading, aperture..aperture + 1_001, record.frame.sar.now, point)?;
+            fixed_current.push(
+                0,
+                reading,
+                aperture..aperture + 1_001,
+                record.frame.sar.now,
+                point,
+            )?;
         }
-        voltage.push(0, record.frame.phase[phase], begin..end, record.frame.sar.now, |s| {
-            (!s.saturated()).then_some(i32::from(s.raw))
-        })?;
+        voltage.push(
+            0,
+            record.frame.phase[phase],
+            begin..end,
+            record.frame.sar.now,
+            |s| (!s.saturated()).then_some(i32::from(s.raw)),
+        )?;
     }
     let i_code = if sweep {
         currents.mean()

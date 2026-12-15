@@ -109,16 +109,12 @@ mod tests {
     #[test]
     fn coverage_and_deduplication() {
         let mut bins = Binned::<2>::default();
-        bins.push(0, reading(1, 10, 100), 0..100, 20, Some)
-            .unwrap();
-        bins.push(1, reading(1, 10, 100), 0..100, 20, Some)
-            .unwrap();
+        bins.push(0, reading(1, 10, 100), 0..100, 20, Some).unwrap();
+        bins.push(1, reading(1, 10, 100), 0..100, 20, Some).unwrap();
         assert_eq!(bins.counts(), [1, 0]);
         assert!(bins.mean().is_none());
-        bins.push(1, reading(2, 20, 200), 0..100, 30, Some)
-            .unwrap();
-        bins.push(1, reading(3, 99, 900), 0..99, 102, Some)
-            .unwrap();
+        bins.push(1, reading(2, 20, 200), 0..100, 30, Some).unwrap();
+        bins.push(1, reading(3, 99, 900), 0..99, 102, Some).unwrap();
         assert_eq!(bins.counts(), [1, 1]);
         assert!(bins.mean().is_some_and(|v| (v - 150.0).abs() < 1e-12));
     }
