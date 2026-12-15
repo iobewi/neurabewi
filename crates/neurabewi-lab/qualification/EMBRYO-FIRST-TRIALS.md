@@ -1,5 +1,7 @@
 # Premiers essais Embryon dans NeuraBeWI Lab
 
+> Ce rapport décrit la campagne historique menée avec le protocole v1 et des entrées en unités physiques. Le [protocole v2 des perceptions brutes](../../neurabewi-link/RAW-PERCEPTIONS.md) requiert une nouvelle campagne pour qualifier les comportements neuronaux.
+
 Le client Embryon exécute un réseau récurrent à poids figés relié au Lab sur le profil nominal. Les premiers essais portent sur la circulation des perceptions jusqu’aux deux ponts H, le mouvement spontané et la réponse à une sollicitation physique. Ils utilisent le modèle et les acquisitions des qualifications précédentes.
 
 ## Du capteur aux ponts H

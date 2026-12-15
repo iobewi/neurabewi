@@ -278,7 +278,8 @@ impl Motor {
         Ok(())
     }
 
-    /// Ideal quantized perception of the electrical state, without privileged angle.
+    /// Legacy ideal projection for plant diagnostics. The controller receives
+    /// only the raw sensor observations in [`bench::ChildFrame`].
     #[must_use]
     pub fn perceive(&self, scale: &sensors::SensorScale) -> sensors::Perception {
         scale.sample(&self.state.local, self.params.supply_v)

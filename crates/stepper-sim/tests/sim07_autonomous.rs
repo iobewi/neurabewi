@@ -284,7 +284,11 @@ fn autonomous_bench_produces_all_channels_without_external_measurements() {
         assert_eq!(b.parent_frame(), copy.parent_frame());
     }
     let child = b.child_frame();
-    assert!(child.voltage.iter().all(|v| v.quality == Quality::Fresh));
+    assert!(
+        b.phase_voltage_frame()
+            .iter()
+            .all(|v| v.quality == Quality::Fresh)
+    );
     assert!(child.temperature.observation.unwrap().value.is_ok());
     assert!(child.current.iter().all(|v| v.quality == Quality::Fresh));
     assert!(child.bus.observation.unwrap().value.is_ok());

@@ -1,4 +1,4 @@
-//! Candidate ideal quantization boundary. No privileged angle or velocity.
+//! Sensor models and the legacy ideal diagnostic projection.
 use crate::State;
 
 /// Physical sensor transfer laws and raw acquisition building blocks.
@@ -7,7 +7,7 @@ pub mod physical;
 /// Virtual time, conversion windows and publication contracts.
 pub mod timing;
 
-/// Q15 perceptions available to the child, each relative to its full scale.
+/// Legacy diagnostic projection of plant quantities onto Q15.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Perception {
     /// Phase A current.
@@ -24,7 +24,7 @@ pub struct Perception {
     pub temperature: i16,
 }
 
-/// Full scales mapping physical quantities to Q15 perceptions.
+/// Full scales for the legacy Q15 diagnostic projection.
 #[derive(Clone, Copy, Debug)]
 pub struct SensorScale {
     current_full_scale_a: f64,

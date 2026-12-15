@@ -4,6 +4,12 @@ Exécuter un mouvement et savoir ce qui s'est réellement passé sont deux capac
 
 Par exemple, si un mouvement est interrompu par une résistance mécanique, le superviseur doit pouvoir connaître le résultat estimé et l'incertitude associée. Il lui appartient ensuite d'interpréter la situation et de décider de la suite.
 
+## Mesures accessibles à l’enfant
+
+L’enfant reçoit les codes bruts des voies INA240 A et B, du pont de mesure VM et du pont NTC. Le réseau utilise une mise à l’échelle entière en Q15 qui dépend de la résolution du SAR. Les codes invalides, périmés et manquants désactivent l’entrée correspondante.
+
+Les observations ADS1115 servent à la caractérisation et à la qualification du moteur. Le parent dispose de l’angle de référence AS5600. Le Lab peut reconstruire les unités physiques pour le diagnostic et la configuration des protections.
+
 ## Les perceptions de l'actionneur
 
 Les perceptions sont des estimations fonctionnelles, non des sentiments ou des décisions. Elles doivent être qualifiées par rapport à des observations indépendantes. Une valeur inconnue ou peu fiable doit pouvoir être signalée comme telle.
@@ -24,7 +30,7 @@ Les perceptions sont des estimations fonctionnelles, non des sentiments ou des d
 
 L'effort normal n'est pas nécessairement une douleur. La douleur informe d'une contrainte excessive ou inhabituelle, notamment choc, blocage ou surintensité. La fatigue est cumulative : historique énergétique, température, durée d'utilisation et récupération.
 
-Un moteur pas à pas alimenté à courant limité peut se bloquer sans surintensité détectable ; le courant seul ne suffit pas à identifier un blocage. Le réseau doit exploiter les signatures temporelles, l'état des ponts, la tension et les courants. La nature précise d'un obstacle (pierre, objet, butée) ne peut pas être déduite automatiquement d'une perturbation électrique.
+Un moteur pas à pas alimenté à courant limité peut se bloquer sans surintensité détectable ; le courant seul ne suffit pas à identifier un blocage. Le réseau doit exploiter les signatures temporelles, l'état des ponts, les codes du bus VM et des voies de courant. La nature précise d'un obstacle (pierre, objet, butée) ne peut pas être déduite automatiquement d'une perturbation électrique.
 
 ### Grandeurs physiques auxiliaires
 

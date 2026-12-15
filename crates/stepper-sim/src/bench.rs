@@ -4,17 +4,17 @@
 
 use crate::bridge::{BrakeRail, PoweredMotor, PoweredState};
 use crate::sensors::physical::{
-    BusChannel, BusSample, CurrentChannel, CurrentSample, PhaseSample, RcNode, TemperatureChannel,
-    TemperatureSample, parent_raw_angle,
+    BusChannel, BusSample, CurrentChannel, CurrentSample, PhaseSample, RawSarSample, RcNode,
+    TemperatureChannel, TemperatureSample, parent_raw_angle,
 };
 use crate::sensors::timing::{
     AdsTiming, Clock, Latest, Observation, PointTiming, PwmCycle, Time, TimingError,
 };
 use crate::{Error, Load};
-use hw_ads1115::{Channel, Config, Ticket};
+use hw_ads1115::{Channel, Config, Conversion, Ticket};
 use hw_as5600::{AngleTracker, Sample};
 use hw_hr8833::Excitation;
-use hw_ntc::Temperature;
+use std::ops::RangeInclusive;
 
 /// Bench-level errors; sensor faults are published as observations instead.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -149,19 +149,43 @@ pub struct Reading<T> {
     pub quality: Quality,
 }
 
-/// The entire child-facing sensor snapshot. No angle, speed or plant state.
+/// Child-facing snapshot containing only raw SAR observations.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ChildFrame {
     /// Snapshot virtual time.
     pub now: Time,
+    /// Shared resolution of the four SAR channels.
+    pub adc_bits: u8,
+    /// INA240 current observations A/B.
+    pub current: [Reading<RawSarSample>; 2],
+    /// Actual bus observation.
+    pub bus: Reading<RawSarSample>,
+    /// Surface thermistor observation.
+    pub temperature: Reading<RawSarSample>,
+}
+
+/// Physical sensor reconstructions for laboratory diagnostics.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DiagnosticFrame {
+    /// Snapshot virtual time.
+    pub now: Time,
     /// Current observations A/B.
     pub current: [Reading<CurrentSample>; 2],
-    /// Phase voltage observations A/B.
+    /// Phase voltage observations A/B from the ADS1115.
     pub voltage: [Reading<PhaseSample>; 2],
     /// Actual bus observation.
     pub bus: Reading<BusSample>,
     /// Surface temperature observation.
     pub temperature: Reading<TemperatureSample>,
+}
+
+impl<T> Reading<T> {
+    fn map_value<U>(self, f: impl FnOnce(T) -> Result<U, TimingError>) -> Reading<U> {
+        Reading {
+            observation: self.observation.map(|observation| observation.map_value(f)),
+            quality: self.quality,
+        }
+    }
 }
 
 /// Parent-facing encoder data only.
@@ -295,12 +319,13 @@ pub struct Bench<'a> {
     config: BenchConfig<'a>,
     clock: Clock,
     cycles: u64,
-    current: [Point<CurrentSample>; 2],
-    bus: Point<BusSample>,
-    temperature: Point<TemperatureSample>,
+    current: [Point<RawSarSample>; 2],
+    bus: Point<RawSarSample>,
+    temperature: Point<RawSarSample>,
+    temperature_valid_codes: Option<RangeInclusive<u16>>,
     parent: Point<Sample>,
     tracker: AngleTracker,
-    voltage: [Latest<PhaseSample>; 2],
+    voltage: [Latest<Conversion>; 2],
     pending_reset: [Option<[RcNode; 2]>; 2],
     ads_job: Option<AdsJob>,
     next_channel: Channel,
@@ -351,6 +376,18 @@ impl<'a> Bench<'a> {
         {
             return Err(BenchError::Configuration);
         }
+        let sar_adcs = [
+            config.current[0].adc,
+            config.current[1].adc,
+            config.bus.adc,
+            config.temperature.adc,
+        ];
+        if sar_adcs
+            .iter()
+            .any(|adc| adc.bits != sar_adcs[0].bits || adc.max_code().is_err())
+        {
+            return Err(BenchError::Configuration);
+        }
         Ok(Self {
             motor,
             ads,
@@ -360,6 +397,7 @@ impl<'a> Bench<'a> {
             current: [Point::default(); 2],
             bus: Point::default(),
             temperature: Point::default(),
+            temperature_valid_codes: config.temperature.valid_codes(),
             parent: Point::default(),
             tracker: AngleTracker::new(config.parent_max_delta),
             voltage: [Latest::default(); 2],
@@ -396,37 +434,80 @@ impl<'a> Bench<'a> {
         self.diagnostics
     }
 
+    /// Current committed virtual time.
+    #[must_use]
+    pub fn now(&self) -> Time {
+        self.clock.now()
+    }
+
     /// Child-facing snapshot without privileged physical quantities.
     #[must_use]
     pub fn child_frame(&self) -> ChildFrame {
         let now = self.clock.now();
         ChildFrame {
             now,
+            adc_bits: self.config.current[0].adc.bits,
             current: std::array::from_fn(|i| {
                 reading(
                     &self.current[i].latest,
                     now,
                     self.config.current_schedule[i].max_age_ns,
-                    |s| !s.current.saturated,
+                    |s| !s.saturated,
                 )
-            }),
-            voltage: std::array::from_fn(|i| {
-                reading(&self.voltage[i], now, self.config.ads_max_age_ns, |s| {
-                    !s.conversion.saturated()
-                })
             }),
             bus: reading(
                 &self.bus.latest,
                 now,
                 self.config.bus_schedule.max_age_ns,
-                |s| !s.adc.saturated,
+                |s| !s.saturated,
             ),
             temperature: reading(
                 &self.temperature.latest,
                 now,
                 self.config.temperature_schedule.max_age_ns,
-                |s| matches!(s.temperature, Ok(Temperature::Centi(_))),
+                |s| {
+                    !s.saturated
+                        && self
+                            .temperature_valid_codes
+                            .as_ref()
+                            .is_some_and(|codes| codes.contains(&s.raw))
+                },
             ),
+        }
+    }
+
+    /// Raw ADS1115 observations reserved for laboratory instrumentation.
+    #[must_use]
+    pub fn phase_voltage_frame(&self) -> [Reading<Conversion>; 2] {
+        std::array::from_fn(|i| {
+            reading(
+                &self.voltage[i],
+                self.now(),
+                self.config.ads_max_age_ns,
+                |s| !s.saturated(),
+            )
+        })
+    }
+
+    /// Reconstruct physical values on demand for the Lab and diagnostics.
+    #[must_use]
+    pub fn diagnostic_frame(&self) -> DiagnosticFrame {
+        let child = self.child_frame();
+        DiagnosticFrame {
+            now: child.now,
+            current: std::array::from_fn(|i| {
+                child.current[i]
+                    .map_value(|s| self.config.current[i].reconstruct(s).map_err(Into::into))
+            }),
+            voltage: self
+                .phase_voltage_frame()
+                .map(|r| r.map_value(|s| Ok(self.ads.reconstruct(s)))),
+            bus: child
+                .bus
+                .map_value(|s| self.config.bus.reconstruct(s).map_err(Into::into)),
+            temperature: child
+                .temperature
+                .map_value(|s| Ok(self.config.temperature.reconstruct(s))),
         }
     }
 
@@ -706,7 +787,7 @@ impl<'a> Bench<'a> {
         self.temperature.publish(now);
         self.parent.publish(now);
         if let Some(job) = self.ads_job.filter(|job| job.read_at == now) {
-            let sample = self.ads.read(job.ticket)?;
+            let sample = self.ads.read_raw(job.ticket)?;
             self.voltage[channel_index(job.ticket.channel)].publish(sample);
             self.ads_job = None;
         }
@@ -729,7 +810,7 @@ impl<'a> Bench<'a> {
                     .aperture(schedule.offset_ns, self.config.current_guard_ns)
                     .and_then(|_| {
                         self.config.current[i]
-                            .sample(currents[i])
+                            .sample_raw(currents[i])
                             .map_err(Into::into)
                     });
                 self.current[i].capture(schedule, now, value)?;
@@ -741,7 +822,7 @@ impl<'a> Bench<'a> {
                 now,
                 self.config
                     .bus
-                    .sample(truth.bus_voltage_v)
+                    .sample_raw(truth.bus_voltage_v)
                     .map_err(Into::into),
             )?;
         }
@@ -750,7 +831,7 @@ impl<'a> Bench<'a> {
                 .surface_c
                 .or(truth.case_temperature_c)
                 .ok_or(TimingError::Unavailable)
-                .and_then(|t| self.config.temperature.sample(t).map_err(Into::into));
+                .and_then(|t| self.config.temperature.sample_raw(t).map_err(Into::into));
             self.temperature
                 .capture(self.config.temperature_schedule, now, value)?;
         }

@@ -233,11 +233,16 @@ fn bench_matches_static_plant_and_publishes_separate_point_apertures() {
     assert_eq!(a.t_ready - a.t_start, 1_000);
     assert_eq!(a.t_available - a.t_ready, 2_000);
     assert_eq!(child.current[0].quality, Quality::Fresh);
-    assert!(a.value.unwrap().current.ua > 0);
-    assert_eq!(child.voltage[0].quality, Quality::Fresh);
-    assert_eq!(child.voltage[1].quality, Quality::Missing);
+    let diagnostic = b.diagnostic_frame();
+    let reconstructed = diagnostic.current[0].observation.unwrap();
+    assert_eq!(a.value.unwrap().raw, reconstructed.value.unwrap().adc.raw);
+    assert_eq!(a.sequence, reconstructed.sequence);
+    assert_eq!(a.t_available, reconstructed.t_available);
+    assert!(reconstructed.value.unwrap().current.ua > 0);
+    assert_eq!(diagnostic.voltage[0].quality, Quality::Fresh);
+    assert_eq!(diagnostic.voltage[1].quality, Quality::Missing);
     assert!(
-        child.voltage[0]
+        diagnostic.voltage[0]
             .observation
             .unwrap()
             .value
@@ -271,20 +276,20 @@ fn ads_keeps_previous_sample_during_next_window_and_read_latency() {
     let mut b = Bench::new(plant(0.0), ads(), cfg).unwrap();
     // 1.163 ms conversion + 87 us read, exactly 25 cycles.
     run(&mut b, 24);
-    assert_eq!(b.child_frame().voltage[0].quality, Quality::Missing);
+    assert_eq!(b.phase_voltage_frame()[0].quality, Quality::Missing);
     run(&mut b, 1);
-    let first = b.child_frame().voltage[0].observation.unwrap();
+    let first = b.phase_voltage_frame()[0].observation.unwrap();
     assert_eq!(first.t_ready, 1_163_000);
     assert_eq!(first.t_available, 1_250_000);
     assert_eq!(first.publication_latency(), 87_000);
     run(&mut b, 25);
-    let second = b.child_frame().voltage[1].observation.unwrap();
+    let second = b.phase_voltage_frame()[1].observation.unwrap();
     assert_eq!(second.t_start, first.t_available);
     assert_eq!(second.sequence, first.sequence + 1);
     run(&mut b, 24);
-    assert_eq!(b.child_frame().voltage[0].observation, Some(first));
+    assert_eq!(b.phase_voltage_frame()[0].observation, Some(first));
     run(&mut b, 1);
-    assert_eq!(b.child_frame().voltage[0].observation.unwrap().sequence, 3);
+    assert_eq!(b.phase_voltage_frame()[0].observation.unwrap().sequence, 3);
 }
 
 #[test]
@@ -292,7 +297,7 @@ fn abandoned_conversion_has_physical_late_alert_without_relabeling() {
     let mut b = bench(0.0);
     run(&mut b, 1);
     let old = b.abandon_ads().unwrap();
-    assert_eq!(b.child_frame().voltage[0].quality, Quality::Invalid);
+    assert_eq!(b.phase_voltage_frame()[0].quality, Quality::Invalid);
     assert!(matches!(
         b.resync_ads(),
         Err(BenchError::Timing(TimingError::Early))
@@ -304,13 +309,10 @@ fn abandoned_conversion_has_physical_late_alert_without_relabeling() {
     assert_eq!(b.diagnostics().discarded_alerts, 1);
     b.resync_ads().unwrap();
     run(&mut b, 24);
-    let next = b.child_frame().voltage[1].observation.unwrap();
+    let next = b.phase_voltage_frame()[1].observation.unwrap();
     assert_eq!(next.sequence, old.seq + 1);
-    assert_eq!(
-        next.value.unwrap().conversion.ticket.channel,
-        Channel::Diff23
-    );
-    assert_eq!(b.child_frame().voltage[0].quality, Quality::Invalid);
+    assert_eq!(next.value.unwrap().ticket.channel, Channel::Diff23);
+    assert_eq!(b.phase_voltage_frame()[0].quality, Quality::Invalid);
     assert_eq!(b.diagnostics().discarded_alerts, 1);
 }
 
@@ -331,22 +333,14 @@ fn unknown_surface_and_floating_pins_are_not_substituted() {
         child.temperature.observation.unwrap().value,
         Err(TimingError::Unavailable)
     );
-    assert_eq!(child.voltage[0].quality, Quality::Invalid);
+    let voltage = b.phase_voltage_frame();
+    assert_eq!(voltage[0].quality, Quality::Invalid);
     assert_eq!(
-        child.voltage[0].observation.unwrap().value,
+        voltage[0].observation.unwrap().value,
         Err(TimingError::Unavailable)
     );
-    assert_eq!(child.voltage[1].quality, Quality::Fresh);
-    assert_eq!(
-        child.voltage[1]
-            .observation
-            .unwrap()
-            .value
-            .unwrap()
-            .conversion
-            .raw,
-        0
-    );
+    assert_eq!(voltage[1].quality, Quality::Fresh);
+    assert_eq!(voltage[1].observation.unwrap().value.unwrap().raw, 0);
 }
 
 #[test]
@@ -455,11 +449,11 @@ fn discontinuous_fast_decay_ads_converges_without_smearing_extinction() {
         let mut seq = 0;
         for _ in 0..600 {
             b.run_cycle(cmd, Load::default(), env).unwrap();
-            let reading = b.child_frame().voltage[0];
+            let reading = b.phase_voltage_frame()[0];
             if let Some(s) = reading.observation {
                 if s.sequence != seq {
                     seq = s.sequence;
-                    codes.push(s.value.unwrap().conversion.raw);
+                    codes.push(s.value.unwrap().raw);
                 }
             }
         }
@@ -489,7 +483,7 @@ fn queued_filter_reset_does_not_require_idle_cycle_boundary() {
         b.run_cycle(cmd, Load::default(), Environment::default())
             .unwrap();
     }
-    assert_eq!(b.child_frame().voltage[0].quality, Quality::Invalid);
+    assert_eq!(b.phase_voltage_frame()[0].quality, Quality::Invalid);
     b.reset_voltage_filters(Channel::Diff01, [RcNode::new(DIVIDER, 0.0).unwrap(); 2])
         .unwrap();
     assert!(matches!(
@@ -497,5 +491,92 @@ fn queued_filter_reset_does_not_require_idle_cycle_boundary() {
         Err(BenchError::Timing(TimingError::Busy))
     ));
     run(&mut b, 75);
-    assert_eq!(b.child_frame().voltage[0].quality, Quality::Fresh);
+    assert_eq!(b.phase_voltage_frame()[0].quality, Quality::Fresh);
+}
+
+#[test]
+fn raw_sar_observations_keep_rail_and_calibration_validity() {
+    let cmd = ChildCommand {
+        a: Excitation::Brake,
+        b: Excitation::Brake,
+    };
+    for bits in [1, 8, 12, 16] {
+        let mut cfg = config();
+        let adc = SarAdc { bits, ..ADC };
+        cfg.current[0].adc = adc;
+        cfg.current[0].min_uv = 2_000_000; // Amplifier clips without reaching an ADC rail.
+        cfg.current[1].adc = adc;
+        cfg.bus.adc = SarAdc {
+            bits,
+            full_scale_uv: 500_000,
+        }; // VM clips at the SAR.
+        cfg.temperature.adc = adc;
+        let mut b = Bench::new(plant(0.0), ads(), cfg).unwrap();
+        b.run_cycle(
+            cmd,
+            Load::default(),
+            Environment {
+                surface_c: Some(60.0), // Beyond the table, but with a measurable code.
+                ..Environment::default()
+            },
+        )
+        .unwrap();
+        let frame = b.child_frame();
+        assert_eq!(frame.adc_bits, bits);
+        let max = u16::MAX >> (16 - bits);
+        assert_eq!(frame.current[0].quality, Quality::Invalid);
+        let ina = frame.current[0].observation.unwrap().value.unwrap();
+        assert!(ina.saturated);
+        assert_eq!(frame.bus.quality, Quality::Invalid);
+        let bus = frame.bus.observation.unwrap().value.unwrap();
+        assert!(bus.saturated);
+        assert_eq!(bus.raw, max);
+        assert_eq!(frame.temperature.quality, Quality::Invalid);
+        let ntc = frame.temperature.observation.unwrap().value.unwrap();
+        if bits > 1 {
+            assert!(ina.raw < max);
+            assert!(ntc.raw > 0 && !ntc.saturated);
+            assert_eq!(frame.current[1].quality, Quality::Fresh);
+            assert_eq!(
+                frame.current[1].observation.unwrap().value.unwrap().raw,
+                max / 2 + 1
+            );
+            assert_eq!(
+                b.diagnostic_frame()
+                    .temperature
+                    .observation
+                    .unwrap()
+                    .value
+                    .unwrap()
+                    .temperature,
+                Ok(hw_ntc::Temperature::AboveRange),
+            );
+        }
+    }
+
+    let mut cfg = config();
+    cfg.temperature.adc.bits = 8;
+    assert!(matches!(
+        Bench::new(plant(0.0), ads(), cfg),
+        Err(BenchError::Configuration)
+    ));
+}
+
+#[test]
+fn an_ads_failure_leaves_the_child_publications_identical() {
+    let mut reference = bench(0.0);
+    run(&mut reference, 1);
+    let mut interrupted = reference.clone();
+    interrupted.abandon_ads().unwrap();
+    assert_eq!(
+        interrupted.phase_voltage_frame()[0].quality,
+        Quality::Invalid
+    );
+    assert_eq!(reference.phase_voltage_frame()[0].quality, Quality::Missing);
+    for _ in 0..30 {
+        run(&mut reference, 1);
+        run(&mut interrupted, 1);
+        assert_eq!(interrupted.child_frame(), reference.child_frame());
+    }
+    assert_eq!(reference.phase_voltage_frame()[0].quality, Quality::Fresh);
 }

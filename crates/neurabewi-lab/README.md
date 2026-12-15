@@ -71,5 +71,4 @@ disponibles, avec les deux ponts initialement en roue libre.
 Le Lab écoute le client sur `127.0.0.1:8082`. Pour une autre instance, choisir
 des adresses de boucle locale avec `--http` et `--controller` côté Lab,
 puis transmettre l'adresse du contrôleur après la graine côté client.
-Le [protocole des premiers essais](qualification/EMBRYO-FIRST-TRIALS.md)
-décrit également le lancement sans interface.
+Les deux exécutables utilisent le [protocole v2 des perceptions brutes](../neurabewi-link/RAW-PERCEPTIONS.md). Les clients v1 sont refusés à la connexion. Le [rapport des premiers essais](qualification/EMBRYO-FIRST-TRIALS.md) décrit le lancement sans interface et documente les résultats historiques obtenus en v1.

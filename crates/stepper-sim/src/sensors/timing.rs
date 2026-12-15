@@ -4,7 +4,7 @@
 
 use super::physical::{PhaseSample, PhaseVoltage, RcNode, SensorError};
 use crate::monitoring::{PinLimits, PinStats};
-use hw_ads1115::{Channel, Config, Ticket};
+use hw_ads1115::{Channel, Config, Conversion, Ticket};
 use hw_hr8833::{Drive, Excitation};
 
 /// Virtual nanoseconds on one monotonic time axis.
@@ -81,6 +81,19 @@ pub struct Observation<T> {
 }
 
 impl<T> Observation<T> {
+    pub(crate) fn map_value<U>(
+        self,
+        f: impl FnOnce(T) -> Result<U, TimingError>,
+    ) -> Observation<U> {
+        Observation {
+            sequence: self.sequence,
+            t_start: self.t_start,
+            t_ready: self.t_ready,
+            t_available: self.t_available,
+            value: self.value.and_then(f),
+        }
+    }
+
     /// Age since conversion completion, only after publication.
     #[must_use]
     pub fn age(&self, now: Time) -> Option<Time> {
@@ -267,7 +280,7 @@ struct Window {
 enum Slot {
     Idle,
     Converting(Window),
-    Ready(Observation<PhaseSample>, Ticket),
+    Ready(Observation<Conversion>, Ticket),
     Desynchronized { until: Time },
 }
 
@@ -557,7 +570,8 @@ impl AdsTiming {
             // Coupled floating nodes use endpoint checks as an approximation.
             if !known[phase] {
                 w.invalid = Some(TimingError::Unavailable);
-            } else if let Err(e) = channel.sample_pins(initial[first], initial[first + 1], w.ticket)
+            } else if let Err(e) =
+                channel.validate_pins(initial[first], initial[first + 1], w.ticket)
             {
                 w.invalid = Some(e.into());
             }
@@ -568,7 +582,7 @@ impl AdsTiming {
             // Validate endpoint pin range, but ignore PGA saturation
             // of intermediate values: only the conversion mean is coded.
             if known[phase] {
-                if let Err(e) = channel.sample_pins(
+                if let Err(e) = channel.validate_pins(
                     nodes[first].output_v(),
                     nodes[first + 1].output_v(),
                     w.ticket,
@@ -589,7 +603,7 @@ impl AdsTiming {
                 let value = match w.invalid {
                     Some(e) => Err(e),
                     None => channel
-                        .sample_pins(w.mean_pins[0], w.mean_pins[1], w.ticket)
+                        .sample_pins_raw(w.mean_pins[0], w.mean_pins[1], w.ticket)
                         .map_err(Into::into),
                 };
                 self.slot = Slot::Ready(
@@ -631,6 +645,18 @@ impl AdsTiming {
     /// # Errors
     /// Wrong ticket, conversion not ready, no conversion, or resync required.
     pub fn read(&mut self, ticket: Ticket) -> Result<Observation<PhaseSample>, TimingError> {
+        let observation = self.read_raw(ticket)?;
+        Ok(observation.map_value(|code| Ok(self.reconstruct(code))))
+    }
+
+    pub(crate) fn reconstruct(&self, code: Conversion) -> PhaseSample {
+        self.channels[usize::from(code.ticket.channel == Channel::Diff23)].reconstruct(code)
+    }
+
+    pub(crate) fn read_raw(
+        &mut self,
+        ticket: Ticket,
+    ) -> Result<Observation<Conversion>, TimingError> {
         match self.slot {
             Slot::Ready(mut sample, expected) => {
                 if ticket != expected {
