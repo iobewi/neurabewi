@@ -1,6 +1,6 @@
 //! Deterministic population generation, independent of the estimator.
 
-/// SplitMix64: reproducible integer random stream.
+/// `SplitMix64`: reproducible integer random stream.
 #[derive(Clone, Copy, Debug)]
 pub struct Random(u64);
 
@@ -22,7 +22,8 @@ impl Random {
 
     /// Uniform factor on a 32-bit lattice in [low, high).
     pub fn factor(&mut self, low: f64, high: f64) -> f64 {
-        let word = u32::try_from(self.next_word() >> 32).unwrap();
+        let bytes = self.next_word().to_be_bytes();
+        let word = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
         low + (high - low) * (f64::from(word) / 4_294_967_296.0)
     }
 }

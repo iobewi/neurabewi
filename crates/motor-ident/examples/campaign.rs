@@ -86,7 +86,7 @@ fn capture(
     let mut calibration = Noisy::new(SimSource::new(hidden, limits)?, seed, amplitude);
     let mut validation = Noisy::new(
         SimSource::new(hidden, limits)?,
-        seed ^ 0xA5A5_96C3_8472_1D0F,
+        seed + 1,
         amplitude,
     );
     Ok(Captures {
@@ -104,15 +104,10 @@ struct Prediction {
     samples: [u64; 6],
 }
 
-fn estimate(
-    captures: &Captures,
-    public: &BenchProfile,
-    limits: Limits,
-) -> Result<Prediction, String> {
+fn estimate(captures: &Captures, public: &BenchProfile, limits: Limits) -> Result<Prediction, String> {
     let r = [0.7, 1.3].map(|v| v * public.resistance_ohm);
     let l = [0.5, 1.5].map(|v| v * public.inductance_h);
-    let best = fit(&captures.calibration, public, r, l, limits)
-        .map_err(|e| format!("fit: {e}"))?;
+    let best = fit(&captures.calibration, public, r, l, limits).map_err(|e| format!("fit: {e}"))?;
     let profile = BenchProfile {
         resistance_ohm: best.resistance_ohm,
         inductance_h: best.inductance_h,
@@ -122,10 +117,7 @@ fn estimate(
         .map_err(|e| format!("nominal replay: {e}"))?;
     let fitted = replay(&captures.validation, &profile, limits)
         .map_err(|e| format!("validation replay: {e}"))?;
-    if nominal.count != fitted.count
-        || fitted.count.contains(&0)
-        || best.score.count.contains(&0)
-    {
+    if nominal.count != fitted.count || fitted.count.contains(&0) || best.score.count.contains(&0) {
         return Err("incomplete or unequal channel coverage".into());
     }
     Ok(Prediction {
@@ -167,7 +159,14 @@ impl Outcomes {
             ("MSE ajustée / nominale", &self.ratios),
         ] {
             if let Some(s) = summarize(data) {
-                writeln!(out, "| {name} | {} | {:.6} | {:.6} | {:.6} |", s.count, s.median, s.p95, s.maximum)?;
+                writeln!(
+                    out,
+                    "| {name} | {} | {:.6} | {:.6} | {:.6} |",
+                    s.count,
+                    s.median,
+                    s.p95,
+                    s.maximum
+                )?;
             } else {
                 writeln!(out, "| {name} | 0 | — | — | — |")?;
             }
@@ -180,15 +179,39 @@ fn run(directory: &Path) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(directory)?;
     let mut csv = io::BufWriter::new(std::fs::File::create(directory.join("results.csv"))?);
     let mut report = io::BufWriter::new(std::fs::File::create(directory.join("report.md"))?);
-    let mut population_csv = io::BufWriter::new(std::fs::File::create(directory.join("population.csv"))?);
-    writeln!(population_csv, "motor,r,l,drive,brake,source,capacitance,k,inertia,detent,viscous,gravity")?;
+    let mut population_csv =
+        io::BufWriter::new(std::fs::File::create(directory.join("population.csv"))?);
+    writeln!(
+        population_csv,
+        "motor,r,l,drive,brake,source,capacitance,k,inertia,detent,viscous,gravity"
+    )?;
     let motors = population::<_, SIZE>(SEED, Factors::draw);
     for (index, f) in motors.iter().enumerate() {
-        writeln!(population_csv, "{index},{},{},{},{},{},{},{},{},{},{},{}", f.r, f.l, f.drive, f.brake, f.source, f.capacitance, f.k, f.inertia, f.detent, f.viscous, f.gravity)?;
+        writeln!(
+            population_csv,
+            "{index},{},{},{},{},{},{},{},{},{},{},{}",
+            f.r,
+            f.l,
+            f.drive,
+            f.brake,
+            f.source,
+            f.capacitance,
+            f.k,
+            f.inertia,
+            f.detent,
+            f.viscous,
+            f.gravity
+        )?;
     }
     population_csv.flush()?;
-    writeln!(csv, "stage,motor,noise_lsb,true_r_ohm,true_l_h,status,estimated_r_ohm,estimated_l_h,signed_r_error,signed_l_error,calibration_mse,nominal_validation_mse,fitted_validation_mse,ina_a_n,ina_b_n,vm_n,ntc_n,ads_a_n,ads_b_n,elapsed_ms,reason")?;
-    writeln!(report, "# Qualification électrique E1–E5\n\nGraine : {SEED:#x}. Seuil par paramètre : 5 %. Les échecs sont inclus dans le dénominateur. Les statistiques d'erreur sont conditionnelles aux estimations exploitables.")?;
+    writeln!(
+        csv,
+        "stage,motor,noise_lsb,true_r_ohm,true_l_h,status,estimated_r_ohm,estimated_l_h,signed_r_error,signed_l_error,calibration_mse,nominal_validation_mse,fitted_validation_mse,ina_a_n,ina_b_n,vm_n,ntc_n,ads_a_n,ads_b_n,elapsed_ms,reason"
+    )?;
+    writeln!(
+        report,
+        "# Qualification électrique E1–E5\n\nGraine : {SEED:#x}. Seuil par paramètre : 5 %. Les échecs sont inclus dans le dénominateur. Les statistiques d'erreur sont conditionnelles aux estimations exploitables."
+    )?;
     let public = BenchProfile::default();
     let limits = Limits::default();
     for (stage, name) in STAGES.into_iter().enumerate() {
@@ -196,13 +219,18 @@ fn run(directory: &Path) -> Result<(), Box<dyn std::error::Error>> {
         for (index, factors) in motors.iter().enumerate() {
             let hidden = factors.profile(&public, stage);
             let amplitude = if stage == 4 { 2 } else { 0 };
-            let seed = SEED ^ u64::try_from(index)?;
+            let seed = 2 * u64::try_from(index)?;
             let start = Instant::now();
             let result = capture(&hidden, limits, seed, amplitude)
                 .map_err(|e| format!("capture: {e}"))
                 .and_then(|captures| estimate(&captures, &public, limits));
             let elapsed = start.elapsed().as_millis();
-            write!(csv, "{name},{index},{amplitude},{},{},", hidden.resistance_ohm, hidden.inductance_h)?;
+            write!(
+                csv,
+                "{name},{index},{amplitude},{},{},",
+                hidden.resistance_ohm,
+                hidden.inductance_h
+            )?;
             match result {
                 Ok(p) => {
                     let er = p.r / hidden.resistance_ohm - 1.0;
@@ -216,7 +244,15 @@ fn run(directory: &Path) -> Result<(), Box<dyn std::error::Error>> {
                     }
                     outcomes.passed += usize::from(passed);
                     let status = if passed { "PASS" } else { "FAIL_CRITERIA" };
-                    write!(csv, "{status},{},{},{er},{el},{},{},{}", p.r, p.l, p.calibration_mse, p.nominal_mse, p.validation_mse)?;
+                    write!(
+                        csv,
+                        "{status},{},{},{er},{el},{},{},{}",
+                        p.r,
+                        p.l,
+                        p.calibration_mse,
+                        p.nominal_mse,
+                        p.validation_mse
+                    )?;
                     for n in p.samples {
                         write!(csv, ",{n}")?;
                     }
@@ -239,6 +275,8 @@ fn run(directory: &Path) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let directory = std::env::args_os().nth(1).ok_or("usage: campaign <output-directory>")?;
+    let directory = std::env::args_os()
+        .nth(1)
+        .ok_or("usage: campaign <output-directory>")?;
     run(Path::new(&directory))
 }

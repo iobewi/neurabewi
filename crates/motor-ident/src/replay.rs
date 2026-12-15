@@ -51,7 +51,7 @@ impl SimSource {
             return Err("invalid experiment limits".into());
         }
         Ok(Self {
-            bench: build_profile(profile)?,
+            bench: build_profile(profile)?.without_parent(),
             load: Load {
                 parent_torque_nm: 0.0,
                 gravity_nm: profile.gravity_nm,

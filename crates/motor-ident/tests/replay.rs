@@ -139,3 +139,32 @@ fn ads_ticket_mismatch_preserves_comparator_and_held_sample_counts_once() {
     comparator.push(&held, &held).unwrap();
     assert_eq!(comparator.finish().count[4], 1);
 }
+
+#[test]
+fn parent_acquisition_is_optional() {
+    use neurabewi_lab::profile::build_profile;
+    use stepper_sim::Load;
+    use stepper_sim::bench::{Environment, Quality};
+
+    let profile = BenchProfile::default();
+    let mut enabled = build_profile(&profile).unwrap();
+    let mut disabled = build_profile(&profile).unwrap().without_parent();
+    let load = Load {
+        parent_torque_nm: 0.0,
+        gravity_nm: profile.gravity_nm,
+    };
+    for _ in 0..100 {
+        enabled
+            .run_cycle(command(), load, Environment::default())
+            .unwrap();
+        disabled
+            .run_cycle(command(), load, Environment::default())
+            .unwrap();
+        assert_eq!(disabled.parent_frame().angle.quality, Quality::Missing);
+        assert!(disabled.parent_frame().angle.observation.is_none());
+    }
+    assert!(enabled.parent_frame().angle.observation.is_some());
+    assert_eq!(enabled.now(), disabled.now());
+    assert!(disabled.child_frame().current[0].observation.is_some());
+    assert!(disabled.phase_voltage_frame()[0].observation.is_some());
+}
