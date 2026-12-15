@@ -68,3 +68,65 @@ pub fn grid(
     }
     Ok(candidates)
 }
+
+/// Find a conditional R/L estimate using a bounded grid and two refinements.
+/// All other parameters are fixed by the public reference profile. Use
+/// [`replay`] on a separate capture to measure predictive error.
+///
+/// # Errors
+/// Invalid or non-positive search bounds, failed candidate replay, or no usable measurements.
+pub fn fit(
+    records: &[Record],
+    reference: &BenchProfile,
+    mut resistance_ohm: [f64; 2],
+    mut inductance_h: [f64; 2],
+    limits: Limits,
+) -> Result<Candidate, String> {
+    const POINTS: usize = 5;
+
+    fn axis([low, high]: [f64; 2]) -> [f64; POINTS] {
+        let span = high - low;
+        [
+            low,
+            low + span * 0.25,
+            low.midpoint(high),
+            high - span * 0.25,
+            high,
+        ]
+    }
+
+    fn refine(values: [f64; POINTS], index: usize) -> [f64; 2] {
+        [
+            values[index.saturating_sub(1)],
+            values[(index + 1).min(POINTS - 1)],
+        ]
+    }
+
+    for [low, high] in [resistance_ohm, inductance_h] {
+        if !low.is_finite() || !high.is_finite() || low <= 0.0 || low >= high {
+            return Err("invalid positive search interval".into());
+        }
+    }
+
+    let mut best = None;
+    for _ in 0..3 {
+        let resistance = axis(resistance_ohm);
+        let inductance = axis(inductance_h);
+        let candidates = grid(records, reference, &resistance, &inductance, limits)?;
+        let mut round_best = None;
+        for (index, candidate) in candidates.into_iter().enumerate() {
+            let error = candidate.score.mean_lsb_squared()?;
+            if round_best.is_none_or(|(minimum, _, _)| error < minimum) {
+                round_best = Some((error, index, candidate));
+            }
+        }
+        let (error, index, candidate) = round_best.ok_or("empty parameter grid")?;
+        if best.is_none_or(|(minimum, _)| error < minimum) {
+            best = Some((error, candidate));
+        }
+        resistance_ohm = refine(resistance, index / POINTS);
+        inductance_h = refine(inductance, index % POINTS);
+    }
+    best.map(|(_, candidate)| candidate)
+        .ok_or_else(|| "empty parameter search".into())
+}

@@ -38,7 +38,7 @@ impl Score {
 
 /// Accumulate aligned, distinct publications. A missing candidate acquisition
 /// cannot improve the score by silently dropping a usable target sample.
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 pub struct Comparator {
     score: Score,
     last: [Option<u32>; 6],
@@ -58,28 +58,40 @@ impl Comparator {
         {
             return Err("incompatible snapshot");
         }
-        let ar = [a.sar.current[0], a.sar.current[1], a.sar.bus, a.sar.temperature];
-        let br = [b.sar.current[0], b.sar.current[1], b.sar.bus, b.sar.temperature];
+        let ar = [
+            a.sar.current[0],
+            a.sar.current[1],
+            a.sar.bus,
+            a.sar.temperature,
+        ];
+        let br = [
+            b.sar.current[0],
+            b.sar.current[1],
+            b.sar.bus,
+            b.sar.temperature,
+        ];
+        let mut pending = *self;
         for i in 0..4 {
-            self.channel(i, ar[i], br[i], a.sar.now, |s: RawSarSample| {
-                (!s.saturated).then_some(i32::from(s.raw))
+            pending.channel(i, ar[i], br[i], a.sar.now, |s: RawSarSample| {
+                (!s.saturated).then_some((i32::from(s.raw), ()))
             })?;
         }
         for i in 0..2 {
-            self.channel(i + 4, a.phase[i], b.phase[i], a.sar.now, |s| {
-                (!s.saturated()).then_some(i32::from(s.raw))
+            pending.channel(i + 4, a.phase[i], b.phase[i], a.sar.now, |s| {
+                (!s.saturated()).then_some((i32::from(s.raw), s.ticket))
             })?;
         }
+        *self = pending;
         Ok(())
     }
 
-    fn channel<T: Copy>(
+    fn channel<T: Copy, K: PartialEq>(
         &mut self,
         channel: usize,
         target: Reading<T>,
         candidate: Reading<T>,
         now: u64,
-        code: impl Fn(T) -> Option<i32>,
+        code: impl Fn(T) -> Option<(i32, K)>,
     ) -> Result<(), &'static str> {
         let Some(a) = target.observation else {
             return Ok(());
@@ -91,20 +103,29 @@ impl Comparator {
         {
             return Ok(());
         }
-        let Some(av) = a.value.ok().and_then(&code) else {
+        let Some((av, acquisition)) = a.value.ok().and_then(&code) else {
             return Ok(());
         };
         if self.last[channel].is_some_and(|seq| seq >= a.sequence) {
             return Ok(());
         }
-        let b = candidate.observation.ok_or("missing candidate observation")?;
+        let b = candidate
+            .observation
+            .ok_or("missing candidate observation")?;
         if candidate.quality != Quality::Fresh
             || (a.sequence, a.t_start, a.t_ready, a.t_available)
                 != (b.sequence, b.t_start, b.t_ready, b.t_available)
         {
             return Err("candidate acquisition mismatch");
         }
-        let bv = b.value.ok().and_then(code).ok_or("invalid candidate code")?;
+        let (bv, candidate_acquisition) = b
+            .value
+            .ok()
+            .and_then(code)
+            .ok_or("invalid candidate code")?;
+        if acquisition != candidate_acquisition {
+            return Err("candidate converter configuration mismatch");
+        }
         let delta = f64::from(av - bv);
         self.score.squared[channel] += delta * delta;
         self.score.count[channel] += 1;

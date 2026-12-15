@@ -66,7 +66,7 @@ impl SimSource {
         match excitation {
             Excitation::Coast => true,
             Excitation::Brake => false,
-            Excitation::Pwm { duty, .. } => u32::from(duty.0) * 4 <= u32::from(u16::MAX),
+            Excitation::Pwm { duty, .. } => duty.0 <= u16::MAX / 4,
         }
     }
 
@@ -82,7 +82,9 @@ impl SimSource {
         }
         let before = self.bench.observe();
         if before.motor.temperature_c > self.limits.temperature_c
-            || before.case_temperature_c.is_none_or(|t| t > self.limits.temperature_c)
+            || before
+                .case_temperature_c
+                .is_none_or(|t| t > self.limits.temperature_c)
         {
             return Err("initial temperature limit".into());
         }
@@ -98,7 +100,9 @@ impl SimSource {
                 .flatten()
                 .any(|i| i.abs() > self.limits.current_a)
         }) || state.motor.temperature_c > self.limits.temperature_c
-            || state.case_temperature_c.is_none_or(|t| t > self.limits.temperature_c)
+            || state
+                .case_temperature_c
+                .is_none_or(|t| t > self.limits.temperature_c)
         {
             return Err("physical safety limit".into());
         }
