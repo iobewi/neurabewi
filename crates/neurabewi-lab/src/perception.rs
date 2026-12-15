@@ -250,7 +250,7 @@ mod tests {
 
     #[test]
     fn nominal_publications_are_complete_and_native() {
-        let mut bench = crate::profile::build();
+        let mut bench = crate::profile::build_profile(&crate::profile::BenchProfile::default()).unwrap();
         let mut observer = Observer::default();
         let mut counts = [0; 7];
         let mut previous = [None; 7];

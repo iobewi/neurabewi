@@ -3,7 +3,7 @@
 mod collector;
 mod experiment;
 mod perception;
-mod profile;
+use neurabewi_lab::profile;
 mod remote;
 
 use axum::{
