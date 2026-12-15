@@ -421,6 +421,37 @@ impl<'a> Bench<'a> {
         self
     }
 
+    /// Change the two current apertures at a committed PWM boundary.
+    /// All four SAR schedules must remain valid and non-overlapping.
+    /// Existing observations retain their original timestamps.
+    ///
+    /// # Errors
+    /// Invalid or overlapping acquisition schedules; nothing is changed.
+    pub fn set_current_offsets(&mut self, offsets: [Time; 2]) -> Result<(), BenchError> {
+        let mut current = self.config.current_schedule;
+        for (schedule, offset) in current.iter_mut().zip(offsets) {
+            schedule.offset_ns = offset;
+        }
+        let mut sar = [
+            current[0],
+            current[1],
+            self.config.bus_schedule,
+            self.config.temperature_schedule,
+        ];
+        if !sar.iter().all(|s| s.valid(self.config.period_ns)) {
+            return Err(BenchError::Configuration);
+        }
+        sar.sort_unstable_by_key(|s| s.offset_ns);
+        if sar
+            .windows(2)
+            .any(|s| s[0].offset_ns == s[1].offset_ns || s[0].end_conversion() > s[1].offset_ns)
+        {
+            return Err(BenchError::Configuration);
+        }
+        self.config.current_schedule = current;
+        Ok(())
+    }
+
     /// Privileged observer only. Do not pass the bench itself to a controller.
     #[must_use]
     pub fn observe(&self) -> PoweredState {

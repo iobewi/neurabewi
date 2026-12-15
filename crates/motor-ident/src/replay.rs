@@ -4,7 +4,7 @@ use crate::measurement::{Frame, Record, Source};
 use hw_hr8833::Excitation;
 use neurabewi_lab::profile::{BenchProfile, build_profile};
 use stepper_sim::Load;
-use stepper_sim::bench::{Bench, ChildCommand, Environment};
+use stepper_sim::bench::{Bench, ChildCommand, ElectricalSegment, Environment};
 
 /// Independent simulation limits. Current checks cover accepted segment
 /// endpoints, not guaranteed extrema between them.
@@ -70,7 +70,40 @@ impl SimSource {
         }
     }
 
-    fn checked_advance(&mut self, command: ChildCommand) -> Result<Record, String> {
+    /// Reconfigure current acquisition at the cycle boundary.
+    ///
+    /// # Errors
+    /// Invalid or overlapping SAR schedules, or stopped source.
+    pub fn set_current_offsets(&mut self, offsets: [u64; 2]) -> Result<(), String> {
+        if self.stopped {
+            return Err("experiment stopped".into());
+        }
+        self.bench
+            .set_current_offsets(offsets)
+            .map_err(|e| format!("aperture: {e:?}"))
+    }
+
+    /// Evaluator-only trace access. Never expose this interface to an estimator.
+    /// The ordinary `Source` contract returns only published measurements.
+    ///
+    /// # Errors
+    /// Acquisition or safety failure; the source is latched stopped.
+    pub fn advance_audited(
+        &mut self,
+        command: ChildCommand,
+    ) -> Result<(Record, Vec<ElectricalSegment>), String> {
+        if self.stopped {
+            return Err("experiment stopped".into());
+        }
+        let result = self.checked_advance(command);
+        self.stopped = result.is_err();
+        result
+    }
+
+    fn checked_advance(
+        &mut self,
+        command: ChildCommand,
+    ) -> Result<(Record, Vec<ElectricalSegment>), String> {
         let start_ns = self.bench.now();
         if !Self::bounded(command.a)
             || !Self::bounded(command.b)
@@ -106,14 +139,15 @@ impl SimSource {
         {
             return Err("physical safety limit".into());
         }
-        Ok(Record {
+        let record = Record {
             start_ns,
             command,
             frame: Frame {
                 sar: self.bench.child_frame(),
                 phase: self.bench.phase_voltage_frame(),
             },
-        })
+        };
+        Ok((record, segments))
     }
 }
 
@@ -121,11 +155,6 @@ impl Source for SimSource {
     type Error = String;
 
     fn advance(&mut self, command: ChildCommand) -> Result<Record, Self::Error> {
-        if self.stopped {
-            return Err("experiment stopped".into());
-        }
-        let result = self.checked_advance(command);
-        self.stopped = result.is_err();
-        result
+        self.advance_audited(command).map(|(record, _)| record)
     }
 }

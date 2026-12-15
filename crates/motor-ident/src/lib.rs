@@ -1,6 +1,10 @@
 //! Sensor-domain identification primitives. No parent observations.
 #![forbid(unsafe_code)]
 
+/// Acquisition scheduling primitives.
+pub mod acquisition;
+/// Raw acquisition averaging primitives.
+pub mod averaging;
 /// Electrical primitives.
 pub mod electrical;
 /// Repeatable electrical excitation and acquisition protocols.
